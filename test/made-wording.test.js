@@ -60,7 +60,9 @@ test('the pages choose: one product (editor, design page) by setMade, several it
   assert.strictEqual(pairFor('b', true)[0], 'B');
   assert.match(common, /const MADE_PROCESSES = \['engrave', 'lasercut', 'cnc'\];/);
   const editor = read('public/js/editor.js');
-  assert.ok((editor.match(/POD\.setMade\(POD\.isMade\(st\.product\)\);/g) || []).length >= 4, 'the editor, each time its product is set');
+  // (#340 F7a: a folder on the real black card is made too, so the editor asks madeNow(), which is POD.isMade(st.product) or the black card.)
+  assert.ok((editor.match(/POD\.setMade\(madeNow\(\)\);/g) || []).length >= 4, 'the editor, each time its product is set');
+  assert.match(editor, /function madeNow\(\) \{ return POD\.isMade\(st\.product\) \|\| finBlackCard\(\); \}/);
   assert.match(read('public/js/design.js'), /POD\.setMade\(POD\.isMade\(state\.product\)\)/);
   assert.match(read('public/cart.html'), /POD\.tMade\(lineKey, /); // cart.printed, or cart.embroidered / cart.printedEmb (#159)
   assert.match(read('public/order.html'), /POD\.tMade\(label, null, item\)/);

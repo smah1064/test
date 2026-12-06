@@ -220,7 +220,13 @@ the cart entry's `color` and `finishes` (`cartFinishes`), and the save `glossAdd
 on a side, in `finishes.passes` order, `sides['fin-<pass>-<side>'] = { parts }` and the K100 mask
 `fin-<pass>-<side>-print.png` (`withPassOnly(pass, …)`, `exportFinishMask(side, pass)`); loading skips `fin-…` sides.
 Saved on the parts only: `finish: '<pass>'`, `finishOnly: true` (`EXTRA_PROPS`, never false or empty; `finishKept` and
-`blackHidden` are listed for F6/F7). Hooks on `window.__editor`: `glossCfg`, `glossSidesNow`, `glossKindOf`,
+`blackHidden` are listed for F6/F7). The black folder card (#340 F7a): the paper is the switch, `finBlackCard()`;
+`finOnly(o)` (any part on black, or a finish-only shape) is what the print rules skip; `madeNow()` for `POD.setMade`;
+`blackLayerSync` keeps the Finishes layer open there; the swatch and packs in `renderOptions` (`askBlackMin`, the line
+`#black-pack-why`); `pickColour` → `blackGo` / `blackLeave` → `setPaper(id, { swap })` (the change of paper itself, no
+question); the move dialog `askBlackMove` (`dialog.move-ask`), `blackEnter`, `blackRestore` (the toast's undo); the
+history step's paper `c` (`snapshot`, `stepHistory`, `paperOnlyStep` in `commit`); effects off in the finish pictures
+`finBlackPlain`; the side sent `{ ink: false }` with no print file or svg. Hooks on `window.__editor`: `glossCfg`, `glossSidesNow`, `glossKindOf`,
 `glossObjects`, `setGlossLayer`, `glossCoverage`, `glossZones`, `glossIssues`, `exportFinishMask`,
 `renderGlossMeter`, `glossMarkPoint`, `finState` (`{ copies, passes: [{ pass, parts, price }], total }`), `setFinish`,
 from F4 `setFinishLayer`, `beforeCopiesChange`, `renderQty`, `finRowKinds`, `finKeptMap`, `finPlaced`, from F5
@@ -419,8 +425,9 @@ A `[MERGE]` without its documentation goes back to you, the same as one without 
    F3 (the looks, the one mark, text styles under a foil) and F4 (the layer and pill, the sheet's row and packs, under
    1,000, kept parts) and F5 (the finish cards and foil colours, paper, lamination, limit; the close-up on a small part)
    and F6 (F6a: the list «التشطيبات في تصميمك», the chip that opens it, the meter per finish; F6b: the checks before the
-   cart, the stop at add to cart, the cart entry, the server's recheck) are done on the branch; F7 (the black folder
-   card) is next.
+   cart, the stop at add to cart, the cart entry, the server's recheck) and F7a (the black folder card: the paper, the
+   move dialog, the way back, save and add to cart) are done on the branch; F7b (new parts on black, the finish row, the
+   photo and AI tools, a ready design, dark mode, the biggest case) is next.
 4. **New editor features the owner plans:** each one starts as a `[DESIGN] Editor: …` issue for the UI/UX account.
    Write in it what the feature must do and what you found in the code (where it fits, what it touches), so the
    picture can be drawn against the real editor.

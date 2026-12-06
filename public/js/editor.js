@@ -294,7 +294,7 @@
     qty: null, // pieces: { colorId: { sizeId: n } } (one artwork in several colours / sizes)
   };
   // Engraved, laser-cut and CNC pieces are made, not printed: the editor's words say so (QA #4, owner's wording).
-  POD.setMade(POD.isMade(st.product));
+  POD.setMade(madeNow()); // (#340 F7a: a folder on the black card is made, not printed)
 
   if (params.get('design')) {
     try {
@@ -313,7 +313,7 @@
       if (own && own.view && /^[A-Za-z0-9_-]{12}$/.test(own.view.id || '') && /^[A-Za-z0-9_-]{32}$/.test(own.view.key || '')) st.view = { id: own.view.id, key: own.view.key };
       const instead = await missing(saved.productId);
       st.product = products.find((p) => p.id === saved.productId) || instead || st.product;
-      POD.setMade(POD.isMade(st.product));
+      POD.setMade(madeNow()); // (#340 F7a: a folder on the black card is made, not printed)
       st.colorId = saved.color.id;
       st.sizeId = saved.size.id;
       st.sizePicked = true; // a saved design or cart item: its size was chosen
@@ -385,7 +385,7 @@
       const shared = await POD.api('/api/shares/' + encodeURIComponent(params.get('share')) + '/design');
       const instead = await missing(shared.productId);
       st.product = products.find((p) => p.id === shared.productId) || instead || st.product;
-      POD.setMade(POD.isMade(st.product));
+      POD.setMade(madeNow()); // (#340 F7a: a folder on the black card is made, not printed)
       if (st.product.id === shared.productId) st.options = optionsFrom(shared.options);
       st.colorId = shared.color;
       st.sizeId = shared.size; // (the size is still asked: the friend may not have chosen one)
@@ -507,6 +507,7 @@
   if (!params.get('design') && !draftOwnColour && canPick(st.product.colors.find((c) => c.id === params.get('color')))) st.colorId = params.get('color');
   st.colorId = canPick(st.product.colors.find((c) => c.id === st.colorId)) ? st.colorId : firstPick(st.product.colors).id;
   if (libraryDesign) st.openedColor = st.colorId; // (the colour a ready design was opened in: see above)
+  POD.setMade(madeNow()); // (#340 F7a: the paper is known now: a design opened on the black card says «التصميم», not «الطباعة»)
   // The colour the customer chose (the one it opened on, then each one picked): what a product switch keeps (colourOn).
   const noteColour = () => {
     if (st.product.laser) return; // (a laser product's "colours" are its materials)
@@ -582,8 +583,10 @@
   const hostOf = (id = st.side) => (id === EMB && emb() ? emb().side : id);
   /** Does the design have embroidery? */
   /** Something that shows: an emptied (or spaces-only) text prints nothing, so it costs nothing and sends no side (QA 26 Nov). */
-  // (A gloss-only shape (#306) prints nothing, so a side with only those has no print: no side sent, no side charge, "nothing to check".)
-  const shows = (o) => Boolean(o) && !o.finishOnly && !(/text/i.test(o.type || '') && !String(o.text == null ? '' : o.text).replace(/[\s\u200b-\u200f\u2060\ufeff]/g, ''));
+  // (A gloss-only shape (#306) prints nothing, so a side with only those has no print: no side sent, no side charge, "nothing to check".
+  // #340 F7a, the black card: every part is a finish there and the side is still designed (it is sent as `{ ink: false }`), so only the hidden photos
+  // (`blackHidden`) are left out; a design whose parts are ALL finish-only counts as designed on black, and nowhere else.)
+  const shows = (o) => Boolean(o) && (finBlackCard() ? !o.blackHidden : !o.finishOnly) && !(/text/i.test(o.type || '') && !String(o.text == null ? '' : o.text).replace(/[\s\u200b-\u200f\u2060\ufeff]/g, ''));
   const shownOn = (id) => (id === st.side ? canvas.getObjects() : st.designs[id] || []).filter(shows).length;
   const usesEmb = () => Boolean(emb()) && shownOn(EMB) > 0;
   if (params.get('method') === 'embroidery' && emb()) st.side = EMB;
@@ -1461,7 +1464,8 @@
     }
     const s = sideDef();
     ctx.font = lab.font;
-    ctx.fillStyle = POD.luminance(surfaceHex()) < 0.3 ? '#f1f2f4' : '#5b6069';
+    // (#340 F7a: the black card's label sits on the page, not on the card: dark grey, as on a light paper, whatever the card's own black.)
+    ctx.fillStyle = POD.luminance(surfaceHex()) < 0.3 && !finBlackCard() ? '#f1f2f4' : '#5b6069';
     const stitched = lab.stitched;
     const rtl = POD.lang === 'ar';
     ctx.textAlign = rtl ? 'right' : 'left';
@@ -2054,7 +2058,7 @@
     canvas.getActiveObjects().forEach(applyRatioLock);
     if (st.glossLayer) { // (#306: several printed things picked together are held still too)
       const sel = canvas.getActiveObject();
-      if (sel && sel.type === 'activeSelection' && sel.getObjects().some((x) => !x.finishOnly)) { GLOSS_LOCKS.forEach((k) => { sel[k] = true; }); sel.hasControls = false; }
+      if (sel && sel.type === 'activeSelection' && sel.getObjects().some((x) => !finOnly(x))) { GLOSS_LOCKS.forEach((k) => { sel[k] = true; }); sel.hasControls = false; }
     }
     st.wordSel = null;
     renderProps();
@@ -2144,6 +2148,9 @@
     }
     const snap = snapshot();
     const h = hist();
+    // (#340 F7a review: on folders the step holds the paper (`c`) for the black card's one-step Undo; a change between two other papers is not a
+    // step of its own (Undo never changed a paper, and an Undo that changed nothing would be a dead step): the top takes the new paper in place.)
+    if (h.stack[h.i] !== snap && paperOnlyStep(h.stack[h.i], snap)) h.stack[h.i] = snap;
     if (h.stack[h.i] !== snap) {
       h.stack = h.stack.slice(0, h.i + 1);
       h.stack.push(snap);
@@ -2162,7 +2169,24 @@
   }
   function snapshot() {
     // `k`: the default ink at the time (white on a dark garment), so undo after a colour change keeps text readable.
-    return JSON.stringify({ o: serialize(), a: st.offsets[st.side] || null, k: inkFor(surfaceHex()) });
+    // (#340 F7a: on a product with the black card the step also holds the paper (`c`), so one Undo gives back a move onto black or off it, paper and
+    // parts together. Other products keep the snapshot they always had.)
+    const withPaper = st.product && st.product.finishes && st.product.finishes.blackCard ? { c: st.colorId } : {};
+    return JSON.stringify({ o: serialize(), a: st.offsets[st.side] || null, k: inkFor(surfaceHex()), ...withPaper });
+  }
+  /**
+   * #340 F7a review: do two history steps differ in their paper only, between two papers that are not the black card? (commit() then keeps one
+   * step.) Only a product with the black card has `c`; anything else answers false at once.
+   */
+  function paperOnlyStep(a, b) {
+    const bid = st.product && st.product.finishes && st.product.finishes.blackCard;
+    if (!bid || !a || !b) return false;
+    const x = JSON.parse(a);
+    const y = JSON.parse(b);
+    if (x.c === y.c || x.c === bid || y.c === bid) return false;
+    delete x.c;
+    delete y.c;
+    return JSON.stringify(x) === JSON.stringify(y);
   }
   async function stepHistory(delta) {
     if (st.mergePreview) endMergePreview();
@@ -2176,6 +2200,11 @@
     const snap = JSON.parse(h.stack[h.i]);
     if (snap.a) st.offsets[st.side] = snap.a;
     else delete st.offsets[st.side];
+    // (#340 F7a: a step that crosses the black card (to it or from it) gives the paper back first, so the ink below is read on the right paper.
+    // Any other step leaves the paper alone, as before: Undo never changed a paper.)
+    const bid = st.product.finishes && st.product.finishes.blackCard;
+    const paperBack = Boolean(bid && snap.c && snap.c !== st.colorId && (snap.c === bid || st.colorId === bid));
+    if (paperBack) await setPaper(snap.c, { swap: false });
     // Undo doesn't change the garment's colour: text and shapes in the default ink of that moment take today's
     // (no black text left on a black shirt, QA 25 Nov).
     const ink = inkFor(surfaceHex());
@@ -2199,6 +2228,7 @@
     // The step as it stands now (its ink swapped, or anything the canvas normalised) is the history's: otherwise the
     // next Undo's commit() saw a difference, cut the history there and pushed it again, so Undo got stuck (QA 25 Nov).
     h.stack[h.i] = snapshot();
+    if (paperBack) blackRedraw();
     refreshChrome();
     renderProps();
   }
@@ -3794,6 +3824,12 @@
     more: elSvg('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>'),
   };
   function elItems(o) {
+    // (#340 F7a, Management's rule 5 Dec 2026: no ink on the black card: its colour and text-style buttons are not offered; font, size, bold,
+    // italic, alignment, spacing and "more" stay.)
+    const items = elItemsAll(o);
+    return finBlackCard() ? items.filter((k) => k !== 'colour' && k !== 'fx') : items;
+  }
+  function elItemsAll(o) {
     if (isText(o)) return ['done', 'font', 'size', 'colour', 'fx', 'format', 'more'];
     if (o.type === 'image') return ['done', 'crop', 'shape', 'removebg', 'more'];
     // A ready design's drawing (one colour): recolour it all at once, or change it for another of its pack (owner, 28 Nov).
@@ -3940,7 +3976,7 @@
     // (#340 F5: on a phone on the Finishes layer a PRINTED part has no bubble: it cannot be edited or moved there, its finish cards are the
     // strip, and the bubble covered the page on a 640 px phone. The approved phone pictures f04, f06 and f04-ar-360-640 show none; a
     // finish-only shape keeps its copy and delete (f30). The computer keeps it, as f11 shows.)
-    if (MOBILE.matches && st.glossLayer && glossHere() && !o.finishOnly && o.type !== 'activeSelection') return hideFloatBar();
+    if (MOBILE.matches && st.glossLayer && glossHere() && !finOnly(o) && o.type !== 'activeSelection') return hideFloatBar();
     const multi = o.type === 'activeSelection';
     const items = [];
     if (isText(o)) items.push(['edit-text', 'edit', 'fb.editText', true]);
@@ -4127,10 +4163,10 @@
   function arrangeGroup(o) {
     return group('arrange', t('grp.arrange'), `
       <div class="field grid-2">
-        <div><label for="p-opacity">${esc(t('props.opacity'))}</label><input type="range" id="p-opacity" min="0.05" max="1" step="0.05" value="${numv(o.opacity, 1)}"></div>
+        ${finBlackCard() ? '' : `<div><label for="p-opacity">${esc(t('props.opacity'))}</label><input type="range" id="p-opacity" min="0.05" max="1" step="0.05" value="${numv(o.opacity, 1)}"></div>`}
         <div><label for="p-angle">${esc(t('props.rotation'))}</label><input type="text" class="num-in" data-step="1" data-min="-360" data-max="360" id="p-angle" value="${Math.round(o.angle)}" autocomplete="off"></div>
       </div>
-      <div class="field"><label class="check"><input type="checkbox" id="p-shadow" ${o.shadow ? 'checked' : ''}> ${esc(t('props.shadow'))}</label></div>
+      ${finBlackCard() ? '' : `<div class="field"><label class="check"><input type="checkbox" id="p-shadow" ${o.shadow ? 'checked' : ''}> ${esc(t('props.shadow'))}</label></div>`}
       <div class="grid-4" dir="ltr">
         <button class="btn btn-sm" data-act="flip-x" title="${esc(t('props.flipH'))}" aria-label="${esc(t('props.flipH'))}">${ICON.flipX}</button>
         <button class="btn btn-sm" data-act="flip-y" title="${esc(t('props.flipV'))}" aria-label="${esc(t('props.flipV'))}">${ICON.flipY}</button>
@@ -4238,7 +4274,8 @@
     const image = o.type === 'image';
     const sticker = isSticker(o);
     $('props-title').textContent = text ? t('panel.text') : image ? t('panel.image') : layerName(o);
-    let html = (MOBILE.matches ? '' : finishCardsHtml(o)) + quickActions(); // (#340 F5: on a computer the finish cards are the first thing in this panel; phones have them in the strip)
+    const noInk = finBlackCard();
+    let html = (noInk ? `<p class="black-noink" role="note">${esc(t('black.noInk'))}</p>` : '') + (MOBILE.matches ? '' : finishCardsHtml(o)) + quickActions(); // (#340 F5: on a computer the finish cards are the first thing in this panel; phones have them in the strip)
 
     if (text) {
       const arabic = D.ARABIC_RE.test(o.text);
@@ -4255,12 +4292,12 @@
             <button class="btn btn-sm ${o.underline ? 'active' : ''}" data-toggle="underline" title="${esc(t('props.underline'))}"><u>U</u></button>
           </div>
         </div>
-        ${laser() ? '' : basicColour(o)}
+        ${laser() || noInk ? '' : basicColour(o)}
         <div class="field btn-group" dir="ltr">
           ${['left', 'center', 'right'].map((al) => `<button class="btn btn-sm ${o.textAlign === al ? 'active' : ''}" data-align="${al}" title="${esc(t('props.align' + al[0].toUpperCase() + al.slice(1)))}" aria-label="${esc(t('props.align' + al[0].toUpperCase() + al.slice(1)))}">${ICON['al' + al]}</button>`).join('')}
         </div>`);
-      if (!laser()) html += textFxGroup(o);
-      html += group('colours', t(laser() ? 'laser.toneTitle' : 'grp.colours'), laser() ? laserNote() : fillControls(o, { basics: true }) + `<div class="word-ctl">${wordControls(o)}</div>` + outlineControls(o, 12));
+      if (!laser() && !noInk) html += textFxGroup(o);
+      if (!noInk) html += group('colours', t(laser() ? 'laser.toneTitle' : 'grp.colours'), laser() ? laserNote() : fillControls(o, { basics: true }) + `<div class="word-ctl">${wordControls(o)}</div>` + outlineControls(o, 12));
       // (#355 / #352, Management 6 Dec 2026: "turn off curved text on laser designs": no curve control for words on a vector side;
       // on a laser product that leaves the Effects group empty, so it goes too.)
       const noCurve = vecSide();
@@ -4269,7 +4306,7 @@
           <label for="p-curve">${esc(t('props.curve'))}</label>
           <div class="row"><input type="range" id="p-curve" min="-100" max="100" step="5" value="${numv(o.curve)}"><button class="btn btn-sm shrink" data-act="straighten">${esc(t('props.straighten'))}</button></div>
         </div>`}
-        ${laser() ? '' : `        <div class="field">
+        ${laser() || noInk ? '' : `        <div class="field">
           <label class="check"><input type="checkbox" id="p-textbg" ${o.backgroundColor ? 'checked' : ''}> ${esc(t('props.textBg'))}</label>
           ${o.backgroundColor ? `<div class="color-row" style="margin-top:6px"><input type="color" id="p-bgcolor" value="${toHex(o.backgroundColor)}">${palette('bg')}</div>
           <div class="btn-group bg-shapes" style="margin-top:6px">${['box', 'pill', 'banner', 'ticket'].map((k) => `<button type="button" class="btn btn-sm ${(o.bgShape || 'box') === k ? 'active' : ''}" data-bgshape="${k}" title="${esc(t('bgshape.' + k))}"><span class="bgs bgs-${k}"></span>${esc(t('bgshape.' + k))}</button>`).join('')}</div>` : ''}
@@ -4306,8 +4343,8 @@
     } else if (o.type === 'group' && (canColourArt(o) || canSwapArt(o))) {
       if (canColourArt(o)) html += group('colours', t('grp.colours'), `<div class="field color-row"><input type="color" id="p-artfill" value="${esc(artColourOf(o) || '#000000')}" aria-label="${esc(t('props.colour'))}">${palette('fill')}</div><p class="muted small" style="margin:0">${esc(t('props.artColourHint'))}</p>`);
       if (canSwapArt(o)) html += group('swapart', t('el.swapArt'), `<div class="art-swap art-swap-grid" data-swap-list><span class="muted small">${esc(t('props.swapArtLoading'))}</span></div>`);
-    } else if (!sticker && o.type !== 'group') {
-      html += group('colours', t(laser() ? 'laser.toneTitle' : 'grp.colours'), (laser() ? laserNote() : fillControls(o) + outlineControls(o, 30)) +
+    } else if (!sticker && o.type !== 'group' && !(noInk && o.type !== 'rect')) {
+      html += group('colours', t(laser() ? 'laser.toneTitle' : 'grp.colours'), (laser() ? laserNote() : noInk ? '' : fillControls(o) + outlineControls(o, 30)) +
         (o.type === 'rect' ? `<div class="field"><label for="p-rx">${esc(t('props.radius'))}</label><input type="range" id="p-rx" min="0" max="${Math.round(Math.min(o.width, o.height) / 2)}" value="${numv(o.rx)}"></div>` : ''));
     }
     if (o.type === 'group' && !isSticker(o)) html += `<button class="btn btn-sm btn-block" data-act="ungroup" style="margin-bottom:10px">${esc(t('group.ungroup'))}</button>`;
@@ -5293,14 +5330,14 @@
    */
   function glossNoteText() {
     const G = glossCfg();
-    if (!G || !glossPillShown() || !G.on || st.finRowOpen) return ['', '']; // (#340 fact 1: with the finish row open the room goes to the design)
+    if (!G || !glossPillShown() || !G.on || st.finRowOpen || finBlackCard()) return ['', '']; // (#340 F7a: the black card says it in the pill's place; #340 fact 1: with the finish row open the room goes to the design)
     if (st.glossLayer) return glossAny() ? ['', ''] : [t('finish.empty'), ''];
     return st.glossPrintNote && !glossAny() ? [t('finish.printNote'), ''] : ['', ''];
   }
   /** Is the line under the pill shown? (phone, no sheet open.) Used by pillRoom(). */
   const glossNoteOn = () => Boolean(MOBILE.matches && !st.sheet && glossNoteText().some(Boolean));
   /** Is there anything finished on the side shown (a printed element with a finish, or a finish-only shape)? */
-  const glossAny = () => canvas.getObjects().some((o) => o.finishOnly || (o.finish && glossKindOf(o) !== 'photo'));
+  const glossAny = () => canvas.getObjects().some((o) => o.finishOnly || (finOnly(o) && o.visible !== false) || (o.finish && glossKindOf(o) !== 'photo'));
 
   /**
    * Draws the line under the pill (phone), and moves the design area to make room for it (fit() reads pillRoom()). Called from
@@ -5345,7 +5382,7 @@
     renderFinishList();
   }
   /** The computer's text under the switch on the Finishes layer: what to do (nothing used yet / something used) and that a finish follows its part. */
-  const finLayerNote = () => `${glossAny() ? t('finish.layerNote') : t('finish.empty')} ${t('finish.follows')}`;
+  const finLayerNote = () => (finBlackCard() ? t('black.layerNote') : `${glossAny() ? t('finish.layerNote') : t('finish.empty')} ${t('finish.follows')}`);
   /** The tag on the greyed half: «من ١٬٠٠٠» (finish.from). */
   const finFromText = () => t('finish.from', { n: POD.num((glossCfg() || { fin: { min: 1000 } }).fin.min) });
   /**
@@ -5355,6 +5392,16 @@
    */
   function renderGlossSwitch() {
     const G = glossCfg();
+    if (finBlackCard() && G.on) { // (#340 F7a: no pill on the black card: nothing is printed on it. One line says so, in the pill's place beside the chip: black.layerNote)
+      const lab0 = t('finish.layerName', { side: finSideWord() });
+      $('method-field').querySelector('label').textContent = lab0.charAt(0).toUpperCase() + lab0.slice(1);
+      $('method-chips').innerHTML = '';
+      $('method-pill').innerHTML = `<span class="finish-black-note" role="status">${esc(t('black.layerNote'))}</span>`;
+      $('method-note').textContent = t('black.layerNote');
+      $('method-note').hidden = false;
+      renderFinishChip();
+      return;
+    }
     const now = st.glossLayer && G.on ? 'gloss' : 'print';
     const names = ['print', 'gloss'];
     const grey = (m) => m === 'gloss' && !G.on;
@@ -5535,10 +5582,12 @@
    * pack switch (packSwitch / cheapestPacks) keeps the item's copies exactly, so it never lowers them and needs no ask.
    */
   /** Would going to `next` copies (from `from`) ask? A plain check so a change that needs no question stays as immediate as it always was. */
-  const finNeedsAsk = (next, from = finCopies()) => Boolean(glossCfg()) && !st.revise && from >= finMin() && next < finMin() && finPlaced() > 0;
+  const finNeedsAsk = (next, from = finCopies()) => Boolean(glossCfg()) && !st.revise && from >= finMin() && next < finMin() && (finPlaced() > 0 || finBlackCard());
   async function beforeCopiesChange(next, { from = finCopies(), snap = null } = {}) {
     const min = finMin();
     if (!finNeedsAsk(next, from)) return true;
+    // (#340 F7a: the black card is made from 1,000 up: fewer is never asked, it is refused with the reason; she picks another paper first)
+    if (finBlackCard()) { toast(t('black.packWhy', { n: POD.num(min) })); return false; }
     const only = [];
     finEach((o) => { if (o.finishOnly && o.finish && o.visible !== false) only.push(o); });
     const unit = finUnitKey();
@@ -6046,7 +6095,7 @@
    */
   const GLOSS_LOCKS = ['lockMovementX', 'lockMovementY', 'lockScalingX', 'lockScalingY', 'lockRotation', 'lockSkewingX', 'lockSkewingY'];
   function glossLock(o) {
-    if (!o || o.finishOnly || o.__gloss0 || o.name === '__cropper') return; // (a gloss-only shape is a normal editable shape there)
+    if (!o || finOnly(o) || o.__gloss0 || o.name === '__cropper') return; // (a gloss-only shape is a normal editable shape there; so is every part on the black card, #340 F7a)
     const keys = [...GLOSS_LOCKS, 'hasControls', 'editable'];
     o.__gloss0 = Object.fromEntries(keys.map((k) => [k, Object.prototype.hasOwnProperty.call(o, k) ? { v: o[k] } : null]));
     GLOSS_LOCKS.forEach((k) => { o[k] = true; });
@@ -6074,13 +6123,15 @@
    */
   function setGlossLayer(on) {
     on = Boolean(on) && Boolean(glossCfg()) && glossHere();
+    // (#340 F7a: the black card has no Print layer: while it is the paper the Finishes layer cannot be left, and nothing on it is held still)
+    if (!on && finBlackCard() && glossCfg() && glossHere()) on = true;
     if (on === Boolean(st.glossLayer)) return;
     cancelCrop();
     canvas.discardActiveObject();
     st.glossLayer = on;
     if (on) { st.glossPrintNote = false; st.glossLabelAt = Date.now(); } // (the «حافة» label shows now and fades, B2)
-    canvas.selection = !on; // (no drag-select of several printed things there: a group could be moved)
-    canvas.getObjects().forEach(on ? glossLock : glossUnlock);
+    canvas.selection = !on || finBlackCard(); // (no drag-select of several printed things there: a group could be moved; on the black card every part moves)
+    canvas.getObjects().forEach(on && !finBlackCard() ? glossLock : glossUnlock);
     renderOptions();
     renderLayers();
     renderProps();
@@ -6091,6 +6142,19 @@
   }
   /** The same function under its #340 name: the Finishes layer (the old name stays on window.__editor so older tests keep running). */
   const setFinishLayer = (on) => setGlossLayer(on);
+  /**
+   * #340 F7a: the black card is its own Finishes layer (no Print | Finishes pill: nothing is printed on it). This keeps `st.glossLayer` open
+   * while the black card is the paper and has the copies for finishes, and closes the layer it opened when the paper is left. Called from
+   * renderOptions(), which every change of paper, quantity, side or design passes through.
+   */
+  function blackLayerSync() {
+    const G = glossCfg();
+    const want = Boolean(G && G.on && finBlackCard() && glossHere());
+    const opened = st.blackLayerOn;
+    st.blackLayerOn = want;
+    if (want && !st.glossLayer) setGlossLayer(true);
+    else if (!want && opened && st.glossLayer) setGlossLayer(false);
+  }
   canvas.on('selection:created', () => { if (st.glossPrintNote) { st.glossPrintNote = false; renderGlossNote(); } }); // (the line under the pill has been read once she picks something)
   /**
    * #340 fact 1 (qa-final row 18; Management's picture f04): on a phone while the finish row is open in the strip, the editor carries the class
@@ -6273,9 +6337,10 @@
     const title = t('finish.pick', { name: finPartName(o) });
     if (colours && MOBILE.matches) return `<div class="finish-pick finish-pick--colours" data-finish-row="pick">${colours}</div>`;
     const plain = !o.finishOnly;
+    const onBlack = finBlackCard(); // (#340 F7a/F7b: «عادي» is offered greyed on the black card, never taken)
     const stop = finStop([...(plain ? [!o.finish] : []), ...model.kinds.map((k) => Boolean(k.cur))]);
     const cards = [];
-    if (plain) cards.push(`<button type="button" class="finish-card${o.finish ? '' : ' on'}${photo ? ' off' : ''}" role="radio" aria-checked="${!o.finish}"${photo ? ' aria-disabled="true"' : ''} tabindex="${stop === 0 ? 0 : -1}" data-fcard="plain" aria-label="${esc(t('finish.plain'))}"><b class="finish-card-n">${esc(t('finish.plain'))}</b></button>`);
+    if (plain) cards.push(`<button type="button" class="finish-card${o.finish ? '' : ' on'}${photo || onBlack ? ' off' : ''}" role="radio" aria-checked="${!o.finish}"${photo || onBlack ? ' aria-disabled="true"' : ''} tabindex="${stop === 0 ? 0 : -1}" data-fcard="plain" aria-label="${esc(t('finish.plain'))}"><b class="finish-card-n">${esc(t('finish.plain'))}</b></button>`);
     model.kinds.forEach((k, i) => cards.push(finCardHtml(k, stop === i + (plain ? 1 : 0), photo)));
     const bin = o.finishOnly ? `<button type="button" class="finish-card finish-card--del" data-fdel><span class="finish-del-i" aria-hidden="true">${ICON.del}</span><b class="finish-card-n">${esc(t('props.delete'))}</b></button>` : '';
     const greyPaper = photo ? null : model.kinds.find((k) => k.kind === ui.grey && k.paper) || model.kinds.find((k) => k.paper);
@@ -6311,7 +6376,7 @@
     if (pass && !G.fin.passes.includes(pass)) return false;
     const prev = o.finish || null;
     if (pass === prev) return prev;
-    if (!pass && o.finishOnly) return false;
+    if (!pass && (o.finishOnly || finBlackCard())) return false; // (#340 F7a: no «عادي» on the black card: nothing is printed there)
     const kind = pass ? POD_GLOSS.passKind(pass) : null;
     if (pass && (G.fin.notOn[kind] || []).includes(st.colorId)) return false;
     if (pass && G.fin.maxPasses) {
@@ -6522,6 +6587,18 @@
    * on the fabric object; the saved design keeps them untouched (and `textFx`), only what is DRAWN is plain, so removing the foil brings
    * the style back. Any other part: fn() as it is. Used by the canvas, the finish pictures and the masks, never by the print file.
    */
+  /**
+   * On the black card the effects are off (#340 F7a, Management's approval 6 Dec 2026: the move dialog says "Gradients, shadows and see-through
+   * parts become one solid colour"): a shadow and a part's opacity are left out while its finish picture is made, so a soft edge never reaches the
+   * foil. Nothing is changed on the part (the saved design keeps what it had: going back to a white paper gives it back, and no fill is touched).
+   */
+  function finBlackPlain(o, fn) {
+    if (!finBlackCard() || !o) return fn();
+    const was = { shadow: o.shadow, opacity: o.opacity };
+    o.shadow = null;
+    o.opacity = 1;
+    try { return fn(); } finally { o.shadow = was.shadow; o.opacity = was.opacity; }
+  }
   function finPlain(o, fn) {
     const back = finPlainSwap(o);
     if (!back) return fn();
@@ -6599,7 +6676,7 @@
     const ink = glossCanvas(cssW, cssH, k);
     ink.cx.translate(pad - br.left, pad - br.top);
     ink.cx.transform(vt[0], vt[1], vt[2], vt[3], vt[4], vt[5]);
-    finPlain(o, () => o.render(ink.cx)); // (a foil text is its plain letters: its style is off while it has the foil)
+    finBlackPlain(o, () => finPlain(o, () => o.render(ink.cx))); // (a foil text is its plain letters: its style is off while it has the foil; on the black card every effect is off)
     const img = ink.cx.getImageData(0, 0, ink.cv.width, ink.cv.height);
     for (let i = 0; i < img.data.length; i += 4) { img.data[i] = img.data[i + 1] = img.data[i + 2] = 0; img.data[i + 3] = img.data[i + 3] > 24 ? 255 : 0; }
     ink.cx.setTransform(1, 0, 0, 1, 0, 0);
@@ -6641,7 +6718,7 @@
     }
   }
   /** The parts that take a finish picture now: shown, a finish-only shape or a printed part with a finish that is not a photo. */
-  function glossShown(objects) { return objects.filter((o) => o && o.visible !== false && o.name !== '__cropper' && (o.finishOnly || (o.finish && glossKindOf(o) !== 'photo'))); }
+  function glossShown(objects) { return objects.filter((o) => o && o.visible !== false && o.name !== '__cropper' && (finOnly(o) || (o.finish && glossKindOf(o) !== 'photo'))); }
   /**
    * Paints every finished element in its look, and its mark, onto the canvas (css-pixel space; the caller is inside the viewport
    * transform, so it is undone here). Only on a side that takes a finish, on both layers (on the Print layer a finished part keeps its
@@ -6675,7 +6752,7 @@
     glossPaintBands(ctx); // (the no-gloss bands go UNDER the artwork: a title in the fold band stays readable, B2)
     for (let i = 0; i < objects.length; i++) {
       const o = objects[i];
-      if (!o || o.finishOnly) continue;
+      if (!o || finOnly(o)) continue; // (#340 F7a: on the black card nothing is drawn but the finishes' pictures, glossPaint below)
       if (st.glossLayer && o.name !== '__cropper') {
         ctx.save();
         ctx.globalAlpha *= 0.5;
@@ -6691,7 +6768,7 @@
    * Used by withArtworkOnly() (every print file, merge picture, SVG and preview layer) and exportPreview() (the cart picture).
    */
   function hideGlossOnly(objs) {
-    const hidden = objs.filter((o) => o.finishOnly && o.visible !== false);
+    const hidden = objs.filter((o) => finOnly(o) && o.visible !== false); // (#340 F7a: on the black card that is every part: nothing is printed there)
     hidden.forEach((o) => { o.visible = false; });
     return () => hidden.forEach((o) => { o.visible = true; });
   }
@@ -6710,6 +6787,7 @@
   /** The layers panel's second line under the name of a glossed element («لمعة») or a gloss-only shape («شكل لمعة بس»), or ''. */
   function glossLayerTag(o) {
     if (!glossCfg() || !glossHere()) return '';
+    if (o.blackHidden && finBlackCard()) return `<span class="gloss-ltag">${esc(t('black.hidden'))}</span>`; // (#340 F7a: a photo put aside by the move to the black card: hidden, not deleted)
     // (#340 F4: a finish-only part is tagged «تشطيب بس»; a printed part with a finish names it, in its short word.)
     if (o.finishOnly) return `<span class="gloss-ltag">${esc(t('finish.only.short'))}</span>`;
     if (!o.finish || glossKindOf(o) === 'photo') return '';
@@ -6733,7 +6811,7 @@
    * is not a photo (a photo never shines, build file point 5). Hidden objects and the crop box do not count. The one rule for the
    * tint, the meter, the checks and the mask, so the four can never disagree about what shines. Takes a Fabric object, returns a boolean.
    */
-  const glossCounts = (o) => Boolean(o) && o.visible !== false && o.name !== '__cropper' && Boolean(o.finishOnly || (o.finish && glossKindOf(o) !== 'photo'));
+  const glossCounts = (o) => Boolean(o) && o.visible !== false && o.name !== '__cropper' && Boolean(finOnly(o) || (o.finish && glossKindOf(o) !== 'photo'));
 
   /** The objects that shine on the side shown (live canvas order, bottom first). Used by the meter, the checks and the mask. */
   const glossLive = () => canvas.getObjects().filter(glossCounts);
@@ -6883,9 +6961,11 @@
     }
     if (Z.fold) {
       const f = Z.fold;
-      ctx.fillStyle = '#e3e6ec'; // 100 %, not the drawing's 85 % (QA 57)
+      // (#340 F7a, Part 11: on the black card the band is a see-through light veil over the black, rgba(227,230,236,.40): the card's own black shows through)
+      const veil = finBlackCard() ? 'rgba(227,230,236,.40)' : '#e3e6ec';
+      ctx.fillStyle = veil; // 100 %, not the drawing's 85 % (QA 57)
       ctx.fillRect(f.x, f.y, f.w, f.h);
-      ctx.strokeStyle = '#e3e6ec';
+      ctx.strokeStyle = veil;
       ctx.lineWidth = px;
       ctx.strokeRect(f.x + px / 2, f.y + px / 2, f.w - px, f.h - px);
       // The two spine folds are the band's own edges less the band beyond each (the rules' bandMm), so lines sit that far inside it.
@@ -7104,7 +7184,7 @@
     const mm = 25.4 / R.u;
     const trimMm = { w: R.trim.w * mm, h: R.trim.h * mm };
     const live = glossLive();
-    const parts = canvas.getObjects().filter((o) => o.visible !== false && o.name !== '__cropper' && !o.finishOnly && glossKindOf(o) === 'photo' && o.type === 'image');
+    const parts = canvas.getObjects().filter((o) => o.visible !== false && o.name !== '__cropper' && !finOnly(o) && glossKindOf(o) === 'photo' && o.type === 'image');
     const byId = new Map();
     const els = live.map((o, i) => {
       const r = absRect(o);
@@ -7116,12 +7196,12 @@
       const pk = POD_GLOSS.passKind(pass);
       const box = { x: (r.left - R.trim.x) * mm, y: (r.top - R.trim.y) * mm, w: r.width * mm, h: r.height * mm };
       // (#340, Management 6 Dec 2026, "Gloss OK, foil stopped": the rules stop it only under a foil; flat and raised gloss over a photo pass)
-      const over = Boolean(o.finishOnly) && parts.some((p) => { const q = absRect(p); return r.left < q.left + q.width && q.left < r.left + r.width && r.top < q.top + q.height && q.top < r.top + r.height; });
+      const over = finOnly(o) && parts.some((p) => { const q = absRect(p); return r.left < q.left + q.width && q.left < r.left + r.width && r.top < q.top + q.height && q.top < r.top + r.height; });
       return {
-        id, name: glossName(o), kind, pass, finishOnly: Boolean(o.finishOnly), waiting: Boolean(o.finishOnly) && !pass, arabic: text && D.ARABIC_RE.test(o.text || ''),
+        id, name: glossName(o), kind, pass, finishOnly: finOnly(o), waiting: finOnly(o) && !pass, arabic: text && D.ARABIC_RE.test(o.text || ''),
         pt: text ? POD_GLOSS.textPt(o.fontSize, o.scaleY, R.u) : undefined, rectMm: box, solid: kind === 'shape' && glossSolid(o),
         lineMm: kind === 'shape' && pass ? finLineMm(o, mm) : undefined,
-        soft: pk ? POD_GLOSS.softOf({ text, textFx: o.textFx || null, gradient: finGradient(o), shadow: finShadow(o), opacity: o.opacity == null ? 1 : o.opacity }, pk) : [],
+        soft: pk && !finBlackCard() ? POD_GLOSS.softOf({ text, textFx: o.textFx || null, gradient: finGradient(o), shadow: finShadow(o), opacity: o.opacity == null ? 1 : o.opacity }, pk) : [],
         overPhoto: over,
       };
     });
@@ -7493,6 +7573,7 @@
   function renderOptions() {
     const p = st.product;
     glossDropIfNeeded(); // (#306: the Finishes layer ends with the finish on this side, before anything below reads it)
+    blackLayerSync(); // (#340 F7a: the black card keeps it open)
     const G = glossCfg(); // (null when the product, as served, has no finishes: then nothing below changes)
     document.body.classList.toggle('gloss-page', Boolean(G)); // (#306: the phone toast rules in the css block are only for a product with finishes)
     // (#306, build file point 3: the Print | Finishes chips sit before the quantity box on a product with finishes; every other product
@@ -7503,9 +7584,20 @@
     // (An order's item, changed by the shop or by the customer, stays the product ordered: the server refuses another
     // one, but only after the note was typed and the files uploaded. QA 25 Nov.)
     $('product-select').disabled = Boolean(st.shopEdit || st.revise);
-    $('swatches').innerHTML = p.colors.map((c) => `<button class="swatch ${c.id === st.colorId ? 'active' : ''}${c.soldOut ? ' sold-out' : ''}" data-color="${c.id}"${c.soldOut ? ' aria-disabled="true"' : ''} title="${esc(tr(c.name))}${c.soldOut ? ` · ${esc(tEd('ed.soldOut'))}` : ''}" aria-label="${esc(tr(c.name))}${c.soldOut ? ` · ${esc(tEd('ed.soldOut'))}` : ''}" style="background:${c.hex}"></button>`).join('');
+    // (#340 F7a, Part 11: «كارت أسود» after kraft, only while the data offers it (the switch is on and the product is folders). Under the minimum it is greyed:
+    // a dashed ring, aria-disabled, «من ١٬٠٠٠» in its name; a tap asks (pickColour). Sold out as any paper.)
+    const blackId = G && G.fin.blackCard;
+    const blackLocked = (c) => Boolean(blackId && c.id === blackId && !G.on);
+    $('swatches').innerHTML = p.colors.map((c) => {
+      const lock = blackLocked(c);
+      const label = `${tr(c.name)}${c.soldOut ? ` · ${tEd('ed.soldOut')}` : lock ? ` · ${finFromText()}` : ''}`;
+      return `<button class="swatch ${c.id === st.colorId ? 'active' : ''}${c.soldOut ? ' sold-out' : ''}${lock ? ' gloss-off finish-grey' : ''}" data-color="${c.id}"${c.soldOut || lock ? ' aria-disabled="true"' : ''} title="${esc(label)}" aria-label="${esc(label)}" style="background:${c.hex}"></button>`;
+    }).join('');
     if ($('gloss-paper-why')) $('gloss-paper-why').hidden = true; // (#340: no paper is greyed by a gloss option any more; the papers a finish does not go on come in a later stage)
-    $('color-name').textContent = tr(color().name);
+    // (#340 F7a: a paper that costs something shows it in the name line once chosen, «كارت أسود +٢٬٠٠٠ ج.م.»; while the black card is greyed its reason is here too, «من ١٬٠٠٠»)
+    const paperAdd = paperPriceOf(st.sizeId);
+    const lockedBlack = p.colors.find(blackLocked);
+    $('color-name').textContent = tr(color().name) + (paperAdd ? ` +${money(paperAdd)}` : '') + (lockedBlack ? ` · ${tr(lockedBlack.name)} ${finFromText()}` : '');
     $('color-label').textContent = p.colorLabel ? `${tr(p.colorLabel)}:` : t('panel.colour');
     // Options such as lamination (business cards), with what each adds to the chosen size.
     const lamLock = finLamLock();
@@ -7529,8 +7621,17 @@
       const out = !sizeOk(p, st.colorId, s);
       // (A garment whose size isn't chosen yet shows none as chosen: Add to cart asks for it, QA 25 Nov.)
       const askSize = p.category === 'apparel' && p.sizes.length > 1 && !st.sizePicked;
-      return `<button class="chip ${s.id === st.sizeId && !askSize ? 'active' : ''}${out ? ' sold-out' : ''}" data-size="${s.id}"${out ? ' aria-disabled="true"' : ''}>${esc(tr(s.label))}${out ? ` <span class="sold-tag">${esc(tEd('ed.soldOut'))}</span>` : !extras.includes(s) && POD.sizeNote(st.product, s) ? ` <span style="opacity:.7">${esc(POD.sizeNote(st.product, s))}</span>` : ''}</button>`;
+      // (#340 F7a: on the black card the packs under the minimum are greyed with «من ١٬٠٠٠», a tap says why (beforeCopiesChange); black.packWhy is the line under them)
+      const lessBlack = Boolean(G && finBlackCard() && counted(s) && s.copies < G.fin.min);
+      // (Review, as f34's third panel: a greyed pack shows «من ١٬٠٠٠» and no price: it cannot be bought on this paper.)
+      return `<button class="chip ${s.id === st.sizeId && !askSize ? 'active' : ''}${out ? ' sold-out' : ''}${lessBlack ? ' finish-grey' : ''}" data-size="${s.id}"${out || lessBlack ? ' aria-disabled="true"' : ''}>${esc(tr(s.label))}${lessBlack ? ` <span class="finish-from">${esc(finFromText())}</span>` : ''}${out ? ` <span class="sold-tag">${esc(tEd('ed.soldOut'))}</span>` : !lessBlack && !extras.includes(s) && POD.sizeNote(st.product, s) ? ` <span style="opacity:.7">${esc(POD.sizeNote(st.product, s))}</span>` : ''}</button>`;
     }).join('');
+    // (#340 F7a review, f34's third panel: on the black card one line UNDER the packs says why the smaller ones are greyed, `black.packWhy`;
+    // it is made once, after #sizes, and hidden on every other paper.)
+    const packWhy = G && finBlackCard() ? t('black.packWhy', { n: POD.num(G.fin.min) }) : '';
+    let packWhyEl = $('black-pack-why');
+    if (packWhy && !packWhyEl) { packWhyEl = document.createElement('p'); packWhyEl.id = 'black-pack-why'; packWhyEl.className = 'black-packwhy'; $('sizes').after(packWhyEl); }
+    if (packWhyEl) { packWhyEl.textContent = packWhy; packWhyEl.hidden = !packWhy; }
     // The clothing's size guide (owner, 28 Nov: prepaid and printed to order, so the size must be right).
     if (window.PODSizeGuide && $('size-guide-link')) $('size-guide-link').innerHTML = PODSizeGuide.link(p);
     // Print or embroidery (garments, caps, totes, aprons).
@@ -7643,11 +7744,26 @@
    */
   const pickColour = serial(async (colorId) => {
     if (!colorId || colorId === st.colorId) return;
+    const G = glossCfg();
+    const toBlack = Boolean(G && G.fin.blackCard === colorId);
+    if (toBlack && !G.on) { await askBlackMin(); return; } // (#340 F7a: the black card is made from 1,000 up: the swatch is greyed, a tap asks)
     if (!(await finPaperAsk(colorId))) return; // (#340 F5, C: finishes in use that this paper does not go with: asks first, before anything changes)
+    if (toBlack) { await blackGo(colorId); return; }
+    if (finBlackCard()) { await blackLeave(colorId); return; }
+    await setPaper(colorId);
+  });
+  /**
+   * The change of paper itself, with no question (pickColour asks first): the colour, the sizes sold out in it, the pieces, the options, the
+   * product picture and, unless `swap` is false, the default ink swapped for a dark or light paper. `swap: false` is for the black card and back
+   * (#340 F7a: nothing is printed on it, so no fill is touched on the way in or out: "no fill was ever changed"). Not serialised itself: callers
+   * are (never call pickColour or a serial() step from another serial() step).
+   */
+  async function setPaper(colorId, { swap = true } = {}) {
     const oldInk = inkFor(surfaceHex());
     const fromColor = st.colorId;
     const fromSize = st.sizeId; // (before a sold-out size is switched below: the pieces follow from here)
     st.colorId = colorId;
+    POD.setMade(madeNow()); // (#340 F7a: the black card is made, not printed: its words)
     noteColour();
     // The chosen size sold out in this colour: the first size there is.
     if (!sizeOk(st.product, st.colorId, st.product.sizes.find((z) => z.id === st.sizeId))) {
@@ -7661,26 +7777,219 @@
     const newInk = inkFor(surfaceHex());
     renderOptions();
     await applyMockup();
-    // A ready design's near-black words on a product that became dark (or back): its own rule, as when the design is
-    // opened on that colour; a word the customer recoloured stays as they chose (QA 26 Nov). Before the default ink
-    // swap, so they go back to their own colour, not the default ink.
-    if (oldInk !== newInk && !laser() && D.wordFill) {
-      canvas.getObjects().forEach((o) => {
-        if (typeof o.wordsFill !== 'string' || !isText(o)) return;
-        const was = D.wordFill(o.wordsFill, oldInk);
-        const now = D.wordFill(o.wordsFill, newInk);
-        if (now !== was && typeof o.fill === 'string' && o.fill.toLowerCase() === String(was).toLowerCase()) {
-          o.set({ fill: now });
-          o.dirty = true;
-        }
-      });
-      canvas.requestRenderAll();
+    if (swap) {
+      // A ready design's near-black words on a product that became dark (or back): its own rule, as when the design is
+      // opened on that colour; a word the customer recoloured stays as they chose (QA 26 Nov). Before the default ink
+      // swap, so they go back to their own colour, not the default ink.
+      if (oldInk !== newInk && !laser() && D.wordFill) {
+        canvas.getObjects().forEach((o) => {
+          if (typeof o.wordsFill !== 'string' || !isText(o)) return;
+          const was = D.wordFill(o.wordsFill, oldInk);
+          const now = D.wordFill(o.wordsFill, newInk);
+          if (now !== was && typeof o.fill === 'string' && o.fill.toLowerCase() === String(was).toLowerCase()) {
+            o.set({ fill: now });
+            o.dirty = true;
+          }
+        });
+        canvas.requestRenderAll();
+      }
+      if (oldInk !== newInk && !laser()) swapInk(oldInk, newInk);
+      if (oldInk !== newInk) await swapArtCopies();
     }
-    if (oldInk !== newInk && !laser()) swapInk(oldInk, newInk);
-    if (oldInk !== newInk) await swapArtCopies();
     retoneAll();
     schedulePatternPreview(0);
+  }
+  // ==========================================================================================================================
+  // F7a (#340 part 11): the black folder card. Management's approval (6 Dec 2026, "Yes and do recommended for all"), his rules of 5 Dec
+  // (CLAUDE.md): a real black card, folders only, from 1,000 copies, NO INK on it: words and text in hot foil only (the other finishes
+  // allowed too). The spec: the build file's Part 11 and 14, the UX spec's 4.6 and 8.7, pictures f33 (the dialog), f34 (after the move, the
+  // sheet's paper row, the packs), f35 and f36 (F7b). The server's side is F1's (`blackMin`, `blackInk`, the colour `blackcard`).
+  //  - The paper is the switch: `finBlackCard()`. Nothing is saved on the parts for it except what the move does (`finish`, and `blackHidden`
+  //    on a photo, which is hidden, not deleted). `finOnly(o)` makes every part finish-only while the paper is black, so a part prints again
+  //    on a white paper and no fill, ever, is changed (a part set back to «عادي» prints its old colour).
+  //  - The Finishes layer is open all the time (blackLayerSync): there is no pill, `black.layerNote` is said in its place.
+  //  - The move onto black is ONE history step: the snapshot holds the paper (`c`), so the toast's «تراجع» and the main Undo both give back the
+  //    paper and every part together (snapshot / stepHistory).
+  // ==========================================================================================================================
+  /** The six hot foil passes the move can start with, in the data's order. */
+  const blackStarts = () => { const G = glossCfg(); return G ? G.fin.passes.filter((p) => POD_GLOSS.passKind(p) === 'hotfoil') : []; };
+  /**
+   * What the parts of the side shown become on the black card: `words` (words, shapes and logos with no finish yet: they get the starting hot foil), `kept`
+   * (parts that already have a finish: they keep it), `photos` (visible photos: hidden, not deleted). A part kept aside under 1,000 (`finishKept`)
+   * and the crop box are none of them.
+   */
+  function blackParts() {
+    const out = { words: [], kept: [], photos: [] };
+    canvas.getObjects().forEach((o) => {
+      if (o.name === '__cropper' || o.visible === false || o.finishKept) return;
+      if (glossKindOf(o) === 'photo') out.photos.push(o);
+      else if (o.finish) out.kept.push(o);
+      else out.words.push(o);
+    });
+    return out;
+  }
+  /** The hot foil the dialog starts with: gold, or the first hot foil colour the design already uses (it costs nothing more). */
+  function blackStartPass() {
+    const used = new Set(finPassesRaw().keys());
+    return blackStarts().find((p) => used.has(p)) || 'hotfoil-gold';
+  }
+  /** The paper's id for the black card (the data's). */
+  const blackId = () => (glossCfg() ? glossCfg().fin.blackCard : null);
+  /**
+   * The move dialog (f33; `dialog.move-ask`, not POD.ask: it holds a choice): title, no ink, what becomes of the parts, the starting foil colour
+   * (six named radios, `pass` preselected), the two prices, and «انقله على الأسود» / «خلّيه {paper}». Focus goes to the title; Escape, a tap outside
+   * and the phone's Back are «خلّيه {paper}» (nothing changes). Resolves the chosen pass or null.
+   */
+  function askBlackMove(info) {
+    const back = document.activeElement;
+    const starts = blackStarts();
+    let pick = blackStartPass();
+    const paperName = tr(color().name);
+    const copies = finCopies();
+    const used = new Set(finPassesRaw().keys());
+    return new Promise((resolve) => {
+      const d = document.createElement('dialog');
+      d.className = 'move-ask';
+      d.setAttribute('aria-labelledby', 'ma-t');
+      const lines = () => [
+        t('black.move.noInk'),
+        info.words ? plural('black.move.parts', info.words, { finish: finName(pick) }) : '',
+        info.kept ? plural('black.move.kept', info.kept) : '',
+        info.photos ? plural('black.move.photos', info.photos) : '',
+        t('black.move.fx'),
+        t('black.move.change'),
+      ].filter(Boolean);
+      const price = () => {
+        const add = used.has(pick) ? 0 : finPassesPrice([pick], copies);
+        return t('black.move.price', { paper: money(paperPriceOf(st.sizeId, blackId())), finish: finName(pick), price: money(add == null ? 0 : add) });
+      };
+      const cards = () => starts.map((p) => {
+        const c = POD_GLOSS.passColour(p);
+        const on = p === pick;
+        return `<button type="button" class="foil-card foil-${c}${on ? ' on' : ''}" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-bcol="${esc(p)}" aria-label="${esc(t('foil.' + c))}"><span class="foil-disc"></span><span class="foil-name">${esc(t('foil.' + c))}</span></button>`;
+      }).join('');
+      const draw = () => {
+        d.querySelector('.ma-lines').innerHTML = lines().map((l) => `<li>${esc(l)}</li>`).join('');
+        d.querySelector('.finish-grid').innerHTML = cards();
+        d.querySelector('.ma-price').textContent = price();
+      };
+      d.innerHTML = `<h2 class="ma-title" id="ma-t" tabindex="-1">${esc(t('black.move.title'))}</h2><ul class="ma-lines"></ul>`
+        + `<div class="ma-pick"><p class="gloss-sub" id="ma-start">${esc(t('black.move.start'))}</p><div class="finish-grid finish-grid--colours" role="radiogroup" aria-labelledby="ma-start"></div></div>`
+        + `<p class="ma-price"></p>`
+        + `<div class="ma-foot"><button type="button" class="btn btn-primary" data-ma-yes>${esc(t('black.move.yes'))}</button><button type="button" class="btn" data-ma-no>${esc(t('black.move.no', { paper: paperName }))}</button></div>`;
+      let done = false;
+      const end = (answer) => {
+        if (done) return;
+        done = true;
+        try { d.close(); } catch (e) { /* already closed */ }
+        d.remove();
+        if (back && back.isConnected && typeof back.focus === 'function') back.focus({ preventScroll: true });
+        resolve(answer);
+      };
+      d.addEventListener('click', (e) => {
+        const c = e.target.closest('[data-bcol]');
+        if (c) { pick = c.dataset.bcol; draw(); const on = d.querySelector('[data-bcol][aria-checked="true"]'); if (on) on.focus(); return; }
+        if (e.target.closest('[data-ma-yes]')) { end(pick); return; }
+        if (e.target.closest('[data-ma-no]')) { end(null); return; }
+        if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) end(null); }
+      });
+      d.addEventListener('keydown', (e) => {
+        const c = e.target.closest && e.target.closest('[data-bcol]');
+        if (!c || !/^Arrow|^Home$|^End$/.test(e.key)) return;
+        // (a radio group: arrows move the choice, as the finish cards' colours; Left and Right follow the page's direction, Up and Down go by row of three)
+        const i = starts.indexOf(pick);
+        const rtl = document.documentElement.dir === 'rtl';
+        const step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, ArrowDown: 3, ArrowUp: -3 }[e.key] || 0;
+        const next = e.key === 'Home' ? 0 : e.key === 'End' ? starts.length - 1 : Math.max(0, Math.min(starts.length - 1, i + step));
+        e.preventDefault();
+        pick = starts[next];
+        draw();
+        d.querySelector('[data-bcol][aria-checked="true"]').focus();
+      });
+      d.addEventListener('cancel', (e) => { e.preventDefault(); end(null); }); // (Escape)
+      d.addEventListener('close', () => end(null)); // (the phone's Back: common.js closes every dialog)
+      document.body.appendChild(d);
+      draw();
+      d.showModal();
+      d.querySelector('#ma-t').focus();
+    });
+  }
+  /** The tap on the greyed black swatch under 1,000 (f34's `POD.ask`): the reason and a way to 1,000. Changes the quantity only; the swatch is live after. */
+  async function askBlackMin() {
+    const G = glossCfg();
+    const n = POD.num(finMin());
+    if (!G || G.on) return false;
+    if (!finMinPack()) { toast(t('black.minWhy', { n })); return false; }
+    const unit = finUnitKey();
+    const yes = await POD.ask({ title: t('finish.minAsk.title.' + unit, { n }), text: t('black.minWhy', { n }), yes: t('finish.minGo.' + unit, { n, price: money(finMinTotal()) }), no: t('finish.minAsk.no') });
+    return yes ? finGoMin() : false;
+  }
+  /** After a change of paper or parts: everything on screen that reads them. */
+  function blackRedraw() {
+    renderOptions();
+    renderLayers();
+    renderProps();
+    renderElBar();
+    refreshChrome();
+    renderQty({ force: true });
+    canvas.requestRenderAll();
+  }
+  /**
+   * Gives back a state saved before a move onto black or off it (the snapshot string and the paper): the paper first (no ink swap: nothing was
+   * recoloured), then the parts, then one more history step. This is the toast's «تراجع»; the main Undo does the same through stepHistory.
+   */
+  const blackRestore = (snap, colorId) => serial(async () => {
+    const was = JSON.parse(snap);
+    cancelCrop();
+    canvas.discardActiveObject();
+    if (colorId !== st.colorId) await setPaper(colorId, { swap: false });
+    await loadObjects(was.o);
+    st.designs[st.side] = was.o;
+    if (was.a) st.offsets[st.side] = was.a; else delete st.offsets[st.side];
+    commit();
+    blackRedraw();
   });
+  /** The paper becomes the black card (the parts dealt with here). One history step; the toast carries the undo. */
+  async function blackEnter(colorId, pass) {
+    cancelCrop();
+    canvas.discardActiveObject();
+    commit(); // (what she has now is the step to come back to)
+    const before = snapshot();
+    const wasColor = st.colorId;
+    await setPaper(colorId, { swap: false }); // (no ink swap: nothing is recoloured, the fills stay as they are)
+    if (pass) {
+      canvas.getObjects().forEach((o) => {
+        if (o.name === '__cropper' || o.visible === false || o.finishKept) return;
+        if (glossKindOf(o) === 'photo') { o.blackHidden = true; o.visible = false; } else if (!o.finish) o.finish = pass;
+        o.dirty = true;
+      });
+    }
+    canvas.getObjects().forEach(glossUnlock);
+    commit();
+    blackRedraw();
+    toast(t(pass ? 'black.moved' : 'black.on'), undefined, { label: t('cp.undo'), run: blackRestore(before, wasColor) });
+  }
+  /** The paper leaves the black card: no dialog; finishes stay, hidden photos come back, the pill and the ink tools return; no fill was ever changed. */
+  async function blackLeave(colorId) {
+    cancelCrop();
+    canvas.discardActiveObject();
+    commit();
+    const before = snapshot();
+    const wasColor = st.colorId;
+    await setPaper(colorId, { swap: false });
+    canvas.getObjects().forEach((o) => { if (o.blackHidden) { o.visible = true; delete o.blackHidden; o.dirty = true; } });
+    commit();
+    blackRedraw();
+    toast(t('black.off', { paper: tr(color().name) }), undefined, { label: t('cp.undo'), run: blackRestore(before, wasColor) });
+  }
+  /** A tap on the black swatch: an empty design turns black at once; a design with parts asks what becomes of them first. */
+  async function blackGo(colorId) {
+    const info = blackParts();
+    if (!info.words.length && !info.kept.length && !info.photos.length) return blackEnter(colorId, null);
+    const pass = await askBlackMove({ words: info.words.length, kept: info.kept.length, photos: info.photos.length });
+    if (!pass) return false;
+    return blackEnter(colorId, pass);
+  }
   /** Text and shapes in the default ink colour follow the product: dark on light, white on dark. */
   function swapInk(from, to) {
     const same = (c) => typeof c === 'string' && c.toLowerCase() === from;
@@ -8091,7 +8400,7 @@
     if (what) toast(t('msg.noRoom', { product: tr(next.name), what }));
     const wasEmb = st.side === EMB;
     st.product = next;
-    POD.setMade(POD.isMade(st.product));
+    POD.setMade(madeNow()); // (#340 F7a: a folder on the black card is made, not printed)
     st.designs = mapped;
     st.offsets = {}; // the new product starts at its standard print position
     st.history = {};
@@ -8349,7 +8658,7 @@
     const moves = { arrowleft: [-step, 0], arrowright: [step, 0], arrowup: [0, -step], arrowdown: [0, step] };
     if (moves[key]) {
       e.preventDefault();
-      if (st.glossLayer && !o.finishOnly && o.type !== 'activeSelection') return; // (printed things stay where they are on the Gloss layer, #306: the arrow keys too)
+      if (st.glossLayer && !finOnly(o) && o.type !== 'activeSelection') return; // (printed things stay where they are on the Gloss layer, #306: the arrow keys too)
       o.set({ left: o.left + moves[key][0], top: o.top + moves[key][1] });
       o.setCoords();
       canvas.requestRenderAll();
@@ -8456,7 +8765,7 @@
     const edge = R.b ? R.bleed : R.trim;
     const issues = [];
     for (const o of canvas.getObjects()) {
-      if (o.name === '__cropper' || o.visible === false || o.finishOnly) continue; // (a gloss-only shape prints nothing, #306: no print check applies; its own gloss checks come with stage B2)
+      if (o.name === '__cropper' || o.visible === false || finOnly(o)) continue; // (a gloss-only shape prints nothing, #306: no print check applies; its own gloss checks come with stage B2)
       const r = absRect(o);
       const name = layerName(o);
       const covers = r.left <= R.trim.x + 1 && r.top <= R.trim.y + 1 && r.left + r.width >= R.trim.x + R.trim.w - 1 && r.top + r.height >= R.trim.y + R.trim.h - 1;
@@ -8527,7 +8836,9 @@
     // A text preset added and never changed («نصك هنا», "Your Text", "BOLD"…) would print as it is (owner's OK, 26 Nov).
     for (const o of objs) if (isText(o) && isSampleText(o.text)) issues.push({ level: 'warn', key: 'check.sampleText', obj: o, params: { name: layerName(o) } });
     // Several garment colours in one order (name list colours or the quantities): words that disappear on one of them.
-    if (!st.product.surface && !embHere() && !laser()) {
+    // (#340 F7a review: not on the black card: nothing is printed there, every part is a finish drawn in its own look, so a dark fill under a
+    // hot foil is never "lost on Black card"; the probe found two such warnings after the move.)
+    if (!st.product.surface && !embHere() && !laser() && !finBlackCard()) {
       const ids = new Set(Object.entries(qtyGrid()).filter(([, row]) => Object.values(row).some((n) => n > 0)).map(([c]) => c));
       if (st.mergeList) {
         const vc = mergeVariantCols();
@@ -8682,7 +8993,17 @@
     checkFrame = requestAnimationFrame(() => { checkFrame = 0; renderCheck(); });
   }
   /** Is the real black card the paper chosen (folders' finishes.blackCard)? Then nothing is printed: «جاهز للتنفيذ». */
-  const finBlackCard = () => { const G = glossCfg(); return Boolean(G && G.fin.blackCard && st.colorId === G.fin.blackCard); };
+  // (#340 F7a: a function declaration, so the early code (`shows`, the render override, setMade at load) can ask it before this line runs; it reads only
+  // the product and the paper, never the copies, so it is safe at any time.)
+  function finBlackCard() { const id = st.product && st.product.finishes && st.product.finishes.blackCard; return Boolean(id && window.POD_GLOSS && st.colorId === id); }
+  /** Is this piece made rather than printed (laser, CNC, engraved) or on the real black card? Its words are the `.make` twins (common.js setMade). */
+  function madeNow() { return POD.isMade(st.product) || finBlackCard(); }
+  /**
+   * Is this part finish-only here (#340 F7a, Q2): a shape that prints nothing (`finishOnly`), or ANY part on the black card, where nothing is
+   * printed at all. Derived from the paper, never saved on the part, so the same parts print again on a white paper (Management, 5 Dec 2026:
+   * "no ink on black paper"). The crop box and a multi-selection are never parts.
+   */
+  function finOnly(o) { return Boolean(o && (o.finishOnly || (finBlackCard() && o.name !== '__cropper' && o.type !== 'activeSelection'))); }
   /** The marks that start a finish's line in the check list (#340 F6b: "each finish line starts with its mark"): its finish's, both for a pair, the meter row's for a share. '' for any other line. */
   function finLineMarks(i) {
     if (!i.fin) return '';
@@ -10338,10 +10659,21 @@
     const clips = objs.map((o) => o.clipPath);
     objs.forEach((o) => { o.clipPath = clipRect(r); o.dirty = true; });
     canvas.setViewportTransform([z, 0, 0, z, 0, 0]);
+    // (#340 F7a: the black card has no print, so its cart picture is the card with its finishes drawn in their looks, as the screen shows them;
+    // every other picture keeps the print only.)
+    const looks = finBlackCard() && glossHere() ? glossShown(objs) : [];
     const unhide = hideGlossOnly(objs); // (#306: this picture does not go through withArtworkOnly; a gloss-only shape prints nothing)
     const plainBack = finPlainAll(objs); // (#340 part 7: a foil text is plain here too, as on screen and in the print file)
     try {
-      return canvasBlob(canvas.toCanvasElement(1.2 / z));
+      const pic = canvas.toCanvasElement(1.2 / z);
+      if (looks.length) {
+        const c = pic.getContext('2d');
+        c.save();
+        c.scale(1.2 / z, 1.2 / z);
+        glossPaintList(c, looks, canvas.viewportTransform, false);
+        c.restore();
+      }
+      return canvasBlob(pic);
     } finally {
       plainBack();
       unhide();
@@ -11302,7 +11634,9 @@
           if (plate.lines && lines > plate.lines) stops.push(t('check.nameplateLines'));
         }
         clientChecks.push(...(await reportChecks(s.id, issues)));
-        sidesPayload[s.id] = { editor: { version: fabric.version, objects: await inlineImages(glossCfg() ? st.designs[s.id] : glossStrip(st.designs[s.id])), ...(st.offsets[s.id] ? { offset: offsetOut(s.id) } : {}), ...(st.pattern ? { pattern: { ...st.pattern } } : {}), area: xywh(baseArea(s.id)) } };
+        // (#340 F7a: the black card's side has no ink: it is sent `{ ink: false, editor }` and its files are the preview picture and the finish masks;
+        // the server refuses a print file there (blackInk), and `{ ink: false }` anywhere else.)
+        sidesPayload[s.id] = { ...(finBlackCard() ? { ink: false } : {}), editor: { version: fabric.version, objects: await inlineImages(glossCfg() ? st.designs[s.id] : glossStrip(st.designs[s.id])), ...(st.offsets[s.id] ? { offset: offsetOut(s.id) } : {}), ...(st.pattern ? { pattern: { ...st.pattern } } : {}), area: xywh(baseArea(s.id)) } };
         const withFields = useMerge && mergeSides.some((x) => x.id === s.id);
         if (withFields) {
           await printSources(); // (full-size artwork in the name-list prints too)
@@ -11319,7 +11653,7 @@
         try {
           // (Uploaded designs: the full-size original goes into the print, not the screen copy.)
           await printSources();
-          files[`${s.id}-print.png`] = await exportPrint(s);
+          if (!finBlackCard()) files[`${s.id}-print.png`] = await exportPrint(s);
           // A booklet page from the customer's PDF with things added on top: those things on their own
           // (the print files put them over the PDF page itself).
           const bottom = canvas.getObjects()[0];
@@ -11332,7 +11666,7 @@
             }
           }
           files[`${s.id}-preview.png`] = await exportPreview();
-          files[`${s.id}-design.svg`] = new Blob([await exportSvg(s)], { type: 'image/svg+xml' });
+          if (!finBlackCard()) files[`${s.id}-design.svg`] = new Blob([await exportSvg(s)], { type: 'image/svg+xml' });
           await glossAddSide(s, sidesPayload, files); // (#340: this side's finish layers and their masks; nothing without finishes)
         } finally {
           if (withFields) {
@@ -11434,7 +11768,7 @@
         // finishes only (together with the colour id: nothing else changes on an item without finishes), one line per pass in the passes' fixed order as the editor priced them (finishTotal: the same rule as the server's, tested
         // against the cart quote; /api/designs does not answer with priced lines): the shape the cart's finishesOf(item) reads. An item with no
         // finishes has the entry it always had, byte for byte.)
-        ...(cartFinishes().length ? { color: { id: design.color && design.color.id ? design.color.id : st.colorId }, finishes: cartFinishes() } : {}),
+        ...(cartFinishes().length || finBlackCard() ? { color: { id: design.color && design.color.id ? design.color.id : st.colorId }, finishes: cartFinishes() } : {}),
         sizeLabel: design.size.label,
         sides: design.sides.map((s) => s.name),
         price: design.price,

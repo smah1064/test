@@ -239,7 +239,10 @@ function finishCheck(product, editorBySide, { paper } = {}) {
       // counts only when it shows (a blur or an offset), as the editor's finShadow; a shadow given as a string is a doubt and passes.
       const shadow = Boolean(o.shadow && typeof o.shadow === 'object' && ((finite(o.shadow.blur) && o.shadow.blur > 0) || (finite(o.shadow.offsetX) && o.shadow.offsetX !== 0) || (finite(o.shadow.offsetY) && o.shadow.offsetY !== 0)));
       const kind = pass !== null ? rules.passKind(pass) : null;
-      if (kind && rules.softOf({ text: isTextObj(o), textFx: typeof o.textFx === 'string' ? o.textFx : null, gradient: isGradient(o.fill) || isGradient(o.stroke), shadow, opacity: finite(o.opacity) ? o.opacity : 1 }, kind).length) return stop('soft', o);
+      // (#340 F7a, Management's approval 6 Dec 2026: on the black card the move turns every effect off, a gradient, a shadow or a see-through part
+      // becomes one solid colour, so the editor does not ask for it there and neither does this: the foil is drawn solid.)
+      const onBlack = Boolean(paper && paper === finishes.BLACK_CARD);
+      if (kind && !onBlack && rules.softOf({ text: isTextObj(o), textFx: typeof o.textFx === 'string' ? o.textFx : null, gradient: isGradient(o.fill) || isGradient(o.stroke), shadow, opacity: finite(o.opacity) ? o.opacity : 1 }, kind).length) return stop('soft', o);
       // a finish-only part over a photo: only a FOIL is stopped (Management, 6 Dec 2026, in the «editor» chat: "Gloss OK, foil stopped");
       // flat spot UV and 3D raised gloss over a photo pass.
       if (foil && o.finishOnly === true && box && photos.some((x) => x.o !== o && overlapPoly(box, x.box))) return stop('cover', o);

@@ -133,6 +133,24 @@ test('soft: the same lines as the editor (the sticker style, a shadow that does 
   assert.strictEqual(run(LH, [text(LH, 14, 'Co', { finish: 'hotfoil-gold', ...sticker })]), null, 'sticker under foil');
 });
 
+// (#340 F7a, Management's approval 6 Dec 2026: the move onto the black card says "Gradients, shadows and see-through parts become one
+// solid colour", and the editor draws them so; the server does not ask for the soft looks on that paper, and asks for them on every other.)
+test('soft looks on the black card pass (they are drawn solid there); the same parts on white paper are refused; the other stops still hold on black', () => {
+  const grad = { type: 'linear', coords: { x1: 0, y1: 0, x2: 1, y2: 0 }, colorStops: [{ offset: 0, color: '#000' }, { offset: 1, color: '#fff' }] };
+  const soft = [
+    shape(FO, 50, 50, 30, 30, { fill: grad, finish: 'hotfoil-gold', finishOnly: false }),
+    shape(FO, 50, 100, 30, 30, { shadow: { color: 'rgba(0,0,0,.5)', blur: 6, offsetX: 3, offsetY: 3 }, finish: 'hotfoil-gold', finishOnly: false }),
+    shape(FO, 50, 150, 30, 30, { opacity: 0.5, finish: 'spotuv', finishOnly: false }),
+  ];
+  for (const o of soft) {
+    assert.strictEqual(run(FO, [o], 'blackcard'), null, `on black: ${JSON.stringify(o.fill || o.shadow || o.opacity)}`);
+    assert.strictEqual(key(run(FO, [o], 'matte')), 'soft', 'on white it is still refused');
+  }
+  const spine = rules.zones(FO, 'front')[1].rect;
+  assert.strictEqual(key(run(FO, [shape(FO, spine.x + 5, 100, 5, 5, { opacity: 0.5 })], 'blackcard')), 'spine', 'the spine still stops on black');
+  assert.strictEqual(key(run(FO, [text(FO, 4, 'Co', { opacity: 0.5 })], 'blackcard')), 'text', 'a text under its size still stops on black');
+});
+
 test('a finish-only part over a photo is refused, beside it passes; a logo (or a part with a finish only on top of print) is no photo', () => {
   const g = geo(LH);
   const photo = (x, y, w, h, extra = {}) => ({ type: 'image', src: 'data:image/jpeg;base64,/9j/4AAQ', left: g.ox + x / g.mm, top: g.oy + y / g.mm, width: w / g.mm, height: h / g.mm, scaleX: 1, scaleY: 1, angle: 0, originX: 'left', originY: 'top', strokeWidth: 0, ...extra });

@@ -71,7 +71,7 @@ black card; every finish is refused (`finishOff`).
 | F4 | The Finishes layer and pill, the product sheet's row and the packs, under 1,000 (greyed, ask, go to 1,000), kept parts (parts 1, 2, 3, 12) | Done |
 | F5 | The finish cards and foil colours (phone strip, computer panel), paper and lamination rules, the limit (part 4); the close-up on a small part (part 8) | Done |
 | F6 | The list, the chip, the meter (part 5: F6a); the checks before the cart, the server's recheck `finishCheck` (part 6: F6b) | Done |
-| F7 | The black folder card (part 11) | |
+| F7 | The black folder card (part 11): the paper, the move, the way back, save and add to cart (F7a); new parts on black, the finish row, the photo and AI tools, a ready design, dark mode, the biggest case (F7b) | F7a done |
 | F8 | The live preview: Realistic, the 3D shine, the chips, the finishes tab (part 9) | |
 | F9 | The proof's views, after payment, the full gate; `[MERGE 2]` (part 10) | |
 
@@ -573,6 +573,102 @@ spec's 4.5 and its checks table, and the pictures `f28-ar-360` (the check sheet)
   at the edge band, the Arabic and Latin floors swapped, the rotation ignored, the switch-off guard removed, "any shadow
   stops", "any opacity under 1 stops".
 
+## F7a, part 11: the black folder card, part one (done)
+
+Management's approval (6 Dec 2026, on the #340 pictures): "Yes and do recommended for all"; his rule of 5 Dec (CLAUDE.md):
+black paper is a real black card, **on folders only, from 1,000**, **no ink on black**: words and text in hot foil only (the
+other finishes allowed too). The spec: the build file's Part 11 (the states table, the move, the drawing), section 1 C fact
+2 (the label `printArea.make`), Part 14's words, the UX spec's 4.6, and the pictures `f34-ar-360` (after the move; the
+sheet's paper row; the packs) and `f38-ar-1366`. There is no picture of the move dialog, the photo and AI screens or the way
+back to white: they are built from the words. The server's side was F1's (the colour `blackcard`, priced per pack,
+`finishOnly: true`; `blackMin` and `blackInk` in `finishes.problem`).
+
+- **The paper is the switch** (`finBlackCard()`, a function declaration so the early code can ask it; it reads the product
+  and the paper only). Nothing is saved on the parts for it but what the move does (`finish`, and `blackHidden` on a hidden
+  photo). `finOnly(o)` is "finish-only here": a shape that prints nothing (`finishOnly`) or ANY part while the paper is the
+  black card, so every rule that skipped a finish-only shape (the print checks, the tint, the meter, the masks, the print
+  file, the locks on the Finishes layer, the arrow keys) does the same for every part on black, and the same parts print
+  again on a white paper. No fill is ever changed: a part set back to «عادي» on white prints its old colour.
+- **The words "made", not "printed"** (`madeNow()` = `POD.isMade(product) || finBlackCard()`, passed to `POD.setMade` at
+  load, on a saved or shared design, after the paper is known, on every paper change and product switch): the check
+  sheet's title and «جاهز للتنفيذ», and the label over the card `printArea.make` («منطقة التصميم، ٤٤ × ٣١ سم», drawn in dark
+  grey, the page's colour, not the card's light one).
+- **The swatch** «كارت أسود» comes from the data (after kraft; only while `fin.blackCard` is offered: the switch on, folders).
+  Under 1,000 it is greyed (`gloss-off finish-grey`, `aria-disabled`) and the name line says «· كارت أسود من ١٬٠٠٠»; a tap
+  (`pickColour` → `askBlackMin`) asks with `POD.ask` (`finish.minAsk.title.folders`, `black.minWhy`, `finish.minGo.folders`,
+  `finish.minAsk.no`); yes is F4's go-to-1,000 (`finGoMin`: the quantity only, its toast and «تراجع»). Chosen, the name line
+  carries its price «كارت أسود +٢٬٠٠٠ ج.م.» (`paperPriceOf`). Sold out as any paper.
+- **The Finishes layer stays open** on black (`blackLayerSync()`, at the top of `renderOptions`, which every change of paper,
+  quantity, side or design passes through; `setGlossLayer(false)` cannot close it there). No pill: `renderGlossSwitch` puts
+  `black.layerNote` («كارت أسود: تشطيبات بس») in the pill's place on a phone and under the layer's heading on a computer; no
+  part is held still (every part is finish-only); the line under the pill is not shown.
+- **No ink tools** on black: the bar loses colour and text styles (`elItems`); the properties lose the colour group, the
+  text styles, the text background, opacity and shadow, and start with `black.noInk`; font, size, bold, italic, alignment,
+  spacing, rotation, flips and "more" stay. «عادي» is greyed in the finish cards and `chooseFinish` refuses it there.
+- **The packs** under 1,000 are greyed with «من ١٬٠٠٠» and no price, and one line UNDER the packs says why, `black.packWhy`
+  (`#black-pack-why`, made once after `#sizes`; review: the first version put it beside the heading and kept the greyed
+  packs' prices, f34's third panel has neither). A fewer copies on black is refused with the reason, never asked
+  (`beforeCopiesChange`).
+- **Chosen on an empty design** (`blackGo` → `blackEnter(id, null)`): the paper changes with no ink swap
+  (`setPaper(id, { swap: false })`: the mockup is the black one, so no white flash), the toast `black.on` with «تراجع».
+- **Chosen on a design with parts**: the move dialog (`askBlackMove`, `dialog.move-ask`, not `POD.ask`: it holds a choice;
+  a sheet from the foot on a phone, its lines scroll inside so the buttons stay in view): `black.move.title` (focused),
+  `.noInk`, `.parts.*` (the words, shapes and logos without a finish, named with the chosen foil), `.kept.*` (parts with a
+  finish), `.photos.*`, `.fx`, `.change`, `.start` with the six hot foil colours as radios (gold, or the first hot foil
+  colour the design already uses; arrows move the choice, right and left by the page's direction), `.price` (the paper's
+  price and the foil's, +0 when the design already pays for that colour), `.yes` / `.no` («خلّيه {paper}»). Escape, a tap
+  outside and the phone's Back keep the paper. **Yes** (`blackEnter(id, pass)`): every word, shape and logo without a
+  finish takes `pass`; a part with a finish keeps it; a photo gets `blackHidden: true` and is hidden (not deleted; its
+  layers row says `black.hidden`); parts kept aside from a bigger order (`finishKept`) are left alone. The toast
+  `black.moved` with «تراجع».
+- **One step** for the move: the history step on a product with the black card holds the paper (`snapshot()`'s `c`), so
+  the toast's «تراجع» (`blackRestore`) and the main Undo (`stepHistory`, which gives the paper back first when a step crosses
+  the black card) both restore paper and parts together, and Redo goes onto black again. *Review:* with `c` in every step,
+  a change between two white papers became a step of its own (an Undo that changed nothing on screen); `commit()` now
+  replaces the top step in place when only the paper differs and neither paper is the black card (`paperOnlyStep`).
+- **Back to a white paper** (`blackLeave`): no dialog; the toast `black.off` with «تراجع» (back onto black in one step);
+  the finishes stay; the hidden photos come back (`blackHidden` removed); the pill and the ink tools return.
+- **Effects off** on black (`finBlackPlain`): a part's shadow and opacity are left out while its finish picture is made
+  (the look on screen, the cart picture, the masks), as the dialog's `black.move.fx` says; nothing on the part changes, so
+  white gives them back. A gradient is drawn solid by the mask's alpha cut. The soft check is not asked on black, in the
+  editor (`finishIssues`) and on the server (`gloss.finishCheck`, `paper === finishes.BLACK_CARD`).
+- **The drawing**: the spine band is a see-through veil over the card, `rgba(227,230,236,.40)` (the card's black shows
+  through); the pocket under the folder is the black mockup's; the label is dark grey on the page.
+- **Save and add to cart**: the black card's side is sent `{ ink: false, editor }`; its files are the preview picture
+  (`exportPreview` draws each finish in its look over the card, as the screen shows it) and the finish masks, no print file
+  and no svg; the server stores `color.id === 'blackcard'`. A design whose parts are all finish-only counts as designed on
+  black (`shows`: on black only a hidden photo is left out). The cart entry carries `color: { id }` and `finishes` on black
+  even before a finish is priced. The server's `blackMin` / `blackInk` come back as the red toast with its sentence.
+- **Checks on black**: the hidden photos are one warning `black.check.photos.*` (F6b's words; sent as `pf.blackPhotos`
+  `{ n }` when accepted), the chip «١ للمراجعة» as f34 draws it. *Review:* the old "words lost on the garment's colour"
+  warning (`check.inkOnColour`) also flagged dark words under a foil as «صعب تشوفه على كارت أسود»; it is not asked on black
+  now (nothing is printed there).
+- **The chip** on a phone (`finish.chip`, F6a) shows its price beside the note; *review:* the note at 14 px bold took its
+  room and the chip fell back to the count alone; the note is plain grey 13 px, as f34 draws it.
+- **Words** (`public/js/i18n.js`, one block, each line `// ed:`, copied from Part 14): `black.clearNote`, `.hidden`,
+  `.layerNote`, `.minWhy`, `.move.change`, `.move.fx`, `.move.kept.one/two/few/many`, `.move.no`, `.move.noInk`,
+  `.move.parts.one/two/few/many`, `.move.photos.one/two/few/many`, `.move.price`, `.move.start`, `.move.title`, `.move.yes`,
+  `.moved`, `.noInk`, `.off`, `.on`, `.packWhy`, `.photo`, `.pv.note`, `.tag` (32 keys; `.on`, `.tag`, `.photo`, `.clearNote`
+  and `.pv.note` are read by F7b and F8). Already there: `paper.blackcard`, `printArea.make`, `check.title.make`,
+  `check.ok.make`, `finish.minAsk.title.folders`, `finish.minGo.folders`, `black.check.photos.*`.
+- **Styles** (`public/css/finish.css`): `dialog.move-ask` (a sheet from the foot under 820 px), `.finish-black-note` (shown in
+  the pill's place by a rule as specific as the single-tab rule of `styles.css` that hid the pill), `.black-noink`,
+  `.black-packwhy`.
+- **Tests:** `test/e2e/finish-black.e2e.js` (18 browser tests: each group in Arabic 360 × 740 and English 1366 × 768, plus
+  the switch off and the words): the switch off, nothing of it; under 1,000 greyed, no / Escape / yes and its «تراجع»; an
+  empty design on black (the toast, no pill, the note, the ink tools gone, `black.noInk`, the packs greyed with no price and
+  the line under them); the move (the dialog, its six radios, gold or the colour in use preselected, «No» and Escape,
+  every part's finish, a kept finish, the photo hidden not deleted, no fill changed, no ink warning, one Undo by the toast
+  and by the main button, Redo); back to white; a white-to-white paper change is no step, the move from there is one and
+  its Undo gives that paper back; the payload (`ink: false`, the preview and the masks only, `blackPhotos` sent, the cart
+  entry, the list total equal to the server's quote, a side forced to carry ink refused 400 `blackInk` with the red toast);
+  a design of finish-only parts is designed; the drawing (the veil, the card's black, the label). `test/made-wording.test.js`
+  now counts `POD.setMade(madeNow())` (the behaviour moved, nothing weakened). `test/finish-checks.test.js` (server): soft
+  looks pass on the black card and are refused on white, the spine and a small text still stop on black. Mutations, each
+  caught: photos not hidden; the print file and ink sent; the paper left out of the undo step; a finish-only design
+  counted as empty; and, from the review, `paperOnlyStep` removed, the ink warning asked on black, the pack line not made,
+  the note back at 14 px bold (the chip loses its price), the server's black-card skip of the soft check removed.
+
 ## Known limits
 
 - **The masks' resolution** (above): 407 ppi on letterheads, 271 ppi on folders, because the mask is drawn in the
@@ -593,8 +689,9 @@ spec's 4.5 and its checks table, and the pictures `f28-ar-360` (the check sheet)
   yet). `foil.title.one` (a colour priced differently) is not built: prices are per kind in the data, so it cannot happen.
 - **F5: the main Undo and the lamination.** The canvas history does not hold the product's options: the main Undo puts back
   a finish but not the lamination it set; the toast's «تراجع» puts back both.
-- **F5: the close-up on the black card** follows the finish row, which F4 opens on the Finishes layer; the black card's own
-  layer is F7's, which must keep `st.finRowOpen` true there for the close-up to work on it.
+- **F5: the close-up on the black card** follows the finish row, which F4 opens on the Finishes layer. Since F7a the black
+  card IS the Finishes layer (`blackLayerSync`), so the row opens there as on white paper and the close-up works (checked
+  in the F7a review on a 360 × 740 phone: a small name comes close, the row open, «عادي» greyed); F7b's tests cover it.
 - **F5: the close-up's sizes are those with the row open.** The UX spec's sample numbers are at the fit size without the
   row; with the row open the page is smaller, so a part of the sample can fall on the other side of a floor from the
   spec's numbers. The rule is the same, as the spec says ("with the row open they are smaller and the rule is the same");
@@ -604,9 +701,8 @@ spec's 4.5 and its checks table, and the pictures `f28-ar-360` (the check sheet)
   the sheet open, and no picture of the sheet exists. To see it there she closes the sheet (the row stays marked). A way to
   move the page above the sheet, or to lower the sheet, is a design question for the owner's phone test.
 - **F6a: the black card's list against the cart.** The list's sums are tested against the server's quote on white paper
-  (letterheads and folders). The black folder cannot reach the cart yet (the server refuses a black-card design with ink,
-  `blackInk`, and a finish-only part alone counts as an empty design): F7 builds its add to cart and tests its list (the
-  paper row, mixed papers in one order, the pack-saving hints) against the quote.
+  (letterheads and folders) and, since F7a, on the black card (the paper row; `finish-black.e2e.js`). Mixed papers in one
+  order and the pack-saving hints beside another paper are F7b's.
 - **The price line under the price** (`#price-note`, older than #340): on a pack product it can say «١٠٠٠ ورقة +١٬٢٠٠ ج.م.»
   (the size's surcharge over the base price) next to the list's «١٬٠٠٠ ورقة ١٬٥٠٠ ج.م.»; its comment says packs show their
   price on the chips with no add-on note, but its condition does not test for packs. Not changed here (it is the price
@@ -623,6 +719,17 @@ spec's 4.5 and its checks table, and the pictures `f28-ar-360` (the check sheet)
 - **F6b: the server's photos are JPEG pictures.** The server tells a photo from a logo by its stored source (a JPEG that is
   not a logo file); a PNG photo is a photo to the editor (by its pixels) but not to the server. The editor is the stricter
   of the two, so nothing it lets through is refused; a hand-made design with a foil over a PNG photo would pass the server.
+- **F7a: what waits for F7b.** `black.on` says words and shapes added on black become hot foil; until F7b a part added there
+  has no finish yet and is a waiting part (the stop `finish.check.waiting` at add to cart), not a silent cost. Also F7b's:
+  the finish row's `black.tag` and `black.clearNote`, the image tool's `black.photo`, the AI tab, a ready design opened on
+  black, dark mode, the move dialog's biggest case at 360 × 640, and the pack-saving hints beside another paper.
+- **F7a: the toast's «تراجع» gives back the state before the move as it was.** It is meant for the seconds the toast is up;
+  anything changed in between is undone with it (the main Undo steps back one change at a time, as always).
+- **F7a: the move dialog's price line says «+٠ ج.م.»** for a foil colour the design already uses (it costs nothing more):
+  true, if plain. A wording for that case is a question for the UI/UX account if the owner wants one.
+- **F7a: the meter row on black.** On a phone the black card is always on the Finishes layer, so F6a's meter row (one per
+  finish in use) shows under the page as it does on white paper's Finishes layer; f34 does not draw it, f07 (F6a's
+  approved picture) does.
 - **F6b: what waits for F7.** A part waiting for its finish (the black card's new parts, UX spec 4.6) and the black card's
   hidden photos (`blackHidden`) are checked and worded now; F7 makes them happen. `finish.check.tooMany` reads its «few»
   form up to 10 (no limit is set yet: `maxPasses` is null on both products).
@@ -712,7 +819,10 @@ spec's 4.5 and its checks table, and the pictures `f28-ar-360` (the check sheet)
   entry (`color.id`, `finishes` equal to the server's quote; an item without finishes unchanged); a drag (the last counts
   reused while the finger is down, the overlap caught as she lets go, with a real mouse drag). `F6_SHOTS=<folder>` writes
   `f28-ar-360` and `f29-ar-360`. `finish-checks.e2e.js` reads the new keys and words. Unit: `test/finish-check-rules.test.js`
-  (the shared rules per kind, 13) and `test/finish-checks.test.js` (the server's recheck and `clientChecks`, 14).
+  (the shared rules per kind, 13) and `test/finish-checks.test.js` (the server's recheck and `clientChecks`, 15 with F7a's).
+- `finish-black.e2e.js` (F7a, part 11; 18 tests, Arabic phone 360 × 740 and English computer 1366 × 768, folders): the
+  black card's swatch, the move, the way back, save and add to cart, the drawing (the F7a section above lists each).
+  `F7_SHOTS=<folder>` writes `f7-move-<lang>`, `f7-after-<lang>` and `f7-empty-<lang>`.
 - **Mutation checks:** each guard taken out in turn makes its test fail (see each stage's commit message). F4: copies from
   the first line only, the gate without the dialog, the button keeping her other lines, Undo restoring one colour,
   finish-only parts printed after "yes", each review fix undone, the page's room turned off; and for F3's reads: no
@@ -727,4 +837,6 @@ spec's 4.5 and its checks table, and the pictures `f28-ar-360` (the check sheet)
   warning sent as a stop, the foil condition of the photo stop taken out; on the server the rotation ignored, the switch-off
   guard removed, "any shadow stops", "any opacity under 1 stops", the kind's floors swapped; and the review's: the jump's
   close-up kept (the page empty in f29), the check after a drag left out (the overlap missed as she lets go).
+  F7a: listed in its section above (photos not hidden, the print file sent, the move without one undo step, a finish-only
+  design counted as empty, and each review fix undone).
 - Old designs: a letterhead or folder saved before #340 has none of the new keys and saves byte for byte as before (tested).
