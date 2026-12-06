@@ -39,3 +39,9 @@ is not drawn, and three questions, each with our recommendation:
   addressed to the «editor» chat? Yes; it changes nothing in the shop until someone edits a design's products.
 
 Waiting for his answers. The next free question number is 57.
+
+### One line added to the sheet's box "Decided for you" (6 Dec 2026, 06:26 Cairo time)
+
+Found by the check of the build files: a licensed design keeps its own list of products, so it is changed from the
+design itself or with many designs at once, not from its subject's list or from a product's subject switches. Added
+as a line of the box (now ten lines), part 4 re-shot and sent to him again with one plain line. The design did not change.

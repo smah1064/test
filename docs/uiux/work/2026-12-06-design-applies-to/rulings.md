@@ -112,3 +112,14 @@ the plurals; the tiles' tags; Arabic digits; the colours rule). No second review
   التصميم» on that item, replaced by «غيّر المنتج». The picture leaves the two small buttons out; the build note says they stay.
 - The checkout picture hides the payment block of the local copy (no payment way is set up there): not part of this feature.
 - Unused, kept: `db-s10-ar-360-b.png`, `db-s9b-ar-360-3.png`.
+
+## Ruling 8 (6 Dec 2026, 06:26 Cairo time): after the one check of the build files (`qa-handoff.md`: pass with fixes)
+
+All must-fix and nice-to-fix items go to the UX designer as the reviewer routed them, with these rulings:
+- `apv.notePh` is reused as it is (every role shares it). Its Arabic with a role name («لـالمنتجات…») is today's own
+  small fault: named in the build note as such; the pictures show it as it should read.
+- Detaching a manager-made product and the exact-shape mark are "Decided", not open points (ruling 1, points 3 and 4).
+- Question 54 is marked "waiting" at each rule and screen it touches, only in the file that holds that screen.
+- **Told to Management as one more "decided for you" line:** a licensed design keeps its own product list, so it is
+  changed from the design itself or with many at once, not from its subject's list or a product's subject switches.
+  Added to the sheet's box (part 4 re-shot) and said to him in the chat.
