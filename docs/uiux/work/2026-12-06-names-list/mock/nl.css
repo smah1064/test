@@ -1,0 +1,101 @@
+/* nl- lot (#344): the names panel of ds.md (names mode of the sheet, M1 row, 44 px touch heights), from existing tokens only.
+   Loaded AFTER the site's own style sheets. */
+
+/* ---- names mode of the sheet (ruling 6): only the names panel in the sheet, its title in the sheet's head ---- */
+body.nl-names #sec-product, body.nl-names #sec-layers, body.nl-names #sec-check { display: none !important; }
+body.nl-names #sec-merge > h3, body.nl-names #sec-merge > p.muted { display: none; }
+body.nl-names #sec-merge { border: 0; margin: 0; padding: 4px 0 12px; }
+body.nl-kb .panel-foot, body.nl-kb .stage-wrap { display: none; }
+body.nl-names.nl-kb .panel-scroll { max-height: none; }
+
+.nl-panel { display: block; }
+.nl-panel .field { margin: 0 0 10px; }
+.nl-panel label { display: block; margin: 0 0 6px; font-size: 14px; }
+/* the two ways in: .side-tabs / .side-tab (styles.css 206-209), 44 px */
+.nl-tabs { margin: 0 0 10px; }
+.nl-tabs .side-tab { flex: 1; justify-content: center; min-height: 44px; font-size: 14px; }
+/* the box: the site's own textarea, 16 px on phones */
+.nl-panel textarea { width: 100%; min-height: 48px; font-size: 16px; line-height: 1.45; resize: none; display: block; }
+.nl-panel textarea.is-focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.nl-count { margin: 6px 0 8px; font-size: 13px; line-height: 1.5; color: var(--ink-3); }
+.nl-count strong { color: var(--ink); }
+.nl-panel .btn-sm, .nl-panel .chip, .nl-panel .link-btn { min-height: 44px; }
+.nl-panel .link-btn { min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.nl-panel .btn-block { width: 100%; justify-content: center; }
+.nl-use { min-height: 48px; }
+.nl-reason { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-3); }
+.nl-help { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-3); }
+.nl-tidy { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-3); }
+.nl-panel .merge-warn { margin: 8px 0 0; font-size: 14px; }
+.nl-panel .merge-warn .row-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
+.nl-panel .merge-warn .btn { margin-top: 6px; }
+.nl-offer .grid-2 { margin-bottom: 2px; }
+.nl-offer + .nl-use { margin-top: 12px; }
+.nl-panel .link-btn { padding: 0 6px; }
+.nl-panel .merge-warn .note { display: block; margin-top: 6px; font-size: 13px; color: var(--ink-2); }
+.nl-offer .nl-ex { display: block; margin: 6px 0 8px; font-size: 14px; }
+.nl-sum { margin: 14px 0 6px; }
+.nl-sum strong { font-size: 15px; }
+.nl-panel .merge-nav .btn { min-height: 44px; min-width: 44px; }
+.nl-panel .merge-nav [data-merge="toggle"] { min-width: 0; }
+.nl-panel .nl-prev { margin-top: 10px; }
+
+/* ---- M1: the names list row (the .layers li look, 44 px, 44 x 44 remove) ---- */
+.nl-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.nl-row { display: flex; align-items: center; gap: 4px; min-height: 44px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; font-size: 14px; color: var(--ink); }
+.nl-row.sel { border-color: var(--accent); background: var(--accent-soft); }
+.nl-pick { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 4px 10px; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.nl-n { flex: none; min-width: 22px; color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+.nl-name { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.45; }
+.nl-cell { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; line-height: 1.45; }
+.nl-row .pill { flex: none; background: var(--tone-warn-bg); color: var(--tone-warn-ink); }
+.nl-rm { flex: none; width: 44px; height: 44px; display: inline-grid; place-items: center; border: 0; background: none; color: var(--bad); cursor: pointer; border-radius: var(--radius-sm); }
+.nl-rm svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nl-heads { display: flex; gap: 4px; padding: 0 10px; margin: 10px 0 0; font-size: 13px; color: var(--ink-3); }
+.nl-heads span { flex: 1 1 0; min-width: 0; }
+.nl-heads .gap-n { flex: none; min-width: 22px; margin-inline-end: 8px; }
+.nl-heads .gap-x { flex: none; width: 44px; }
+.nl-more { margin-top: 6px; }
+
+/* ---- step 2: numbering block (the .num-step, .btn-group, .field parts of the editor) ---- */
+.nl-num { margin: 6px 0 0; padding: 4px 0 0; }
+.nl-num h4 { margin: 0 0 6px; font-size: 14px; }
+.nl-num .field { margin: 0 0 6px; }
+.nl-num label { margin: 0 0 4px; }
+.nl-num .grid-2 { align-items: end; }
+.nl-num input[type=text] { min-height: 48px; font-size: 16px; width: 100%; direction: ltr; text-align: center; }
+.nl-num .btn-group .btn { min-height: 48px; font-size: 15px; }
+.nl-num .btn-group .btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+.nl-num .res { margin: 6px 0 10px; font-size: 13px; color: var(--ink-3); }
+.nl-num bdi { unicode-bidi: isolate; direction: ltr; }
+.nl-numrow .btn[disabled] { opacity: .5; }
+.nl-found { margin: 14px 0 6px; font-weight: 700; font-size: 14px; }
+.nl-hdr.check { min-height: 44px; margin: 0 0 8px; }
+.nl-hdr input { width: 22px; height: 22px; }
+.nl-chips .chip { min-height: 44px; }
+
+/* ---- the focus ring drawn on a static page ---- */
+.nl-panel .is-focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- N2: a plain grey keyboard block (the picture's own doing, not built) ---- */
+.nl-keyboard { position: fixed; left: 0; right: 0; bottom: 0; height: 290px; background: #d3d6dc; z-index: 200; padding: 10px 4px; display: flex; flex-direction: column; gap: 10px; direction: ltr; }
+.nl-keyboard .kr { display: flex; gap: 5px; justify-content: center; flex: 1; }
+.nl-keyboard .kr span { flex: 1; max-width: 32px; background: #fff; border-radius: 6px; box-shadow: 0 1px 0 #9a9ea6; display: grid; place-items: center; font-size: 18px; color: #3a3d44; font-family: 'Tajawal', sans-serif; }
+.nl-keyboard .kr span.w { max-width: 48px; background: #aeb3bb; font-size: 14px; }
+.nl-keyboard .kr span.sp { max-width: none; flex: 4; }
+.nl-keyboard .kr span.go { max-width: 70px; background: var(--accent); color: #fff; box-shadow: none; }
+
+/* ---- N7: the last check (the #rights dialog pattern without the tick) ---- */
+.nl-check .nl-line { margin: 0 0 8px; line-height: 1.7; font-size: 14px; }
+.nl-check .nl-price { font-size: 18px; font-weight: 700; margin: 0 0 8px; }
+.nl-check .stack { display: grid; gap: 8px; margin-top: 14px; }
+.nl-check .stack .btn { min-height: 48px; justify-content: center; }
+body.nl-dialog .nl-scrim { position: fixed; inset: 0; background: rgba(15, 17, 22, .55); z-index: 60; display: grid; place-items: center; padding: 20px; }
+
+/* ---- toast action 44 px (as body.editor-page.gloss-page .toast-action) ---- */
+.toast-action { min-height: 44px; min-width: 44px; padding: 0 8px; }
+#toast-root { left: 8px; right: 8px; transform: none; align-items: stretch; }
+#toast-root .toast { max-width: none; display: flex; align-items: center; justify-content: space-between; }
+body.nl-pic .sheet-title-fix { }
+/* desktop */
+.nl-desk .nl-row .nl-rm { display: inline-grid; }

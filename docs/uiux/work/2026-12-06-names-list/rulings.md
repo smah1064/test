@@ -43,3 +43,21 @@ One list at a time, a confirm before replacing a list, and an undo after removin
 - Counting words: "names" in the box and the list's header; copies or packs in the price line.
 - Small buttons, chips, tabs and row numbers in this panel get a 44 px touch height.
 A later ruling beats the spec; the UX designer updates `ux-spec.md` to match.
+
+## Ruling 7 (6 Dec 2026, after looking at all 17 pictures)
+
+The pictures are accepted, with one fix and these rulings on the designer's points:
+- **Fix:** on a numbered list (N9, N9-list) the price bar says «٢٥ نسخة مرقّمة», not «٢٥ اسم» (a count says what it
+  counts; the bar is the editor's own).
+- The sheet keeps today's height in names mode, as drawn. The builder may try a taller one on a real phone, as long
+  as the card stays in view; that is a build note, not a new picture.
+- With the keyboard open (N2) the names panel fills the space above the keyboard; the builder lifts the editor's
+  height freeze for this panel and checks it on a real Android phone and an iPhone.
+- In the paste way, the help line is `merge.paste.help`; today's `merge.help` (about a file's title row) stays with
+  the file way only.
+- The numbering button's label is `merge.num.title` («رقّم النسخ»). The list header of a numbered list is «٢٥ نسخة
+  مرقّمة» (new key `merge.num.count`, same forms as the main chat's numbered words).
+- No «مكرر» tag on rows: repeats are shown by the warning's row numbers, which jump to the row.
+- Long names wrap in the list so the whole spelling shows.
+- On a phone a row's remove button shows when the name is tapped; on a computer it shows on every row.
+- N12 (small states) stays in words.
