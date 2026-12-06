@@ -25,3 +25,22 @@ business card; a selected shape swaps the row for «تم · اللون · الم
 5. **For the build file, not for Management:** the vendored library turns Arabic into wrong bytes unless its UTF-8
    mode is switched on (study a); the Egyptian number rule exists on the server only (study b); the acrylic QR
    stand's ready designs carry a "put the code here" placeholder that this tool replaces.
+
+## 6 Dec 2026, 13:52 Cairo time: on the UX spec (`ux-spec.md`, its section 7)
+
+6. The spec is accepted with two changes and five confirmations.
+   a. **Paper bags are out until Management says.** His answer 64 A leaves "T-shirts, bags, mugs, bottles and glasses"
+      for later; a paper bag is a bag. The other judgement calls on the product list stand (in: banners, roll-up,
+      keychain where the area allows; out: canvas, wrapping paper, calendars, booklets, the Quran box, the glass award).
+      The sheet says so in a "decided for you" line.
+   b. **The tick covers every design with a code, whatever the type** (not only Link and Location). Management's
+      words were general ("the customer ticks that they are responsible for what the code opens"), one rule is
+      simpler, and it also carries answer 65 (a wrong number typed by the customer is not covered). Still one dialog
+      per design, at «أضف إلى السلة».
+   c. Confirmed: no finish on a code and no tool on a black folder; no ground-colour choice in the first version;
+      phone numbers, links and network names shown left-to-right in Latin digits so the customer can compare them
+      with what they typed; the cart and the order page show nothing new.
+   d. The numbers (0.5 mm a square, the 3:1 and 5:1 contrast lines, 120 and 200 bytes, level M or Q) stay proposals:
+      the build file asks the builders for one test print through Operations before the tool is switched on.
+   e. The privacy and guarantee sentences go on the sheet in both languages for Management's approval of the words.
+   f. «افتحه هنا» and the Wi-Fi reveal by the `files` right are accepted as written.
