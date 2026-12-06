@@ -1054,6 +1054,11 @@
   function printFiles(item, s) {
     if (!can('files')) return '';
     if (s && s.process === 'finish' && item.finishJob) return ''; // (#340 F3: a finish layer's files are in the finish files card)
+    // (#340 F3 a2: a black folder has nothing printed: no print files, only the cutting and folding guide (the flat piece, lines only).)
+    if (item.finishJob && item.finishJob.black) {
+      return item.foldSheet && item.sides[0] === s ? `<div class="print-files-block" data-fin-guide><div class="small muted" style="font-weight:700;margin-bottom:6px">${esc(t('job.foldGuide'))}</div><div class="small muted" style="margin-bottom:6px">${esc(t('job.foldGuide.help'))}</div>
+        <div class="print-files"><button class="btn btn-sm btn-primary" data-download="${esc(s.printUrl)}?format=fold-pdf">⬇ ${esc(t('job.foldGuide.btn'))}</button></div></div>` : '';
+    }
     if (item.kind === 'book') {
       return `
         <div class="print-files-block"><div class="small muted" style="font-weight:700;margin-bottom:6px">${esc(t('admin.bookFiles'))}</div><div class="print-files">

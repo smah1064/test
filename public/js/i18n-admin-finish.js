@@ -29,6 +29,10 @@ Object.assign(window.POD_STRINGS, {
   'plan.passElsewhere': ['In other steps: {list}', 'في مراحل تانية: {list}'],
   'plan.wholeFin': ['Sent as a whole to one printer or workshop: the printing and all the finishes. If a finish is done somewhere else, add a step.', 'هتتبعت كاملة لمطبعة أو ورشة واحدة: الطباعة وكل التشطيبات. لو فيه تشطيب بيتعمل في مكان تاني، ضيف مرحلة.'],
   'plan.wholeFinBlack': ['Sent as a whole to one printer or workshop: all the finishes, then cutting and folding. If a finish is done somewhere else, add a step.', 'هتتبعت كاملة لمطبعة أو ورشة واحدة: كل التشطيبات وبعدها التقطيع والتطبيق. لو فيه تشطيب بيتعمل في مكان تاني، ضيف مرحلة.'],
+  // #340 F3 (part a point 2): the black folder's cutting and folding guide, in place of the print files.
+  'job.foldGuide': ['Cutting and folding guide (the whole piece, flat)', 'دليل التقطيع والتطبيق (القطعة كلها مفرودة)'],
+  'job.foldGuide.help': ['Lines only: where to cut and fold. Nothing on it is printed.', 'خطوط بس: مكان القص والطي. مفيش حاجة عليه بتتطبع.'],
+  'job.foldGuide.btn': ['Guide (PDF)', 'الدليل (PDF)'],
   'fj.count.one': ['1 finish', 'تشطيب واحد'],
   'fj.count.two': ['2 finishes', 'تشطيبين'],
   'fj.count.few': ['{n} finishes', '{n} تشطيبات'],

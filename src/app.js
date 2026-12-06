@@ -11609,7 +11609,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const target = store.designFile(designId, `fold-sheet-v${stamp}.pdf`);
       if (!fs.existsSync(target)) {
         const panels = {};
-        for (const sd of design.sides) {
+        // (#340 F3 a2: a black folder has nothing printed: its flat piece is the cutting and folding guide, lines only.)
+        if (!finishWork.isBlack(design)) for (const sd of design.sides) {
+          if (finishesMod.isFinishSide(sd)) continue;
           const file = store.designFile(designId, `${sd.id}-print.png`);
           if (fs.existsSync(file)) panels[sd.id] = fs.readFileSync(file);
         }
