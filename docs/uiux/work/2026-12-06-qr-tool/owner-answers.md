@@ -39,3 +39,10 @@ How it is read (chief of staff):
   before that; the build files are written and checked meanwhile.
 
 The answer arrived before questions 71 to 73 (#344) were put to him, so it does not cover them.
+
+## Question 70, confirmed
+
+**His words, 6 Dec 2026, 14:48 Cairo time:** "70. Yes"
+
+Meaning: when the two build files are written and checked, they are posted on #343: `handoff-editor.md` for the
+«editor» chat and `handoff-main.md` for the main chat. This OK covers these two files on #343 only.

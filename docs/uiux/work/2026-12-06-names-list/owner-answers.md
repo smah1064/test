@@ -1,0 +1,15 @@
+# Management's answers: #344 type or paste a list of names
+
+Questions 71 to 73 were put to him on 6 Dec 2026 at 14:45 Cairo time, with `today-sheet.png`.
+
+**His words, 6 Dec 2026, 14:48 Cairo time:** "70. Yes 71. A 72.b 73. Yes" (70 belongs to #343 and is recorded there).
+
+- **71, A:** numbering («رقّم من ١ لحد ٥٠») only on products sold as single pieces (invitations, greeting cards,
+  certificates, name labels, sticker sheets, table numbers, place cards). On business cards, flyers and ID cards the
+  numbering button is greyed with the reason; pasting names works there, one pack per name as today.
+- **72, B:** one picture and one approval for the whole feature; the «editor» chat builds it in two steps: the paste
+  box and the tidy list first, numbering and spreadsheet columns second.
+- **73, yes:** the wrong price note on pack products («نسخة لكل صف») is added to #382 as a comment. This OK covers
+  that one comment.
+
+These answers approve the decisions, not a design: the picture comes next, and sending needs his separate OK.
