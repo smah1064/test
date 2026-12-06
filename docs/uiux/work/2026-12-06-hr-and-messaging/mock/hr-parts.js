@@ -59,6 +59,15 @@
     b.type = 'button'; b.className = 'btn btn-sm hr-rep'; b.setAttribute('data-hr', ''); b.setAttribute('aria-label', T('sh.report'));
     b.innerHTML = I.report + '<span class="hr-rep-t">' + T('sh.report') + '</span>';
     sp.after(b);
+    // the signed-in test account's name is changed to an invented one (no real team names in the pictures)
+    $$('#na-side *, #me-menu *').forEach(function (e) {
+      if (e.children.length) return;
+      var t = e.textContent.trim();
+      if (t === 'سلمى') e.textContent = 'هدى';
+      else if (t === 'منى') e.textContent = 'ليلى';
+      else if (t === 'س' && e.classList.contains('na-avatar')) e.textContent = 'ه';
+      else if (t === 'م' && e.classList.contains('na-avatar')) e.textContent = 'ل';
+    });
     var q = $('#na-q'); if (q && window.innerWidth < 1000) q.placeholder = window.POD.t('sh.searchShort');
   }
   function hello(name) { var h = $('#tab-today .na-hello h1'); if (h) h.textContent = 'أهلًا، ' + name; }
@@ -422,7 +431,7 @@
   }
   function prepared(o) {
     o = o || {};
-    var name = 'ليلى';
+    var name = o.nophone ? 'حسن' : 'ليلى';
     var text = T('hr.ap.waText.ok', { name: name, kind: kindWord('annual'), from: rng('2026-12-13', '2026-12-17')[0], to: rng('2026-12-13', '2026-12-17')[1] });
     var body = '<p class="na-note ok" role="status">' + T('hr.ap.notified', { name: '<bdi>' + name + '</bdi>' }) + '</p><div class="hr-wa" style="display:grid;gap:10px"><h3 style="margin:0;font-size:15px">' + T('hr.ap.waTitle') + '</h3>' +
       (o.nophone ? '<p class="na-note warn" role="status">' + T('hr.ap.waNoPhone', { name: '<bdi>' + name + '</bdi>' }) + '</p><div class="apv-details">' + text + '</div>' :
@@ -462,7 +471,7 @@
   }
   function protectedPage() {
     var p = PP.mgmt;
-    var body = '<p class="na-note">' + T('hr.p.protectedNote') + '</p>' + card(T('hr.p.work'), dl([[T('hr.f.manager'), T('hr.f.noManager')]])) +
+    var body = '<p class="na-note">' + T('hr.p.protectedNote') + '</p>' +
       '<p class="na-note">' + T('hr.lf.protected') + '</p>';
     return frame({ head: personHead(p, false), body: body, acts: closeActs() });
   }

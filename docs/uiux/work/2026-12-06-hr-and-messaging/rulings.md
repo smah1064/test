@@ -115,3 +115,19 @@ Its open points:
 7. Dimmed text is a colour, never opacity.
 The two gaps it found in today's dashboard (36 px icon buttons, a faint field border) go to the build file as notes;
 the new parts use 44 px and do not copy them.
+
+## Ruling 8 (18:46 Cairo, 6 Dec 2026): part B pictures, after my look
+
+I looked at all 24 `msg-*` pictures. Accepted, with two fixes and the designer's seven points:
+- **Fix 1:** the job panel in `msg-b9-ar-360-job.png` shows the raw key «hj.log» as a card title. Use today's
+  heading of that log, «اللي حصل» (`today-b-job-panel.png`).
+- **Fix 2:** B5 and B14 show «الملف اتشال بعد ٩٠ يوم» in a chat with messages today. That cannot happen: files are
+  removed 90 days after the chat's **last** message (86 A, spec rule 16), so an active chat never loses a file. Take
+  the removed tile out of B5 and B14 (and out of the B5 row of the spec's table), and draw it once in a new small
+  picture `msg-b5-ar-360-old.png`: an old one-to-one chat whose last message was 2 Sep 2026, opened today, with a
+  removed photo («الصورة اتشالت بعد ٩٠ يوم») and a removed PDF, the words above them kept, and the chat's details
+  line `msg.keep` shown.
+- The designer's points 1 to 7 are accepted: only the iPhone line is drawn in B12; section 4's words win over the
+  spec's text; the B7 mentions are people in that team; «خاصة» is the role tag in B6; `.na-avatar.lg` is renamed
+  `.na-avatar.big` (the global `.lg` in `public/css/styles.css:531` clashes), in `ds-a.md` and `ds-b.md` too;
+  the notes box has its own row; the order and job panels in B8 and B9 are stand-ins (the sheet says so).
