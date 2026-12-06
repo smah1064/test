@@ -13252,8 +13252,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // (Not for a cancelled order, nor one still waiting for its money: it would be made, and charged. Review, 29 Nov.)
     if (order.cancelled) throw new HttpError(409, 'orderCancelled');
     if (waitsForPayment(order)) throw new HttpError(409, 'notPaidYet');
-    const wanted = [...new Set(Array.isArray(formats) ? formats.map(String) : [])].filter((f) => SEND_FORMATS.has(f));
+    let wanted = [...new Set(Array.isArray(formats) ? formats.map(String) : [])].filter((f) => SEND_FORMATS.has(f));
     if (!wanted.length) throw new HttpError(400, 'houseNoFiles');
+    // (#340 F3 a4: a black folder has nothing printed: the cutting and folding guide always goes, first, with the customer's
+    // design for reference; no print file of a black card is sent.)
+    if (finishWork.isBlack(item) && foldSheets.foldSheetFor(item.productId)) wanted = ['fold-pdf', ...wanted.filter((f) => f === 'preview-pdf')];
     const design = store.getDesign(item.designId);
     if (!design) throw new HttpError(404, 'notFound');
     // Only what the customer approved goes to a printing house (not while a corrected file is being saved, nor

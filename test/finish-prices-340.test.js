@@ -306,3 +306,21 @@ test('a whole item with finishes back from its maker: «فيه مشكلة: يت�
     assert.deepStrictEqual((await status()).redo.where, ['spotuv', 'cut']);
   } finally { s.stop(); }
 });
+
+// #340 F3 (part a point 4): a black folder's send: no print file of the black card; the cutting and folding guide always goes
+// (the whole piece flat, lines only), with the customer's design for reference when ticked, and each finish file.
+test('a black folder\'s send: the guide always goes, never a print file', { timeout: 240000 }, async () => {
+  const s = await start({ finishes: true });
+  try {
+    const h = (await admin(s.base, '/api/admin/houses', 'POST', { name: 'ورشة البصمة', whatsapp: '01112223355' })).json;
+    const d = await s.make({ productId: 'folders', color: 'blackcard', size: '1000', sides: { front: BLACK_SIDE, 'fin-hotfoil-gold-front': LAYER } });
+    const q = await (await s.post('/api/cart/quote', { designIds: [d.id] })).json();
+    const o = await (await s.post('/api/orders', { customer: { name: 'Laila Samir', phone: '01055556666', governorate: 'cairo', city: 'Maadi', address: '3 Street 9' }, designIds: [d.id], expectedTotal: q.total })).json();
+    assert.ok(o.items, JSON.stringify(o));
+    const r = await admin(s.base, `/api/admin/items/${o.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf', 'preview-pdf'], due: day(5) });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    const sent = (await admin(s.base, '/api/admin/orders')).json.orders.find((x) => x.id === o.id).items[0].sends.slice(-1)[0];
+    // The guide first, the design for reference, the finish mask; no print file («PDF جاهز للطباعة») of the black card.
+    assert.deepStrictEqual(sent.files, ['الفرخ مفرود بعلامات الطي (PDF)', 'معاينة PDF (تصميم العميل)', 'ماسك التشطيب (PDF أسود K100) · بصمة فويل ذهبي (من بره)']);
+  } finally { s.stop(); }
+});

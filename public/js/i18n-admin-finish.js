@@ -33,6 +33,8 @@ Object.assign(window.POD_STRINGS, {
   'job.foldGuide': ['Cutting and folding guide (the whole piece, flat)', 'دليل التقطيع والتطبيق (القطعة كلها مفرودة)'],
   'job.foldGuide.help': ['Lines only: where to cut and fold. Nothing on it is printed.', 'خطوط بس: مكان القص والطي. مفيش حاجة عليه بتتطبع.'],
   'job.foldGuide.btn': ['Guide (PDF)', 'الدليل (PDF)'],
+  'send.unit.blackGuide': ['{fin} + the guide', '{fin} + الدليل'],
+  'send.unit.blackSplit': ['{fin} + the guide and the preview', '{fin} + الدليل وتصميم العميل'],
   'fj.count.one': ['1 finish', 'تشطيب واحد'],
   'fj.count.two': ['2 finishes', 'تشطيبين'],
   'fj.count.few': ['{n} finishes', '{n} تشطيبات'],

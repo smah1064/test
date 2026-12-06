@@ -1179,6 +1179,8 @@
     if (item.kind === 'gangsheet') return ['sheet-pdf', 'sheet-pdf-plain', 'preview-pdf', 'proof'];
     // A plain item (a glass from stock): nothing to send but its picture.
     if (item.kind === 'blank') return ['proof'];
+    // (#340 F3 a4: a black folder: nothing printed; the guide always goes (the server adds it), the design for reference is the tick.)
+    if (item.finishJob && item.finishJob.black) return ['preview-pdf'];
     // A tapered cup: its fan files first (QA 28 Nov: the flat PDF went, which prints as a rectangle).
     if (item.sides.some((sd) => sd.fan)) return ['fan-pdf', 'fan-png', 'fan-mirror', 'preview-pdf', 'pdf', 'png'];
     const procs = [...new Set([item.process, ...item.sides.map((sd) => sd.process)].filter(Boolean))].filter((p) => p !== 'finish'); // ed: #340: no tick for the finish masks: the server always sends each one, once, as its mask PDF
@@ -1376,11 +1378,13 @@
     const files = fj.files.filter((f) => !step || step.sides.includes(f.id));
     if (!files.length) return '';
     const prints = [...st.formats].filter((f) => sendFormats(item, job).includes(f)).length;
-    const total = prints + files.length;
-    const split = `${countWord('send.unit.print', prints)} + ${countWord('send.unit.fin', files.length)}`;
+    // (#340 F3 a4: a black folder: the guide first, with no number and no tick, then the finish files; the count says so.)
+    const black = fj.black && item.foldSheet && !step;
+    const total = prints + files.length + (black ? 1 : 0);
+    const split = black ? t(prints ? 'send.unit.blackSplit' : 'send.unit.blackGuide', { fin: countWord('send.unit.fin', files.length) }) : `${countWord('send.unit.print', prints)} + ${countWord('send.unit.fin', files.length)}`;
     const count = total === 1 ? t('send.count.one') : total === 2 ? t('send.count.two') : countWord('send.count', total, { split });
     return `<div class="field" data-send-fin><label>${esc(t('send.grp.finish'))}</label>
-      <ol class="pass-lines">${files.map((f) => `<li><span class="pl-n">${esc(POD.num(f.n || 0))}.</span>${window.POD_FINISH_MARK && POD_FINISH_MARK.html ? POD_FINISH_MARK.html(f.pass, POD.lang) : ''}<span class="pl-body"><b>${esc(tr(f.name))}</b><span class="na-sku is-file" dir="ltr">${esc(f.file.slice(f.file.lastIndexOf('_', f.file.lastIndexOf('_') - 1)))}</span></span></li>`).join('')}</ol>
+      ${black ? `<p class="small" data-send-guide style="margin:0 0 4px"><b>${esc(t('job.foldGuide'))}</b></p>` : ''}<ol class="pass-lines">${files.map((f) => `<li><span class="pl-n">${esc(POD.num(f.n || 0))}.</span>${window.POD_FINISH_MARK && POD_FINISH_MARK.html ? POD_FINISH_MARK.html(f.pass, POD.lang) : ''}<span class="pl-body"><b>${esc(tr(f.name))}</b><span class="na-sku is-file" dir="ltr">${esc(f.file.slice(f.file.lastIndexOf('_', f.file.lastIndexOf('_') - 1)))}</span></span></li>`).join('')}</ol>
       <p class="small muted" data-send-count style="margin:4px 0 0">${esc(count)}</p></div>`;
   }
   /**
