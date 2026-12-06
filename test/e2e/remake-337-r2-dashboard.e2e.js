@@ -79,6 +79,8 @@ async function order(designId) {
   assert.strictEqual(or.status, 201, await or.clone().text());
   const o = await or.json();
   await asOwner(`/api/admin/orders/${o.id}/payment`, 'PATCH', { status: 'paid' });
+  // (A names list waits for the team's review first.)
+  for (const it of o.items) if (it.status === 'review') await asOwner(`/api/admin/items/${it.id}/review`, 'POST', { action: 'approve' });
   return o;
 }
 async function namesOrder() {
