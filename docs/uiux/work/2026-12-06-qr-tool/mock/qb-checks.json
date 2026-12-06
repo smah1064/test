@@ -1,0 +1,272 @@
+{
+ "qb-s8-ar-360": {
+  "scrollWidth": 360,
+  "innerWidth": 360,
+  "scopeFound": 3,
+  "small": [],
+  "smallText": [
+   {
+    "t": "غيّر الكود",
+    "fs": 10.5
+   },
+   {
+    "t": "لون الكود",
+    "fs": 10.5
+   },
+   {
+    "t": "المزيد",
+    "fs": 10.5
+   }
+  ],
+  "broken": [],
+  "contrast": [],
+  "dialogs": [],
+  "squares": [],
+  "minFont": 10.5
+ },
+ "qb-s9-ar-360-colour": {
+  "scrollWidth": 360,
+  "innerWidth": 360,
+  "scopeFound": 3,
+  "small": [
+   {
+    "el": "pal:",
+    "w": 34,
+    "h": 34
+   },
+   {
+    "el": "pal:",
+    "w": 34,
+    "h": 34
+   },
+   {
+    "el": "pal:",
+    "w": 34,
+    "h": 34
+   },
+   {
+    "el": "pal:",
+    "w": 34,
+    "h": 34
+   },
+   {
+    "el": "pal:",
+    "w": 34,
+    "h": 34
+   },
+   {
+    "el": "pal:",
+    "w": 34,
+    "h": 34
+   },
+   {
+    "el": "pal:",
+    "w": 34,
+    "h": 34
+   },
+   {
+    "el": "pal:",
+    "w": 34,
+    "h": 34
+   },
+   {
+    "el": "pal active:",
+    "w": 34,
+    "h": 34
+   },
+   {
+    "el": "pal:",
+    "w": 34,
+    "h": 34
+   },
+   {
+    "el": "pal:",
+    "w": 34,
+    "h": 34
+   },
+   {
+    "el": "pal:",
+    "w": 34,
+    "h": 34
+   }
+  ],
+  "smallText": [
+   {
+    "t": "غيّر الكود",
+    "fs": 10.5
+   },
+   {
+    "t": "لون الكود",
+    "fs": 10.5
+   },
+   {
+    "t": "المزيد",
+    "fs": 10.5
+   }
+  ],
+  "broken": [],
+  "contrast": [],
+  "dialogs": [],
+  "squares": [],
+  "minFont": 10.5
+ },
+ "qb-s9-ar-360-checks": {
+  "scrollWidth": 360,
+  "innerWidth": 360,
+  "scopeFound": 1,
+  "small": [],
+  "smallText": [],
+  "broken": [],
+  "contrast": [],
+  "dialogs": [],
+  "squares": [],
+  "minFont": 12
+ },
+ "qb-s11-ar-360": {
+  "scrollWidth": 360,
+  "innerWidth": 360,
+  "scopeFound": 1,
+  "small": [],
+  "smallText": [],
+  "broken": [],
+  "contrast": [],
+  "dialogs": [
+   {
+    "id": "pv-box",
+    "labelled": true,
+    "modal": true
+   }
+  ],
+  "squares": [
+   {
+    "modules": 37,
+    "px": 222,
+    "perModule": 6,
+    "whole": true
+   },
+   {
+    "modules": 37,
+    "px": 222,
+    "perModule": 6,
+    "whole": true
+   }
+  ],
+  "minFont": 13
+ },
+ "qb-s12-ar-360": {
+  "scrollWidth": 360,
+  "innerWidth": 360,
+  "scopeFound": 1,
+  "small": [],
+  "smallText": [],
+  "broken": [],
+  "contrast": [],
+  "dialogs": [
+   {
+    "id": "card rights-box",
+    "labelled": true,
+    "modal": true
+   }
+  ],
+  "squares": [],
+  "minFont": 13
+ },
+ "qb-s12-ar-360-ticked": {
+  "scrollWidth": 360,
+  "innerWidth": 360,
+  "scopeFound": 1,
+  "small": [],
+  "smallText": [],
+  "broken": [],
+  "contrast": [],
+  "dialogs": [
+   {
+    "id": "card rights-box",
+    "labelled": true,
+    "modal": true
+   }
+  ],
+  "squares": [],
+  "minFont": 13
+ },
+ "qb-s13-ar-360": {
+  "scrollWidth": 360,
+  "innerWidth": 360,
+  "scopeFound": 1,
+  "small": [],
+  "smallText": [],
+  "broken": [],
+  "contrast": [],
+  "dialogs": [
+   {
+    "id": "pod-ask",
+    "labelled": true,
+    "modal": true
+   }
+  ],
+  "squares": [],
+  "minFont": 14
+ },
+ "qb-s14-ar-360": {
+  "scrollWidth": 360,
+  "innerWidth": 360,
+  "scopeFound": 2,
+  "small": [],
+  "smallText": [],
+  "broken": [],
+  "contrast": [],
+  "dialogs": [
+   {
+    "id": "panel",
+    "labelled": true,
+    "modal": true
+   }
+  ],
+  "squares": [],
+  "minFont": 12,
+  "secretInPage": false
+ },
+ "qb-s14-ar-360-shown": {
+  "scrollWidth": 360,
+  "innerWidth": 360,
+  "scopeFound": 2,
+  "small": [],
+  "smallText": [],
+  "broken": [],
+  "contrast": [],
+  "dialogs": [
+   {
+    "id": "panel",
+    "labelled": true,
+    "modal": true
+   }
+  ],
+  "squares": [],
+  "minFont": 12
+ },
+ "qb-s15-ar-360": {
+  "scrollWidth": 360,
+  "innerWidth": 360,
+  "scopeFound": 2,
+  "small": [],
+  "smallText": [],
+  "broken": [],
+  "contrast": [],
+  "dialogs": [],
+  "squares": [],
+  "minFont": 12.5,
+  "secretInPage": false
+ },
+ "qb-s15-ar-360-shown": {
+  "scrollWidth": 360,
+  "innerWidth": 360,
+  "scopeFound": 2,
+  "small": [],
+  "smallText": [],
+  "broken": [],
+  "contrast": [],
+  "dialogs": [],
+  "squares": [],
+  "minFont": 12.5
+ }
+}

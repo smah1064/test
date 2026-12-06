@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qb S14: the team's job card with the QR code card</title>
+<!-- The real dashboard style sheets (public/css), the real fonts. The panel is built the way admin.js jobPanelHtml builds it; the new card sits where importInfo's card sits. -->
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/css/styles.css">
+<link rel="stylesheet" href="/css/review.css">
+<link rel="stylesheet" href="/css/admin-shell.css">
+<link rel="stylesheet" href="/css/admin-orders.css">
+<link rel="stylesheet" href="/qb.css">
+<style>
+  /* the three rules this card adds (ds.md S14): a row per code, the secret line, the actions */
+  .qb-codes { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .qb-codes > li { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .qb-codes > li:first-child { padding-top: 0; border-top: 0; }
+  .qb-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .qb-line { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; }
+  .qb-line bdi { direction: ltr; unicode-bidi: isolate; }
+  .qb-secret { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 14.5px; }
+  .qb-secret .muted { font-size: 13.5px; }
+  .qb-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .qb-acts .btn, .qb-secret .btn { min-height: 44px; }
+  .qb-tick { margin: 12px 0 0; font-size: 13.5px; color: var(--ink-2); line-height: 1.5; }
+  .qb-ask { margin-top: 12px; }
+  .qb-ask .btn { width: 100%; min-height: 44px; }
+  body { background: #f6f7f9; }
+</style>
+</head>
+<body class="na-panel-open">
+<aside class="na-panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="na-panel-h"></aside>
+<script src="/js/i18n.js"></script>
+<script src="/js/common.js"></script>
+<script>
+(async () => {
+  const W = await (await fetch('/qb-words.json')).json();
+  const w = (k, p) => { const s = W.qr[k] != null ? W.qr[k] : W.site[k]; if (s == null) throw new Error('word missing ' + k); return s.replace(/\{(\w+)\}/g, (_, x) => (p && p[x] != null ? p[x] : '')); };
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const q = new URLSearchParams(location.search);
+  const shown = q.get('pw') === 'shown';
+  const D = { link: 'https://cafenile.example/menu', wifi: 'CafeNile', pass: 'nile2026' };
+  const ltr = (s) => `<bdi dir="ltr">${esc(s)}</bdi>`;
+  const isolate = (key, params) => { const keep = {}; Object.keys(params).forEach((k) => { keep[k] = '{' + k + '}'; }); return w(key, keep).split(/(\{\w+\})/).map((x) => { const m = /^\{(\w+)\}$/.exec(x); return m ? ltr(params[m[1]]) : esc(x); }).join(''); };
+  const date = new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date('2026-12-06T12:00:00Z'));
+  const zoom = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg>';
+  const open = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+  const row1 = `<li><div class="qb-tags"><span class="na-tag blue">${esc(w('admin.qr.n', { i: '١', n: '٢' }))}</span><span class="na-tag">${esc(w('qr.type.link'))}</span></div>
+      <p class="qb-line">${isolate('qr.opens.link', { link: D.link })}</p>
+      <div class="qb-acts"><a class="btn btn-sm" href="${esc(D.link)}" target="_blank" rel="noopener noreferrer nofollow">${open}<span>${esc(w('admin.qr.open'))}</span></a></div></li>`;
+  const secret = shown ? `<bdi class="na-sku" dir="ltr" id="pw">${esc(D.pass)}</bdi>` : `<bdi class="na-sku" dir="ltr" id="pw" aria-label="${esc(w('admin.qr.hidden'))}">••••••</bdi>`;
+  const row2 = `<li><div class="qb-tags"><span class="na-tag blue">${esc(w('admin.qr.n', { i: '٢', n: '٢' }))}</span><span class="na-tag">${esc(w('qr.type.wifi'))}</span></div>
+      <p class="qb-line">${isolate('qr.opens.wifi', { name: D.wifi })}</p>
+      <div class="qb-secret"><span class="muted">${esc(w('admin.qr.pass'))}:</span>${secret}${shown ? '' : `<span class="muted">${esc(w('admin.qr.hidden'))}</span>`}<button type="button" class="btn btn-sm" aria-pressed="${shown}" aria-controls="pw">${esc(w(shown ? 'admin.qr.conceal' : 'admin.qr.reveal'))}</button></div></li>`;
+  document.getElementById('panel').innerHTML = `<header class="na-panel-head na-job-head">
+      <div class="na-job-h"><h2 id="na-panel-h">ستاند أكريليك للمنيو والـ QR</h2> <span class="pill printing">${esc(w('admin.status.printing'))}</span> <span class="pill qr-pill" title="${esc(w('admin.qr'))}">${esc(w('admin.qr'))}</span></div>
+      <button type="button" class="btn btn-sm na-x" aria-label="${esc(w('bar.close'))}">✕</button>
+      <div class="na-job-sub"><span>POD-1044${esc(' · ')}${esc(w('admin.spec.itemOf', { i: '١', n: '١' }))}</span> <button class="link-btn" type="button">${esc(w('admin.showOrder'))}</button></div>
+    </header>
+    <div class="na-panel-body">
+      <section class="na-card na-job-top one"><div class="na-shot"><button type="button" aria-label="${esc(w('job.enlarge'))}"><img src="/qb-art-stand.png" alt=""><span class="cap">${zoom}${esc(w('job.enlarge'))}</span></button></div>
+        <div class="na-job-spec"><h3>${esc(w('job.spec'))}</h3><dl class="spec"><dt>${esc(w('admin.spec.product'))}</dt><dd>ستاند أكريليك للمنيو والـ QR</dd><dt>${esc(w('admin.spec.colourSize'))}</dt><dd>شفاف كريستال، ستاند واحد (A6)</dd></dl></div></section>
+      <section class="na-card" aria-labelledby="qr-h"><h3 id="qr-h">${esc(w('admin.qr.title'))}</h3>
+        <ul class="qb-codes">${row1}${row2}</ul>
+        <p class="qb-tick">${esc(w('admin.qr.ticked', { date }))}</p>
+        <div class="qb-ask"><button type="button" class="btn">${esc(w('admin.qr.ask'))}</button></div></section>
+    </div>`;
+  document.documentElement.dataset.ready = '1';
+})();
+</script>
+</body>
+</html>

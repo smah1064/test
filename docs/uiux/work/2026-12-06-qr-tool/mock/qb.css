@@ -1,0 +1,39 @@
+/* qb-: the new parts of ds.md, built only from today's tokens (styles.css :root). Nothing here is a new colour or size.
+   N2 display variant (dashboard, proof page) · N3's legend swatch · S11's code card (copy of view-room.css .ar-qr) · M2 the pill · the strip's result row. */
+/* N3: the legend row for the clear zone, same swatch as .lg-trim but dotted 2/3 (check legend) */
+.lg-clear { border-top: 2px dotted rgba(70, 74, 82, .6); }
+/* the colour result under the dots (S9): today's .check-list row, not tappable */
+.el-strip .check-list { margin-top: 8px; }
+.el-strip .check-list li { cursor: default; }
+/* M2: the «كود QR» pill on the job header: today's .pill with the info tone, like .import-pill */
+.pill.qr-pill { background: var(--tone-info-bg); color: var(--tone-info-ink); }
+/* S11: one card per code in the live preview: the room tab's .ar-qr look (view-room.css:96-104), here at the foot of the picture */
+.qb-pv-codes { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px 16px; width: 100%; box-sizing: border-box; background: #fff; border-top: 1px solid var(--line); }
+.qb-card { padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; box-sizing: border-box; background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+.qb-card h4 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.45; color: var(--ink); }
+.qb-card .qb-code { background: #fff; line-height: 0; flex: none; }
+.qb-card .qb-code svg { display: block; }
+.qb-card p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-3); }
+.qb-card p.qb-line { font-size: 14px; color: var(--ink-2); }
+.qb-card .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.qb-card .qb-line bdi, .qb-card .qb-line .ltr { direction: ltr; unicode-bidi: isolate; overflow-wrap: anywhere; }
+/* N2 display variant: the hidden password in a chip + the word button (admin-shell's .na-sku look; shop pages do not load admin-shell.css, so the proof page carries these two rules) */
+.qb-sku { display: inline-block; font: 600 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; direction: ltr; unicode-bidi: isolate; background: var(--tone-neutral-bg); color: var(--tone-neutral-ink); border-radius: 6px; padding: 1px 7px; white-space: nowrap; vertical-align: baseline; }
+.qb-focus:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* S12: the tick line reaches 44 px (as the cart's tick lines, cart.html .pack-items .check) */
+#rights label.check { min-height: 44px; align-items: center; }
+/* S15: the proof page's block «الأكواد على تصميمك», above the tick: h4 + muted line as .proof-names, one box per code as the .pf-box list rows */
+.qb-proof-codes { display: grid; gap: 8px; }
+.qb-proof-codes h4 { margin: 4px 0 0; font-size: 14px; }
+.qb-proof-codes > p { margin: 0 0 2px; }
+.qb-proof-codes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.qb-proof-codes li { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; background: #fff; }
+.qb-proof-codes li b { font-size: 14px; }
+.qb-proof-codes li p { margin: 0; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.qb-proof-codes li bdi { direction: ltr; unicode-bidi: isolate; }
+.qb-proof-codes .qb-secret { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 14px; }
+.qb-proof-codes .btn { min-height: 44px; }
+/* the tick line reaches 44 px on the proof page too (as the cart's tick lines) */
+.approve-check { min-height: 44px; align-items: center; }
+/* S12: the dialog's two buttons reach 44 px (today's .btn there is 40) */
+#rights .btn, #rights .btn-primary { min-height: 44px; }
