@@ -197,7 +197,8 @@ from the union of their masks, plus the /proof page's second tick when a side ha
 `parseTable`; dates must stay dates, #113); fields `addFieldText` (each new field must not land on the one before,
 #115); Size / Colour columns give each row its variant `mergeVariantCols`; preview a row `showMergeRow`; sample file
 `downloadExample`; export per side `exportMergeSide`. Server: `cleanMerge` (app.js ~2110), `src/merge.js` (PDF, ZIP,
-CSV). Counts read «اسم واحد / اسمين / ٥ أسماء» (#112).
+CSV; `rowsOf` reads the rows to make: all, a range `{ from, to }` (#119) or a list of ticked rows (#371, for #337 R2,
+`docs/editor/names-ticked-rows.md`); each row keeps its own copy number, and `csv`'s third argument its `#`). Counts read «اسم واحد / اسمين / ٥ أسماء» (#112).
 
 **Booklets, folds, packs, calendars.** Paged products use page tabs, blank-page checks `blankPages` (5823), PDF
 overlays (8284). Binding and fold open from the shop's language `seedBinding` / `seedFold` (163–180, owner 28 Nov);
