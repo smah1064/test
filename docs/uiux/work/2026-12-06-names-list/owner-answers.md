@@ -26,3 +26,8 @@ https://github.com/smah1064/test/issues/382#issuecomment-7457657722
 - **75, yes:** when the build files are written and checked, they are posted on #344: the feature for the «editor»
   chat, and the few words for a numbered list (cart, order page, e-mails, team's panel) for the main chat. This OK
   covers these files on #344 only.
+
+**Done, 6 Dec 2026, 15:36 Cairo time:** after one check (`qa-handoff.md`: pass after small fixes, all made; ruling 9),
+the two files are on #344: for the «editor» chat https://github.com/smah1064/test/issues/344#issuecomment-7458307502
+and for the main chat https://github.com/smah1064/test/issues/344#issuecomment-7458307669. Next on it: the builders'
+questions and `Live at`, in the daily review.
