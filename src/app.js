@@ -2692,6 +2692,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const ink = colorDef.id === finishesMod.BLACK_CARD && storedSides.some((sd) => !isMaskSide(sd) && sd.process !== 'embroidery' && sd.ink !== false);
       const why = finishesMod.problem(product, { passes: finRecs.map((r) => r.pass), paper: colorDef.id, copies, options: picked.options, ink }, finishesOn);
       if (why) throw new HttpError(400, why, { n: finishesMod.MIN });
+      if (finishesOn && gloss.finishCheck(product, editor, { paper: colorDef.id })) throw new HttpError(400, 'finishCheck'); // ed: #340 F6b: the server repeats the editor's clear stops (text size, edge and spine band, soft looks, a finish over a photo, a finish this product or paper does not take)
     }
     // Pictures imported from other sites: the customer must confirm they may print them.
     const imported = [...new Set(Object.values(editor).flatMap((e) => e.objects.map((o) => (o && typeof o.importSource === 'string' && /^https?:\/\/[^\s"'<>]+$/i.test(o.importSource.trim()) ? o.importSource.trim().slice(0, 500) : null)).filter(Boolean)))].slice(0, 10);

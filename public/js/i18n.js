@@ -1008,6 +1008,38 @@ window.POD_STRINGS = {
   'finish.removeAll': ['Remove from every part', 'شيله من كل الأجزاء'], // ed:
   'finish.removedAll': ['We removed {finish} from {parts}.', 'شيلنا {finish} من {parts}.'], // ed:
   'finish.total': ['Total', 'الإجمالي'], // ed:
+  // (#340 F6b, Part 6 and Part 14: the checks before the cart, per finish: `finish.check.*`, the toast `finish.stop.*`, the legend, what makes a part not solid,
+  // the line for a part waiting for its finish, and the black card's hidden photos. Copied from the approved build file.)
+  'black.check.photos.few': ['{n} photos are hidden: photos are not made on the black card.', '{n} صور متخبّيين: الصور مش بتتعمل على الكارت الأسود.'], // ed:
+  'black.check.photos.many': ['{n} photos are hidden: photos are not made on the black card.', '{n} صورة متخبّيين: الصور مش بتتعمل على الكارت الأسود.'], // ed:
+  'black.check.photos.one': ['1 photo is hidden: photos are not made on the black card.', 'صورة واحدة متخبّية: الصور مش بتتعمل على الكارت الأسود.'], // ed:
+  'black.check.photos.two': ['2 photos are hidden: photos are not made on the black card.', 'صورتين متخبّيين: الصور مش بتتعمل على الكارت الأسود.'], // ed:
+  'finish.check.big': ['A big solid area of {finish} ({w} × {h} mm): printers and workshops advise against it. Split it up or add a pattern.', 'مساحة كبيرة مصمتة من {finish} ({w} × {h} مم): المطابع والورش بتنصح تتجنّبها. قسّمها أو اعمل فيها شكل.'], // ed:
+  'finish.check.edge': ['{name} is too close to the edge. Keep {mm} mm from the edge free of finishes.', '{name} قريب من الحافة. سيب {mm} مم من الحافة من غير تشطيبات.'], // ed:
+  'finish.check.fold': ['{name} is on the fold. Keep {mm} mm next to the fold free of finishes.', '{name} على الطيّة. سيب {mm} مم جنب الطيّة من غير تشطيبات.'], // ed:
+  'finish.check.gap': ['The gap between {a} and {b} is small ({mm} mm). Leave {min} mm so they don\'t join.', 'الفاصل بين {a} و{b} صغير ({mm} مم). سيب {min} مم على الأقل عشان ما يلزقوش في بعض.'], // ed:
+  'finish.check.lineStop': ['The line of {name} is too thin for {finish} ({mm} mm). It must be at least {min} mm.', 'خط {name} رفيع أوي على {finish} ({mm} مم). لازم {min} مم على الأقل.'], // ed:
+  'finish.check.lineWarn': ['The line of {name} is a little thin for {finish} ({mm} mm). {min} mm or more is best.', 'خط {name} رفيع شوية على {finish} ({mm} مم). الأفضل {min} مم أو أكتر.'], // ed:
+  'finish.check.mixGap': ['{a} and {b} have different finishes and are very close ({mm} mm). Leave {min} mm between them.', '{a} و{b} بتشطيبين مختلفين وقريبين أوي من بعض ({mm} مم). سيب {min} مم بينهم.'], // ed:
+  'finish.check.off': ['{finish} isn\'t available now. Pick another finish for {parts}.', '{finish} مش متاح دلوقتي. اختار تشطيب تاني لـ {parts}.'], // ed:
+  'finish.check.overlap': ['{a} and {b} are on top of each other with two finishes. One spot takes one finish: move one of them.', '{a} و{b} فوق بعض بتشطيبين. المكان الواحد بياخد تشطيب واحد: حرّك واحد منهم.'], // ed:
+  'finish.check.photo': ['{name} is over a photo. Photos can\'t take a finish.', '{name} فوق صورة. الصور مش بتاخد تشطيبات.'], // ed:
+  'finish.check.soft': ['{name} has {what}. A finish is always solid, so make it one flat colour with no {what}.', '{name} فيه {what}. التشطيب دايمًا كامل، فخلّيه لون واحد من غير {what}.'], // ed:
+  'finish.check.textStop': ['{name} is too small for {finish} ({pt}). It must be at least {min} to go on.', '{name} صغير أوي على {finish} ({pt}). لازم يبقى {min} على الأقل عشان تكمّل.'], // ed:
+  'finish.check.textWarn': ['{name} ({pt}) may not come out clear in {finish}. {min} or more is best.', '{name} ({pt}) ممكن مايطلعش واضح بـ {finish}. الأفضل {min} أو أكتر.'], // ed:
+  'finish.check.tooMany.few': ['This design has more than {n} finishes. Remove one to go on.', 'التصميم ده فيه أكتر من {n} تشطيبات. شيل واحد عشان تكمّل.'], // ed:
+  'finish.check.tooMany.many': ['This design has more than {n} finishes. Remove one to go on.', 'التصميم ده فيه أكتر من {n} تشطيب. شيل واحد عشان تكمّل.'], // ed:
+  'finish.check.waiting': ['{name} has no finish yet. Pick one, or delete it.', '{name} لسه من غير تشطيب. اختار واحد أو امسحه.'], // ed:
+  'finish.check.white': ['{name} is white foil on {paper}: it will hardly show.', '{name} فويل أبيض على {paper}: مش هيبان تقريبًا.'], // ed:
+  'finish.legend.none': ['No finishes here', 'ممنوع التشطيبات هنا'], // ed:
+  'finish.pickOne': ['Pick a finish for this part.', 'اختار تشطيب للجزء ده.'], // ed:
+  'finish.stop.few': ['{n} things about the finishes on the {side} must be fixed before you add to cart.', 'في {n} حاجات في تشطيبات {side} لازم يتصلّحوا قبل ما تضيف للسلة.'], // ed:
+  'finish.stop.many': ['{n} things about the finishes on the {side} must be fixed before you add to cart.', 'في {n} حاجة في تشطيبات {side} لازم يتصلّحوا قبل ما تضيف للسلة.'], // ed:
+  'finish.stop.one': ['One thing about the finishes on the {side} must be fixed before you add to cart.', 'في حاجة واحدة في تشطيبات {side} لازم تتصلّح قبل ما تضيف للسلة.'], // ed:
+  'finish.stop.two': ['Two things about the finishes on the {side} must be fixed before you add to cart.', 'في حاجتين في تشطيبات {side} لازم يتصلّحوا قبل ما تضيف للسلة.'], // ed:
+  'finish.what.clear': ['see-through parts', 'شفافية'], // ed:
+  'finish.what.gradient': ['a gradient', 'تدرّج'], // ed:
+  'finish.what.shadow': ['a shadow', 'ظل'], // ed:
   'finish.tag.max': ['Limit reached', 'وصلت للحد'], // ed:
   'finish.tag.not': ['Not with {finish}', 'مش مع {finish}'], // ed:
   'finish.tag.paper.cream': ['Not on cream', 'مش على كريمي'], // ed:
