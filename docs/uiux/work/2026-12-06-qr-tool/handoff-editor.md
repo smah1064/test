@@ -1,7 +1,7 @@
 # Build file for the «editor» chat: the QR code tool (#343)
 
-**For:** the «editor» chat (`docs/handoff/editor.md` says what it owns). **The main chat's part** is in `handoff-main.md` (the team's card S14, the proof page S15, the cart item's proof block, the guarantee and privacy sentences, the `qr: true` product flag, the server's rules). **Not covered here.**
-**Written:** 6 Dec 2026, UX designer, UI/UX account. Spec: `ux-spec.md` (rules 1 to 27, words in section 3), `rulings.md` (1 to 9), `ds.md` (parts). Nothing here edits `src/` or `public/`. Questions on this part go on #343.
+**For:** the «editor» chat (`docs/handoff/editor.md` says what it owns). **The main chat's part** is in `handoff-main.md` (the team's card S14, the proof page S15, the cart item's proof block, the guarantee and privacy sentences, the `qr: true` product flag, the server's rules). Posted on #343 with Management's OK to send (his words: "70. Yes", 6 Dec 2026, 14:48 Cairo time); each file stands alone.
+**Written:** 6 Dec 2026, UI/UX account. Spec: `ux-spec.md` (rules 1 to 27, words in section 3), `rulings.md` (1 to 10), `ds.md` (parts). Nothing here edits `src/` or `public/`. Questions on this part go on #343.
 
 ## 1. What this is and what Management decided
 
@@ -10,7 +10,7 @@ A new editor tool: the customer picks what a QR code opens (Location, WhatsApp, 
 His words, 6 Dec 2026, Cairo time:
 - **5 Dec**, on the research: "1. yes to all three" (the fill-in form, this tool, type or paste names). Editor features are the «editor» chat's, drawn first by the UI/UX account.
 - **13:45, "64. A 65. A 66. A 67. A"**: **64 A** the tool comes first on paper, stickers, flat acrylic and signs; not yet on T-shirts, bags, mugs, bottles, glasses. **65 A** a code that does not scan is remade free only if the piece differs from the preview or the code fails when we scan it ourselves; not covered if the customer typed it wrong or kept a small size or light colours after our warning. **66 A** the team may stop an order whose code opens something harmful, fake or illegal, and the customer ticks that they are responsible for what it opens. **67 A** phone numbers and Wi-Fi passwords inside a code are allowed; one privacy sentence; on the order the Wi-Fi password stays hidden until tapped.
-- **14:44, "Yes for all recommended"**: the design and the words are approved as drawn, with the sheet's "decided for you" lines: no embroidery, engraving, laser or CNC; black on white by default, the customer's colours allowed, a stop when too faint; no logo in the middle; smallest size 2 cm and bigger with more data; the same code on every copy of a names list; the fill-in form's QR box waits with #342.
+- **14:44, "Yes for all recommended"**: the design and the words are approved as drawn, with the sheet's eight "decided for you" lines: paper bags wait with the other bags; no tool on embroidery, engraving, laser or CNC products; the tick shows for every kind of code, once per design; the try-it sentence and «افتحه هنا» are in the preview only; no logo in the middle of a code, no finish on a code, no tool on a black folder; at most 4 codes on one side; a names list gets the same code on every copy; the cart and the order page show nothing new. (Decided earlier with 64 to 67: black on white by default with the customer's colours and a stop when too faint; smallest size 2 cm, bigger with more data; the fill-in form's QR box waits with #342.)
 
 ## 2. The pictures (branch `uiux/design-work`, Arabic, 360 px unless said)
 
@@ -27,7 +27,7 @@ His words, 6 Dec 2026, Cairo time:
 - [qb-s9-ar-360-checks.png](https://github.com/smah1064/test/blob/uiux/design-work/docs/uiux/work/2026-12-06-qr-tool/img/qb-s9-ar-360-checks.png?raw=true): S9, the check list: a stop and a warning with the legend row for the clear zone.
 - [qb-s9-ar-360-small.png](https://github.com/smah1064/test/blob/uiux/design-work/docs/uiux/work/2026-12-06-qr-tool/img/qb-s9-ar-360-small.png?raw=true): S9, the code refused below its smallest size (message `qr.check.small`).
 - [qa-s10-ar-1366.png](https://github.com/smah1064/test/blob/uiux/design-work/docs/uiux/work/2026-12-06-qr-tool/img/qa-s10-ar-1366.png?raw=true): S10, computer: the form in the docked panel; the code stays in view.
-- [qb-s11-ar-360.png](https://github.com/smah1064/test/blob/uiux/design-work/docs/uiux/work/2026-12-06-qr-tool/img/qb-s11-ar-360.png?raw=true): S11, «معاينة حية»: the code at 192 px or more, its line, «جرّبه»/«افتحه هنا».
+- [qb-s11-ar-360.png](https://github.com/smah1064/test/blob/uiux/design-work/docs/uiux/work/2026-12-06-qr-tool/img/qb-s11-ar-360.png?raw=true): S11, «معاينة حية»: the code at 192 px or more, its line, the try-it sentence (`qr.try`) and «افتحه هنا».
 - [qb-s12-ar-360.png](https://github.com/smah1064/test/blob/uiux/design-work/docs/uiux/work/2026-12-06-qr-tool/img/qb-s12-ar-360.png?raw=true): S12, the tick at «أضف إلى السلة» (unticked); `-ticked` ticked.
 - [qb-s13-ar-360.png](https://github.com/smah1064/test/blob/uiux/design-work/docs/uiux/work/2026-12-06-qr-tool/img/qb-s13-ar-360.png?raw=true): S13, changing to a product that cannot carry a code: take off and keep.
 
@@ -48,15 +48,16 @@ His words, 6 Dec 2026, Cairo time:
 11. **Names-list design** [16]: the form and preview say `qr.same` («نفس الكود على كل نسخة»). A code per person is out. **Window stickers printed mirrored** (`clearin`) [17]: show the code the right way round; the server mirrors the file.
 12. **The stand's placeholder** [18]: adding a code on a design that carries «ضع الكود هنا» puts the code on the placeholder, fitted, and removes the placeholder.
 13. **Editing again** [19]: tap the code: the strip becomes «تم · غيّر الكود · اللون · المزيد» (add a case to `elItems`); a second tap on the selected code opens its form (on a computer: the properties dock). Saving the form is **one undo step**; copy and delete undo and redo like any object.
-14. **«جرّبه» and «افتحه هنا»** [20] (ruling 8): in the live preview only; the form's sheet keeps the plain-words line only. «افتحه هنا» only for Location, Link and WhatsApp (same address, new tab, no referrer); never claims the code was scanned.
+14. **The try-it sentence `qr.try` and «افتحه هنا»** [20] (ruling 8): in the live preview only (there is no separate «جرّبه» button: the word starts the sentence); the form's sheet keeps the plain-words line only. «افتحه هنا» only for Location, Link and WhatsApp (same address, new tab, no referrer); never claims the code was scanned.
 15. **The tick** [21] (ruling 6b): once per design at «أضف إلى السلة» whenever the design has a code, whatever the type; one dialog even with 4 codes; reuse `confirmRights`' look (`.pv-modal > .card.rights-box`). Send `qrConfirmed: true` in the save request and keep the date for the item.
 16. **Changing product** [4]: a product without the tool: a dialog (`qr.switch`) takes the code off **and keeps it**; it returns if the customer goes back (the same keep-for-later as a side with no room). A design that arrives on such a product another way keeps its code, and «أضف إلى السلة» stops with `qr.check.product`.
 
 ## 4. What is saved and what the main chat reads (the seam)
 
 - **On the design:** each code is one object in the side's `editor.objects` with a new `EXTRA_PROPS` entry `qr`: `{ v: 1, type: 'place'|'whatsapp'|'contact'|'link'|'wifi', boxes: {…}, colour }`, the boxes exactly as typed (not only the text built from them). Draw it as **vector shapes** (one path for the dark squares + the tile), never a picture, or `check.lowres` flags it; whole-pixel squares in the 300 DPI export. A design saved before this has no `qr` and opens unchanged.
-- **A shared module `public/js/qr-rules.js`** (`window.POD_QR`, like `gloss-rules.js`; the server requires it): `payload(qr)` the text inside the code, `opens(qr, lang)` the words line for a type, `limits` (the numbers in section 6), `normalizePhone`. The server rebuilds the lines from the saved boxes with this same module; the editor never sends lines.
-- **With the order:** the save request carries `qrConfirmed: true` when the design has a code; the main chat stores the date as `qrRightsAt` on the item. If `handoff-main.md` names these differently, raise it on #343 before coding.
+- **A shared module `public/js/qr-rules.js`** (`window.POD_QR`, like `gloss-rules.js`; the server requires it): exports `payload(qr)` (the text inside the code), `opens(qr, lang)` (the words line for a type), `limits` (the numbers in section 6) and `normalizePhone`. The file is yours; the server's `require` of it is wiring. **Who builds the "this code opens" lines: the server, always**, from the saved boxes with this same module. The editor shows its own line while the customer types but never sends one; a line sent by the browser is ignored.
+- **With the order:** the save and add-to-cart requests carry the field `qrConfirmed: true` when the design has a code; the server stamps the date **`qrRightsAt`** on the item. An item with a code and no tick is refused.
+- **The names at this seam** (the property `qr`, the module `qr-rules.js` / `POD_QR` and its four exports, the field `qrConfirmed`, the date `qrRightsAt`) are the same in `handoff-main.md`. They are proposals: **any change to them is agreed on #343 before coding**, by both chats.
 
 ## 5. Parts: new and reused (`ds.md`)
 

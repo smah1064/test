@@ -2,7 +2,7 @@
 
 **For:** the main chat (account 1). **Its pair:** `handoff-editor.md` (the «editor» chat: the tool, its forms, the strip, the checks, the tick dialog, the preview; screens S1 to S13). This file covers only what is outside the editor: the order side (S14, S15), the product flag, the server's rules, and the three legal sentences.
 **Branch:** `uiux/design-work`. **Folder:** `docs/uiux/work/2026-12-06-qr-tool/` (`ux-spec.md` is the long version; `rulings.md`, `ds.md`, `owner-answers.md`, `sheet-content.md`).
-**Written:** 6 Dec 2026, UX designer, UI/UX account. Nothing here edits `src/` or `public/`. Every file named below is the main chat's, unless it says "editor".
+**Written:** 6 Dec 2026, UI/UX account. Nothing here edits `src/` or `public/`. Every file named below is the main chat's, unless it says "editor".
 
 ## 1. Management's decisions (his words, Cairo time, 6 Dec 2026)
 
@@ -11,7 +11,7 @@
   - **65 A:** a code that does not scan is remade free only if the piece differs from the preview, or the code fails when we scan it ourselves. Not covered: a number or link the customer typed wrong, a small size or light colours kept after our warning. Here: the two guarantee sentences.
   - **66 A:** the team may stop an order whose code opens something harmful, fake or illegal, and the customer ticks that they are responsible for what the code opens. Here: the team's card and its button (the tick itself is the editor's); the stop is today's «اطلب تعديلات من العميل», no new flow.
   - **67 A:** phone numbers and Wi-Fi passwords may be inside a code; one sentence on the privacy page; on the order the password stays hidden until tapped. Here: the privacy sentence, the hidden password (rules 4 to 9).
-- **14:44: "Yes for all recommended"** on the design sheet (questions 68 to 70, sent 14:39). Read as: the design is approved as drawn with the eight "decided for you" lines (68), and the words are approved (69): the tick, the two guarantee sentences and the privacy sentence. Question 70 (sending this file) is confirmed separately with Management.
+- **14:44: "Yes for all recommended"** on the design sheet (questions 68 to 70, sent 14:39). Read as: the design is approved as drawn with the eight "decided for you" lines (68), and the words are approved (69): the tick, the two guarantee sentences and the privacy sentence. Question 70 (sending these files): his words "70. Yes" at 14:48.
 - The "decided for you" lines that touch this file: the cart and the order page show nothing new (the proof inside the cart shows the same block as S15); the tick covers every design with a code, whatever the type; up to 4 codes a side; a names list gets the same code on every copy.
 
 ## 2. The pictures (Arabic, 360 wide, 2x; the codes in them are real and scan)
@@ -30,9 +30,9 @@ The sample names, numbers, links and the password in the pictures are invented. 
 The editor (its file `handoff-editor.md` says how) saves, on every code object of a side, **one new property `qr`** (in `EXTRA_PROPS`): the type (`place`, `whatsapp`, `contact`, `link`, `wifi`) and its boxes (link; phone and optional message; name, phone, optional e-mail; network name and password). It is part of the design's stored sides, so it travels with the item into the cart, the order, the proof and the job panel. Nothing here reads the picture of the code.
 
 Rules for the seam:
-1. **The server builds every line, never the browser.** A shared module (written by the «editor» chat, wired with `// ed:`, used by browser and server) turns the stored boxes into the code's text and its plain-words line, like `gloss-rules.js`. The server calls it on the stored boxes. A line sent by the browser is ignored.
+1. **The server builds every "this code opens" line, always; never the browser.** The shared module is **`public/js/qr-rules.js`** (`window.POD_QR`; the file is written by the «editor» chat, the server's `require` of it is wiring marked `// ed:`). It exports `payload(qr)`, `opens(qr, lang)`, `limits` and `normalizePhone`. The server calls it on the stored boxes. A line sent by the browser is ignored.
 2. **The server validates the boxes** on add-to-cart and on save (rules 10 to 13) and answers `qrBad`, `qrNotHere`, `qrTooMany`.
-3. **The tick's date.** The editor shows the dialog and sends the tick with the add-to-cart request, as it does for imported pictures (`imports` plus `rightsConfirmedAt`, `src/app.js` near 2745). The server stamps **`qrRightsAt`** on the item when the design holds a code and the tick came, and copies it where `rightsConfirmedAt` is copied (re-orders, `5580`). No tick: the item is refused. The exact request field is agreed with the «editor» chat in its file; this file only needs the stamped date.
+3. **The tick's date.** The editor shows the dialog and sends the tick with the add-to-cart request, as it does for imported pictures (`imports` plus `rightsConfirmedAt`, `src/app.js` near 2745). The server stamps **`qrRightsAt`** on the item when the design holds a code and the tick came, and copies it where `rightsConfirmedAt` is copied (re-orders, `5580`). No tick: the item is refused. The request field is **`qrConfirmed: true`**, as in `handoff-editor.md`. **The names at this seam** (the property `qr`, the module `qr-rules.js` / `POD_QR` and its four exports, the field `qrConfirmed`, the date `qrRightsAt`) are proposals: **any change to them is agreed on #343 before coding**, by both chats.
 4. The data the order side reads: per item, the list of codes `{type, boxes}` in design order (up to 4 a side), the item's `qrRightsAt`, and whether the item is a names-list order (`merge`).
 
 ## 4. The parts to build
@@ -90,6 +90,8 @@ Rules for the seam:
 18. **Dashboard targets:** buttons and the toggle at least 44 px; the card never scrolls sideways at 360; focus ring as the dashboard's.
 19. **Printers and workshops, never suppliers**, in every sentence.
 
+20. **Window stickers made reversed** (`clearin`): the editor shows the code the right way round and the print file is reversed by today's server step (`src/dispatch.js`). The main chat checks that this step still applies to a code drawn as vector squares, and that the reversed sticker scans from the other side of the glass.
+
 ## 7. The words, by key (copied from `ux-spec.md` §3)
 
 **Team's card** (`public/js/i18n*.js`, admin block)
@@ -138,7 +140,16 @@ Rules for the seam:
 | `qrNotHere` | This product can’t carry a QR code. | المنتج ده مينفعش عليه كود QR. |
 | `qrTooMany` | There are too many codes on this side. | الأكواد على الوجه ده كتير أوي. |
 
-**Used by the proof as drawn** (the editor's keys, in `i18n-qr.js`; this file only reads them): `qr.type.place` Location / مكان على الخريطة; `qr.type.whatsapp` WhatsApp / واتساب; `qr.type.contact` Contact card / جهة اتصال; `qr.type.link` Link / لينك; `qr.type.wifi` Wi-Fi / واي فاي; and the lines `qr.opens.place`, `.wa`, `.waMsg`, `.contact`, `.link`, `.wifi` (spec §3). The proof page does not load the editor's script: load the same words by the page's own key loading, or copy the six types and six lines as `proof.qr.*` keys with the same text.
+**Used by the proof as drawn** (the editor's keys, in `i18n-qr.js`; this file only reads them): `qr.type.place` Location / مكان على الخريطة; `qr.type.whatsapp` WhatsApp / واتساب; `qr.type.contact` Contact card / جهة اتصال; `qr.type.link` Link / لينك; `qr.type.wifi` Wi-Fi / واي فاي; and the lines `qr.opens.place`, `.wa`, `.waMsg`, `.contact`, `.link`, `.wifi` (spec §3). The proof page does not load the editor's script: load the same words by the page's own key loading, or copy the six types and six lines as `proof.qr.*` keys with the same text. The six lines, exactly (from `ux-spec.md` section 3):
+
+| Key | English | Arabic |
+|---|---|---|
+| `qr.opens.place` | This code opens: Google Maps, {link} | الكود ده بيفتح: خريطة جوجل، {link} |
+| `qr.opens.wa` | This code opens: WhatsApp on {phone} | الكود ده بيفتح: واتساب على الرقم {phone} |
+| `qr.opens.waMsg` | This code opens: WhatsApp on {phone}, with the message “{text}” | الكود ده بيفتح: واتساب على الرقم {phone}، ومعاه رسالة «{text}» |
+| `qr.opens.contact` | This code opens: a contact card for {name}, {phone} | الكود ده بيفتح: كارت جهة اتصال باسم {name}، {phone} |
+| `qr.opens.link` | This code opens: {link} | الكود ده بيفتح: {link} |
+| `qr.opens.wifi` | This code opens: the Wi-Fi network {name} | الكود ده بيفتح: شبكة الواي فاي {name} |
 
 ## 8. Parts to reuse, and the new part N2 (from `ds.md`)
 
@@ -170,4 +181,4 @@ The editor's screens S1 to S13 (the «editor» chat). Embroidery, engraving, las
 
 - **One test print through Operations**, on the paper and acrylic we use, to confirm the smallest size (2 cm, and modules x 0.5 mm) and the colour limits (contrast 3:1 and 5:1). The numbers are proposals; the editor's file carries them. The flag stays off for customers until the print is confirmed.
 - The forms tried on a real Android phone and an iPhone with the keyboard open (the «editor» chat's).
-- Management's separate OK on question 70 before this file is posted.
+- Posted on #343 with Management's OK to send ("70. Yes", 6 Dec 2026, 14:48 Cairo time). Each file stands alone.
