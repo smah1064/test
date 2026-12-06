@@ -44,3 +44,20 @@ business card; a selected shape swaps the row for «تم · اللون · الم
       the build file asks the builders for one test print through Operations before the tool is switched on.
    e. The privacy and guarantee sentences go on the sheet in both languages for Management's approval of the words.
    f. «افتحه هنا» and the Wi-Fi reveal by the `files` right are accepted as written.
+
+## 6 Dec 2026, 13:58 Cairo time: on the design-system pass (`ds.md`, its open points)
+
+7. `ds.md` is accepted: three new parts only (N1 the live code tile with its line, N2 the secret box with show /
+   hide, N3 the clear-zone outline); the «كود QR» pill is the existing `.pill` with the info tone; left-to-right
+   boxes already exist. On its five open points:
+   a. **Keyboard:** the tile and its line come first in the sheet, then the first box. The build file asks the
+      «editor» chat to try the WhatsApp, contact and Wi-Fi forms on a real Android phone and an iPhone.
+   b. **Cart:** the "codes on your design" block also shows inside a cart item's proof, because the cart uses the
+      same proof part. Allowed; the spec's "the cart shows nothing new" means no new line on the cart row itself.
+   c. **The team's button** «اطلب تعديل في الكود» writes the suggested note and opens the review card, where the
+      existing «اطلب تعديلات من العميل» sends it.
+   d. **Box direction:** left-to-right for number, link, e-mail and password; automatic for the network name, the
+      first message and the contact's name (they may be Arabic).
+   e. **«افتحه هنا»** lives in the form's sheet and in the preview only; the line on the canvas is words only.
+   f. For the builders, from the same pass: every new small button in the editor needs its own 44 px minimum height
+      (the editor page is outside the site's general rule).
