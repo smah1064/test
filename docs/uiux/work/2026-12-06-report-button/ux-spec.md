@@ -30,7 +30,7 @@ Rulings 3 and 4 are applied (`rulings.md`, `ds.md`). Arabic at 360 wide first; c
 8. **«حصل إيه؟», required:** one box that grows; its hint changes with the kind (rep.what.hint*); counter «٣٢ / ٢٠٠٠»; the text keeps its own direction (`dir="auto"`).
 9. **Screenshots (optional, up to 3):** phone: «ضيف صورة» opens the photos or the camera; computer: choose, drop or paste with Ctrl+V (a hint line only on computers). Each picture is a small tile with two 44 px buttons: open large and remove. There is no crop in the form. A pasted or added picture shows at once.
 10. **The line about pictures**, always in view under them: a picture shows everything on the screen, so it can show customers' names or numbers; crop it in your photos before adding it, or leave it out.
-11. **«شوف إيه اللي بيتبعت معاه»:** a folded line under the box. Opened, it lists in words, never as data: the screen and the open order or job (number only); language, phone or computer, browser, site version; the names of the last 30 actions (like «فتحت طلب»، «اترفض: مفيش صلاحية»); the errors that showed on the page. Then the line "never sent": passwords, customers' names, phones and addresses, amounts you can't see, set-up links. No tick to leave something out (#385 decided it goes). a last line: pictures and these details are deleted 90 days after the report is closed.
+11. **«شوف إيه اللي بيتبعت معاه»:** a folded line under the box. Opened, it lists in words, never as data: the screen and the open order or job (number only); language, phone or computer, browser, site version; the names of the last 30 actions (like «فتحت طلب»، «اترفض: مفيش صلاحية»); the errors that showed on the page. Then the line "never sent": passwords, customers' names, phones and addresses, amounts you can't see, set-up links. No tick to leave something out (#385 decided it goes). a last line: pictures and these details are deleted 90 days after the report's last answer or its fix, whichever is later; a new answer starts the 90 days again (there is no status called closed).
 12. **«ابعت للفريق التقني»** is greyed until kind, stopping-or-not and text are filled; right above it one line says which is missing («اختار نوع البلاغ.»). It stays in view above the keyboard (a build check, section 7).
 13. **Closing with something typed keeps it** (no question asked). Opening again shows it with the line «رجّعنالك اللي كنت كتبته.» and «ابدأ من الأول». The draft is also kept if sending fails or the session ends, and comes back after the next sign-in (ruling 1.6). Sent reports clear it.
 
@@ -42,8 +42,8 @@ Rulings 3 and 4 are applied (`rulings.md`, `ds.md`). Arabic at 360 wide first; c
 18. Offline: opening the form works; sending says there is no connection and keeps the draft (rule 16).
 
 **«بلاغاتي»**
-19. A list page for every role (the dashboard's list parts): one help line, chips «الكل · مفتوحة · فيه رد · اتصلحت» (counts on each), then a card row per report: its number, kind tag, status tag, the first line of what was written, when sent, a small «جديد» mark when it has news I haven't opened.
-20. **Statuses, in the order a report moves:** «وصل» (arrived) → «بنبص عليه» (the tech team has opened it) → «فيه رد» (answered: the end for a question or an idea, and also a fault answered but not yet fixed) → «اتصلح» (fixed; the card says «اتصلح وبقى شغّال على الموقع» only when it is live). **Tag tones:** «وصل» neutral, «بنبص عليه» amber, «فيه رد» blue, «اتصلح» green; a report marked "stopping work" carries a red tag «موقّف الشغل» until it is answered or fixed. Every tag keeps its word.
+19. A list page for every role (the dashboard's list parts): one help line, chips «الكل · مفتوحة · فيه رد · اتصلح» (counts on each), then a card row per report: its number, kind tag, status tag, the first line of what was written, when sent, a small «جديد» mark when it has news I haven't opened.
+20. **Statuses, in the order a report moves:** «وصل» (arrived) → «بنبص عليه» (the tech team has opened it) → «فيه رد» (answered: the end for a question or an idea, and also a fault answered but not yet fixed) → «اتصلح» (fixed; the card says «اتصلح وبقى شغّال على الموقع» only when it is live). **Tag tones:** «وصل» neutral, «بنبص عليه» amber, «فيه رد» blue, «اتصلح» green; a report marked "stopping work" carries a red tag «موقّف الشغل» until it is «اتصلح» for a fault («حاجة مش شغالة»), and until it is «فيه رد» for the other kinds. **"Open"** means «وصل» or «بنبص عليه»: it is what the «مفتوحة» chip, Management's count and the «اليوم» card count. Every tag keeps its word.
 21. **Order:** news I haven't opened first, then open ones (arrived, being looked at) newest first, then answered, then fixed. The person cannot delete or edit a report (ruling 1.8).
 22. **"Seen":** a report has news when its status changed or an answer was added after I last opened it. Opening its card clears its «جديد» mark and takes one off the count. Opening the list alone clears nothing.
 23. **A report opened** (a panel: full screen on a phone, beside the list on a computer): what I wrote, my pictures (open large), the status, then the answers under it, each «الفريق التقني» with its time; before any answer «لسه مفيش رد». On an answered or fixed report one quiet button: «ابعت بلاغ جديد عن ده» (opens the form with «متابعة لبلاغ {no}» in the text). There is no reply box until team messaging (#384); the person uses this button.
@@ -51,7 +51,7 @@ Rulings 3 and 4 are applied (`rulings.md`, `ds.md`). Arabic at 360 wide first; c
 
 **Management's list «بلاغات الفريق»**
 25. The same list parts: help line, chips by status with counts («الكل · وصل · بنبص عليه · فيه رد · اتصلح») and a chip «موقّفة الشغل», then two selects: kind and person (names with their roles; the emergency login as «الإدارة (دخول الطوارئ)»). Newest first, stopping-work first within a status. The menu entry carries the count of open reports.
-26. **The card:** number, kind, status, person and role, when; what the report says (under the heading `rpl.wrote`, «اللي اتكتب في البلاغ»); **what was sent by itself, in words**: the screen, the order or job number as the dashboard shows it («POD-1007»), language, device, browser, site version, the last actions as a numbered list of names (refusals with their reason), the errors (each one line) or «مفيش»; the screenshots (open large); the answers. Management only reads: no reply box; a line says the tech team answers here and team messaging (#384) comes later. **The deletion line:** on an open report the card shows the rule's sentence, `rep.fold.keep` («الصور والتفاصيل دي بتتمسح بعد ٩٠ يوم من وقت ما البلاغ يتقفل»); only once the report is closed does it show the dated line, `rpl.deleteOn` («هتتمسح يوم …»).
+26. **The card:** number, kind, status, person and role, when; what the report says (under the heading `rpl.wrote`, «اللي اتكتب في البلاغ»); **what was sent by itself, in words**: the screen, the order or job number as the dashboard shows it («POD-1007»), language, device, browser, site version, the last actions as a numbered list of names (refusals with their reason), the errors (each one line) or «مفيش»; the screenshots (open large); the answers. Management only reads: no reply box; a line says the tech team answers here and team messaging (#384) comes later. **The deletion line:** on a report that is «وصل» or «بنبص عليه» the card shows the rule's sentence, `rep.fold.keep` («الصور والتفاصيل دي بتتمسح بعد ٩٠ يوم من آخر رد أو إصلاح للبلاغ. ولو جه رد جديد، الأيام بتبدأ من الأول.»); once the report is «فيه رد» or «اتصلح» it shows the dated line, `rpl.deleteOn` («هتتمسح يوم …، إلا لو جه رد جديد»).
 27. **On «اليوم» (Management):** a card «بلاغات الفريق» with the count of open reports and «{n} موقّف الشغل». It sits in «محتاج منك دلوقتي» (tinted) only when a report stops someone's work, and among the quiet numbers otherwise; nothing open shows the quiet dashed card «مفيش بلاغات مفتوحة».
 
 **Privacy: what the person is told, and what is never sent**
@@ -106,15 +106,15 @@ Keys: `sh.*` for the menu (the dashboard's shell keys), `rep.*` for the team mem
 | `rep.kind.wrong` | Wrong text or number | كلام أو رقم غلط |
 | `rep.kind.idea` | An idea | فكرة |
 | `rep.stop` | Is it stopping your work? | ده موقّف شغلك؟ |
-| `rep.stop.yes` | Yes, I can't go on | أيوه، مش قادر أكمل |
-| `rep.stop.no` | No, I can go on | لا، أقدر أكمل |
+| `rep.stop.yes` | Yes, work is stopped | أيوه، الشغل واقف |
+| `rep.stop.no` | No, work goes on | لا، الشغل ماشي |
 | `rep.stop.yesNote` | Management gets a WhatsApp message right away. | الإدارة هتوصلها رسالة واتساب على طول. |
 | `rep.stop.tag` | Stopping work | موقّف الشغل |
 | `rep.what` | What happened? | حصل إيه؟ |
-| `rep.what.hintBroken` | Say where you were, what you tapped and what you expected. | قول كنت فين، دوست على إيه، وكنت مستني إيه. |
-| `rep.what.hintQuestion` | What do you want to know? | عايز تعرف إيه؟ |
+| `rep.what.hintBroken` | Say where you were, what you tapped and what should have happened. | كنت فين، ودوست على إيه، وإيه اللي كان المفروض يحصل. |
+| `rep.what.hintQuestion` | What is your question? | إيه سؤالك؟ |
 | `rep.what.hintWrong` | Where is the wrong text or number, and what should it say? | فين الكلام أو الرقم الغلط، وكان المفروض يبقى إيه؟ |
-| `rep.what.hintIdea` | What would make your work easier? | إيه اللي هيسهّل شغلك؟ |
+| `rep.what.hintIdea` | What would make the work easier? | إيه اللي هيسهّل الشغل؟ |
 | `rep.shots` | Pictures of the screen (optional) | صور من الشاشة (اختياري) |
 | `rep.shots.add` | Add a picture | ضيف صورة |
 | `rep.shots.addHint` | Choose from your photos or take one. | اختار من الصور أو صوّر. |
@@ -130,7 +130,7 @@ Keys: `sh.*` for the menu (the dashboard's shell keys), `rep.*` for the team mem
 | `rep.fold.actions` | The names of your last 30 actions, like “opened an order” or “refused: no right” | أسامي آخر ٣٠ حاجة عملتها، زي «فتحت طلب» أو «اترفض: مفيش صلاحية» |
 | `rep.fold.errors` | Errors that showed on this page | الأخطاء اللي ظهرت في الصفحة دي |
 | `rep.fold.never` | Never sent: passwords, customers' names, phones or addresses, amounts you can't see, set-up links. | عمرها ما بتتبعت: كلمات السر، أسماء العملاء وأرقامهم وعناوينهم، المبالغ اللي مش بتشوفها، لينكات التفعيل. |
-| `rep.fold.keep` | Pictures and these details are deleted {days} days after the report is closed. | الصور والتفاصيل دي بتتمسح بعد {days} يوم من وقت ما البلاغ يتقفل. |
+| `rep.fold.keep` | Pictures and these details are deleted {days} days after the report's last answer or fix. A new answer starts the {days} days again. | الصور والتفاصيل دي بتتمسح بعد {days} يوم من آخر رد أو إصلاح للبلاغ. ولو جه رد جديد، الأيام بتبدأ من الأول. |
 | `rep.send` | Send to the tech team | ابعت للفريق التقني |
 | `rep.need.kind` | Choose the kind of report. | اختار نوع البلاغ. |
 | `rep.need.stop` | Say if it is stopping your work. | قول لو ده موقّف شغلك. |
@@ -166,7 +166,7 @@ Keys: `sh.*` for the menu (the dashboard's shell keys), `rep.*` for the team mem
 | Key | English | Arabic |
 |---|---|---|
 | `rep.mine.help` | Everything you sent to the tech team, and what came back. | كل اللي بعتّه للفريق التقني، والردود اللي جتلك. |
-| `rep.chip.all` / `.open` / `.answered` / `.fixed` | All / Open / Answered / Fixed | الكل / مفتوحة / فيه رد / اتصلحت |
+| `rep.chip.all` / `.open` / `.answered` / `.fixed` | All / Open / Answered / Fixed | الكل / مفتوحة / فيه رد / اتصلح |
 | `rep.st.received` | Received | وصل |
 | `rep.st.looking` | Being looked at | بنبص عليه |
 | `rep.st.answered` | Answered | فيه رد |
@@ -194,7 +194,7 @@ Keys: `sh.*` for the menu (the dashboard's shell keys), `rep.*` for the team mem
 **Management's list**
 | Key | English | Arabic |
 |---|---|---|
-| `rpl.help` | Every report from the team. The tech team answers; you see everything here. | كل بلاغات الفريق. الفريق التقني هو اللي بيرد، وإنت شايف كل حاجة هنا. |
+| `rpl.help` | Every report from the team. The tech team answers, and everything is shown here. | كل بلاغات الفريق. الفريق التقني هو اللي بيرد، وكل حاجة ظاهرة هنا. |
 | `rpl.chip.stop` | Stopping work | موقّفة الشغل |
 | `rpl.kind` / `rpl.kind.all` | Kind / All kinds | النوع / كل الأنواع |
 | `rpl.person` / `rpl.person.all` | Person / Everyone | الشخص / الكل |
@@ -209,7 +209,7 @@ Keys: `sh.*` for the menu (the dashboard's shell keys), `rep.*` for the team mem
 | `rpl.pics` | Pictures | الصور |
 | `rpl.readOnly` | You can read it here. The tech team answers; team messaging comes later. | تقدر تقراه هنا. الفريق التقني هو اللي بيرد، والمحادثات بين الفريق جاية بعدين. |
 | `rpl.wrote` | What the report says | اللي اتكتب في البلاغ |
-| `rpl.deleteOn` (shown only once the report is closed; an open report shows `rep.fold.keep`) | Pictures and details are deleted on {when}. | الصور والتفاصيل هتتمسح يوم {when}. |
+| `rpl.deleteOn` (shown once the report is «فيه رد» or «اتصلح»; before that the card shows `rep.fold.keep`) | Pictures and details are deleted on {when}, unless a new answer comes. | الصور والتفاصيل هتتمسح يوم {when}، إلا لو جه رد جديد. |
 | `rpl.today.title` | Team reports | بلاغات الفريق |
 | `rpl.today.open.one` / `.two` / `.few` / `.many` | 1 open report / 2 open reports / {n} open reports / {n} open reports | بلاغ واحد مفتوح / بلاغين مفتوحين / {n} بلاغات مفتوحة / {n} بلاغ مفتوح |
 | `rpl.today.stop.one` / `.two` / `.few` / `.many` | 1 stops work / 2 stop work / {n} stop work / {n} stop work | واحد موقّف الشغل / اتنين موقّفين الشغل / {n} موقّفين الشغل / {n} موقّف الشغل |

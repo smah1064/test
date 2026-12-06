@@ -58,13 +58,13 @@ only a quiet number (right).
 
 **11. A report's card.** Picture: `rb-r12-ar-360.png`
 Caption: Who reported (by role), the kind, the words, the screenshot, and what was sent by itself, in words: the
-screen and the job's number, the device, the names of the last actions, the errors. The tech team's answers are
-under it. You read only (your answer 78 A), and the card says when the pictures and details will be deleted (your
-answer 77 A).
+screen and the job's number, the device, the names of the last actions, the errors. You read only (your answer
+78 A), and the card says when the pictures and details will be deleted (your answer 77 A). The tech team's answers
+sit on the same card once there are any (item 13 shows one).
 
 ## Part C: on a computer
 
-**12. The button and the form.** Picture: `rb-r13-ar-1366.png` (wide)
+**12. The button and the form.** Pictures: `rb-r13-ar-1366-bar.png` (wide; show only the top 130 CSS px of it, the top bar), `rb-r13-ar-1366.png` (wide)
 Caption: A labelled button «بلّغ الفريق التقني» in the top bar, before «English». The form opens as the dashboard's
 side sheet, so the screen being reported stays in view beside it.
 
@@ -75,7 +75,7 @@ Caption: «بلاغات الفريق» in the side menu under «التقارير
 - #385 (6 Dec): a report goes straight to the tech team; you see every report in one list and do not pass each one
   on; everyone with a dashboard login can report; a report marked "stopping my work" sends you a WhatsApp message.
 - 77 A: the report's words and the answers stay for good; its pictures and saved details are deleted 90 days after
-  it is fixed or answered.
+  its last answer or its fix. A new answer starts the 90 days again.
 - 78 A: you read every report and do not write on it for now.
 
 ## Box: Decided for you (say if you disagree)
@@ -94,14 +94,20 @@ Caption: «بلاغات الفريق» in the side menu under «التقارير
 ## Box: Words for your approval
 Show each in Arabic and English, one under the other.
 - The four statuses: «وصل» / "Received"; «بنبص عليه» / "Being looked at"; «فيه رد» / "Answered"; «اتصلح» / "Fixed"
-- The stopping question: «ده موقّف شغلك؟» with «أيوه، مش قادر أكمل» and «لا، أقدر أكمل» / "Is it stopping your work?"
-  with "Yes, I can't go on" and "No, I can go on"
+- The stopping question: «ده موقّف شغلك؟» with «أيوه، الشغل واقف» and «لا، الشغل ماشي» / "Is it stopping your work?"
+  with "Yes, work is stopped" and "No, work goes on"
 - Under "yes": «الإدارة هتوصلها رسالة واتساب على طول.» / "Management gets a WhatsApp message right away."
 - After sending: «بلاغ ١٢ وصل ✓» / "Report 12 received ✓"
+- The deletion line: «الصور والتفاصيل دي بتتمسح بعد ٩٠ يوم من آخر رد أو إصلاح للبلاغ. ولو جه رد جديد، الأيام بتبدأ من
+  الأول.» / "Pictures and these details are deleted 90 days after the report's last answer or fix. A new answer
+  starts the 90 days again."
 
 ## Box: Not drawn, in words only
 - The English screens. Every word is written in both languages for the builder.
-- «بلاغاتي» while loading or when it cannot load; the other refusal reasons.
+- «بلاغاتي» while loading or when it cannot load; the other refusal reasons; a draft handed back after signing in
+  again; a fixed report opened; «بلاغاتي» on a computer; your list when no report matches the filters.
+- "Open" means not yet answered or fixed («وصل» or «بنبص عليه»). The red tag «موقّف الشغل» stays until a fault is
+  «اتصلح», or until another kind of report is «فيه رد».
 - The WhatsApp message to you: one short line with the report's number and who is stopped, no details.
 - How the tech team answers: #385 says the main chat reads new reports in its hourly check and answers in the
   dashboard. That side has no screen in this design.
