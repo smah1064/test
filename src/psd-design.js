@@ -67,7 +67,7 @@ function sideObjects(side, { srcFor, fontFor = () => null } = {}) {
     const bold = Number(f.weight) >= 600;
     // (Placed by the middle of the PSD's text box, so centred, right-aligned and Arabic words stay where they were.)
     return {
-      type: 'i-text', version: '5.3.0', originX: 'center', originY: 'center', left: round(l.left + l.width / 2), top: round(l.top + l.height / 2),
+      type: 'i-text', version: '5.3.0', styles: [], originX: 'center', originY: 'center', left: round(l.left + l.width / 2), top: round(l.top + l.height / 2),
       text: l.text, fontFamily: f.family, fontWeight: bold ? 'bold' : 'normal', fontStyle: 'normal', fontSize: Math.max(4, round(l.size)), fill: l.color,
       textAlign: ['left', 'center', 'right', 'justify'].includes(l.align) ? l.align : 'left', lineHeight: l.lineHeight || 1.16,
       charSpacing: l.rtl ? 0 : round((l.letterSpacing || 0) * 1000, 0), direction: l.rtl ? 'rtl' : 'ltr',
