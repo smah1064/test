@@ -88,3 +88,16 @@ The pictures are accepted, with two fixes and these rulings on the designer's po
 Ruled as they are: the computer form's paste hint and fold are below the picture's edge and stay in words; the
 English screens stay in words; the restored draft, loading and error states, the other refusals, a fixed report
 opened and the computer's «بلاغاتي» stay in words on the sheet.
+
+## Ruling 7 (6 Dec 2026, 17:37 Cairo): the build file's three open points
+
+1. **A report never answered or fixed** keeps its pictures and saved details while it stays open: Management's
+   answer 77 A starts the 90 days at the last answer or the fix, so there is nothing to start them. The build file
+   says so plainly. It is not a new question for him.
+2. **How the tech team writes answers and status changes** has no screen in this design and is the main chat's to
+   build (#385: it reads new reports in its hourly check and answers in the dashboard). The build file only fixes
+   what the team member and Management see once an answer or a status exists.
+3. **The WhatsApp line to Management** names the report's number and the person as the dashboard names them (display
+   name and role), no details of the report. It goes only to Management, who already see this on their list.
+4. `ux-spec.md` rules 7 and 12 still carry the old stopping words and the old refusal sample: the reviewer brings
+   them in line with section 4 and ruling 6.
