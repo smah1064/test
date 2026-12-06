@@ -1,0 +1,21 @@
+/* «شوفه في مكانك» (#323): the drawn rooms of the tab «في أوضة» (public/js/room-draw.js). Management's approved design, 5 Dec 2026
+ * (V3 b, the cream wall). Every rule is inside .pv-modal (ruling 30 c: nothing site-wide, nothing in :root). Logical properties
+ * only; colours only from the site's named tokens (N3: wall --room-wall, floor --line, furniture --tone-neutral-bg, soft parts
+ * --card, rulers and lines --ink-2). The label pill is N2: white at .94, 12 px 700, --ink-2 (7.9:1). */
+
+/* The wall is cream everywhere (the window sets the same value on .pv-modal; it is set here too so the drawing is right alone). */
+.pv-modal .rd-room { --room-wall: var(--tone-warn-note); display: block; max-width: none; }
+
+/* The label's box inside the foreignObject: the pill centred in it. */
+.pv-modal .rd-lbl { width: 100%; height: 28px; display: flex; align-items: center; justify-content: center; }
+.pv-modal .rd-pill {
+  display: inline-block; background: rgba(255, 255, 255, .94); color: var(--ink-2); font-size: 12px; font-weight: 700; line-height: 1.4;
+  padding-block: 3px; padding-inline: 9px; border-radius: 999px; box-shadow: 0 1px 4px rgba(20, 16, 10, .16); white-space: nowrap;
+}
+/* The customer's own piece's label may be accent text, only on this white pill (5.01:1). */
+.pv-modal .rd-pill.is-own { color: var(--accent); }
+/* A two-line label where the room is short (the light switch, the lamp, the tile, the can): radius 12 as a text pill, never the
+   999 lozenge; a dimension never breaks across the two lines. */
+.pv-modal .rd-lbl.is-two { height: 48px; }
+.pv-modal .rd-lbl.is-two .rd-pill { white-space: normal; border-radius: 12px; text-align: center; max-inline-size: 100%; box-sizing: border-box; }
+.pv-modal .rd-pill bdi { white-space: nowrap; }
