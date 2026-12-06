@@ -2354,6 +2354,27 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return null;
     }
   };
+  /**
+   * #337 R2 (Management, 5 Dec 2026): every row of an item's names list, in order, up to 1,000, for her form «أنهي أسماء فيها
+   * المشكلة؟» and Management's step: { i (from 0), name (as the plan grid's: the first two cells other than size and colour),
+   * cells (for the search), size, color }. Null when the item has no list (or it can't be read).
+   */
+  function listRows(item) {
+    const d = item && item.merge ? store.getDesign(item.designId) : null;
+    const list = d && d.merge ? readMergeList(d) : null;
+    if (!list || !Array.isArray(list.rows)) return null;
+    const vc = d.merge.variantCols || item.merge.variantCols || {};
+    const txt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
+    return list.rows.slice(0, MERGE_MAX_ROWS).map((r, i) => {
+      const row = Array.isArray(r) ? r : [];
+      return {
+        i, name: txt(row.filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' '), 120),
+        cells: row.map((v) => txt(v, 80)).filter(Boolean).slice(0, 8),
+        ...(Number.isInteger(vc.size) && row[vc.size] ? { size: txt(row[vc.size], 30) } : {}),
+        ...(Number.isInteger(vc.color) && row[vc.color] ? { color: txt(row[vc.color], 30) } : {}),
+      };
+    });
+  }
 
   /**
    * The name-list downloads: every copy in one PDF (with or without crop marks), one PDF per copy, the list. With
@@ -5543,6 +5564,16 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const order = customerOrderFor(req, req.params.id);
     const offer = accountOfferFor(req, order);
     res.json({ ...customerOrder(order, payFor(order), coverLink), ...(offer ? { accountOffer: offer } : {}) });
+  });
+  // #337 R2: her own names list, for «أنهي أسماء فيها المشكلة؟» (with her order's key; asked when she picks the item).
+  app.get('/api/orders/:id/items/:itemId/names', (req, res) => {
+    res.set({ 'Cache-Control': 'private, no-store', Vary: 'x-order-key, Cookie' });
+    const order = customerOrderFor(req, req.params.id);
+    const item = order.items.find((x) => x.id === req.params.itemId);
+    if (!item) throw new HttpError(404, 'itemNotFound');
+    const rows = listRows(item);
+    if (!rows) throw new HttpError(404, 'notFound');
+    res.json({ count: rows.length, rows });
   });
   // The customer says they have paid in advance (a transfer's reference, if they have one): the team checks and marks
   // it paid; until then the order waits (QA #24 / #30).
@@ -10809,6 +10840,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // #337 (R4, Management 5 Dec 2026): the charge of making the chosen pieces again at our cost, shown in the step before
   // pressing, to Management only. The same number the send will charge: the last maker's price list over those pieces.
   // { count, amount, price, noPrice, houseName }; refused for anyone but Management (the step shows no amount to them).
+  // #337 R2: every name of an item's list (also once shipped, all of them, up to 1,000), for the remake's step and the check.
+  app.get('/api/admin/items/:itemId/names', requireAdmin, (req, res) => {
+    const found = store.findItem(req.params.itemId);
+    if (!found) throw new HttpError(404, 'itemNotFound');
+    const rows = listRows(found.item);
+    if (!rows) throw new HttpError(404, 'notFound');
+    res.json({ count: rows.length, rows });
+  });
   app.post('/api/admin/items/:itemId/remake-cost', requireAdmin, express.json({ limit: '8kb' }), (req, res) => {
     if (!req.adminWho || req.adminWho.role !== 'owner') throw new HttpError(403, 'ownerOnly');
     const found = store.findItem(req.params.itemId);
