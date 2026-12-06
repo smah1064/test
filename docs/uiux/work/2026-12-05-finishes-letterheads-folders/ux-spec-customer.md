@@ -734,6 +734,7 @@ finish named: `pf.finishText`, `pf.finishGap`, `pf.finishMix`, `pf.finishBig`, `
 | `black.proof.method` (the value of the proof's row «طريقة التنفيذ» on a black folder) | Finishes on black card | تشطيبات على كارت أسود |
 | `black.tag` (changed after the first pictures: one line on a finish card; also the tag of a finish card greyed by the black card, and of the AI picture row) | Not on black | مش على الأسود |
 | `black.noInk` (at the top of the properties, above the finish row) | No colour printing on the black card. Pick a finish instead. | مفيش طباعة ألوان على الكارت الأسود. اختار تشطيب. |
+| `printArea.make` (existing: the site's own «made» twin of `printArea`, as for engraved and laser-cut pieces; **the label over the black card**, in place of «منطقة الطباعة»; decided 6 Dec 2026 for the final review's row 6) | Design area · {w} × {h} cm | منطقة التصميم، {w} × {h} سم |
 | `black.clearNote` | Clear gloss has no colour. On black it shows when the folder moves in the light. | اللمعة الشفافة ملهاش لون. على الأسود بتبان لما الفولدر يتحرك في النور. |
 | `black.photo` | Photos can't go on the black card. Upload a logo with a transparent background: it becomes one finish. | الصور مش بتتحط على الكارت الأسود. ارفع لوجو بخلفية شفافة وهيبقى تشطيب واحد. |
 | `black.hidden` | Hidden on the black card | متخبّي على الكارت الأسود |
