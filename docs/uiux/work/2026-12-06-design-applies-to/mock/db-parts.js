@@ -13,7 +13,7 @@
   const nDes = (n) => POD.plural('rd.n', n);      // «١١ تصميم» / «٣ تصميمات»
   const nProd = (n) => POD.plural('rd.p', n);
   const SEP = () => POD.sep();
-  const gname = (g) => L[g.key];
+  const gname = (g) => g.name;
   const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   const SEARCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>';
   const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
@@ -40,7 +40,7 @@
     return `<div class="da-group" data-d data-group="${g.key}">
       <div class="da-group-head">
         <button type="button" class="da-tick" role="checkbox" aria-checked="${chk}" aria-label="${esc(w('da.d.groupTick', { name: gname(g) }))}">${box}</button>
-        <button type="button" class="da-toggle" aria-expanded="${open}" aria-controls="gb-${g.key}"><span class="da-gname">${esc(gname(g))}</span>${o.dot ? '<span class="da-dot" aria-hidden="true"></span>' : ''}<span class="na-tag" aria-label="${esc(countWord + (o.dot ? '، ' + w('da.chg.one') : ''))}">${esc(countWord)}</span><span class="chev" aria-hidden="true">▾</span></button>
+        <button type="button" class="da-toggle" aria-expanded="${open}" aria-controls="gb-${g.key}"><span class="da-gname">${esc(gname(g))}</span>${o.dot ? '<span class="da-dot" aria-hidden="true"></span>' : ''}<span class="na-tag" aria-label="${esc(countWord + (o.dot ? '، ' + w('da.chg.one') : ''))}">${esc(countWord)}</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       </div>
       <div class="da-gbody" id="gb-${g.key}" role="group" aria-labelledby="gb-${g.key}"${open ? '' : ' hidden'}>${open ? rows : ''}</div></div>`;
   }
@@ -77,7 +77,7 @@
     const licensed = (s) => /^licensed/.test(s.id);
     const rows = subs.map((s) => licensed(s)
       ? `<div class="na-row" data-d style="grid-template-columns:minmax(0,1fr)"><span><b dir="auto">${esc(s.name)}</b><small>${esc(L['lic.line'])}</small></span></div>`
-      : `<button type="button" class="na-qline" data-d><b dir="auto">${esc(s.name)}</b><span class="na-tag" aria-hidden="true">${esc(nDes(s.n))}</span><span class="chev" aria-hidden="true">‹</span></button>`).join('');
+      : `<button type="button" class="na-qline" data-d><b dir="auto">${esc(s.name)}</b><span class="na-tag" aria-hidden="true">${esc(nDes(s.n))}</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>`).join('');
     panel({ title: esc(w('da.sj.title')), body: `<p class="da-lead" data-d>${esc(w('da.sj.intro'))}</p>${find(t('rd.category'))}<div class="na-list na-qlines" data-d>${rows}</div>` });
   }
 
@@ -207,8 +207,8 @@
     let inner;
     if (cat) {
       const [pre, post] = W['da.e.subjectLine'].split('{what}');
-      inner = `<button type="button" class="na-qline" data-d style="grid-template-columns:minmax(0,1fr) auto"><b>${esc(pre.replace('{cat}', cat.name))}${tag(nDes(cat.n))}${esc(post)}</b><span class="chev" aria-hidden="true">‹</span></button>`;
-    } else inner = `<button type="button" class="na-qline" data-d style="grid-template-columns:minmax(0,1fr) auto"><b>${esc(w('da.e.allCats'))}</b><span class="chev" aria-hidden="true">‹</span></button>`;
+      inner = `<button type="button" class="na-qline" data-d style="grid-template-columns:minmax(0,1fr) auto"><b>${esc(pre.replace('{cat}', cat.name))}${tag(nDes(cat.n))}${esc(post)}</b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>`;
+    } else inner = `<button type="button" class="na-qline" data-d style="grid-template-columns:minmax(0,1fr) auto"><b>${esc(w('da.e.allCats'))}</b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>`;
     el.innerHTML = inner;
     host.after(el);
     return el;

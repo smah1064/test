@@ -4,7 +4,7 @@ const fs = require('fs'); const path = require('path');
 const lib = require('/home/user/test/src/library.js'); const P = require('/home/user/test/src/products.js');
 const GROUP = { apparel: 'g.apparel', home: 'g.home', accessories: 'g.acc', stationery: 'g.stat', occasions: 'g.occ', school: 'g.school', business: 'g.biz', photos: 'g.photo' };
 const prods = P.PRODUCTS.filter((p) => !lib.noGeneralDesigns(p));
-const groups = Object.keys(GROUP).map((c) => ({ key: GROUP[c], products: prods.filter((p) => p.category === c).map((p) => ({ id: p.id, name: p.name.ar, colours: (p.colors || []).length })) }));
+const groups = Object.keys(GROUP).map((c) => ({ key: GROUP[c], name: P.CATEGORIES.find((x) => x.id === c).name.ar, products: prods.filter((p) => p.category === c).map((p) => ({ id: p.id, name: p.name.ar, colours: (p.colors || []).length })) }));
 const catName = {}; for (const c of lib.CATEGORIES) catName[c.id] = c.name.ar;
 const S = lib.SEED;
 const subjects = {};

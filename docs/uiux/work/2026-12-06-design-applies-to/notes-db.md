@@ -42,7 +42,7 @@ Numbers on the pictures add up (the script stops otherwise): 13 + 11 + 40 = 64; 
 **Today's shop parts I did not touch and that miss the rules (S13a, found by the same script):** the product switcher's names are 11 px, the colour dots are 40 × 40, today's `.saved-state` badge is 11 px (I raised it to 12 in `db.css`; the build decides). Not part of this feature; for the build and QA.
 
 ## What I could not draw as written (closest drawn; nothing improvised silently)
-1. **Product-group names.** The spec writes «مناسبات» and «صور»; the shop's own group names are «هدايا ومناسبات» and «طباعة صور». I used the spec's (its numbers use them). One word list for both lots, please.
+1. **Product-group names** are the shop's real ones («هدايا ومناسبات», «طباعة صور»), read from the shop's own categories (ruling 4 a). The spec's table still says «مناسبات» and «صور»: the UX designer corrects it.
 2. **The 34-row lists (S8a, S9) are cut into parts** (-1, -2, -3) at row boundaries, as the brief said (taller than 2,400 px at 2x).
 3. **S8 summary.** The spec says «summary 6b» for the category; 6b is the other lot's. I drew the same summary parts (N4: title `da.sum.title`, اتضاف, ⚠ rows, result `da.sum.result`) inside the page below the effect sentence. No word for «٤٠ … قايمتها لوحدها» row other than `da.sj.own`; used it.
 4. **S8 summary line** `da.d.on` («معروض على ٢٨ منتج من ٦٩») is a design-screen word; reused for the subject's list because nothing else says "n of 69". Needs a word if it should differ.
@@ -60,6 +60,13 @@ Numbers on the pictures add up (the script stops otherwise): 13 + 11 + 40 = 64; 
 16. **S12 licence warning «first and strongest»**: drawn first, same `.na-note.warn` look as the other (no stronger style exists in the system). The three asked cards are A, B, C; D is extra, to show warnings, colours and the changed-since mark.
 17. **S13: «المنتج اللي اتشال» is the magic mug** (spec §6), not the plain mug of the brief's title. The cart button reads «حذف» because the real key `cart.remove` says «حذف», not the spec's «شيله». `da.c.cartReason` sits inside today's red `.cart-unavail` box (its look today) instead of a grey 13.5 px line; one change of mine: the two buttons under it (44 px) and «وريني» made 44 px. No «غيّر اللون» (13d), saved-designs (13e) or English picture (words only in the spec).
 18. **Build points seen while drawing:** (a) `.na-panel-body` is a grid: a child with `overflow:hidden` (`.na-list`, `.na-card`) shrinks and overlaps the next one when the panel is short; needs `grid-auto-rows: max-content` (in `db.css`). (b) `--rd-live` (switch track) is defined only inside the library tab; panels need it too (set in `db.css`). (c) The cart's real item and today's «⋯» actions row are hidden in the picture for the blocked item (today it shows them under the box).
+
+## Round 2 (ruling 4, 6 Dec 2026)
+- a) Group names: the shop's real ones on S8b and S10b (read by `db-data-build.js` from the shop's categories).
+- b) The fold arrow on a group head is lot `da-`'s own thin chevron (the SVG path `M6 9l6 6 6-6`, 18 px, stroke 2.4, `--ink-3`, turned 180° when open: copied from `da.css`), not a triangle.
+- c) Row arrows point left in Arabic (S8a rows, the S11 row «شوف منتجات كل قسم», the extra S11-b row): an inline SVG (`M15 6l-6 6 6 6`), checked in the PNGs. **Drawn as it will be once #368 is fixed** (today's `.na-qline` glyph points right in Arabic); for the build: today's `.na-qline` must get the same arrow.
+- d) Group tick rule (ruling 3 a): the check script now compares every group head's tick (`aria-checked`) with its count (a dash whenever 0 < a < b, a full tick only when a = b, empty at 0) on every picture: all groups pass (S8b 8, S10b 8).
+- Re-shot all 11 pictures; all pass; every changed picture opened and looked at. Measurements as before: `scrollWidth` 360 everywhere, no console error, text at least 12 px, targets at least 44 px, no word or code broken. `db-s10-ar-360-b.png` kept, not used.
 
 ## What I looked at
 Every final picture was opened and looked at; fixes after the first look: collapsed lists in the panels (18a), switches without track colour (18b), a code breaking across lines (S9), the bar's buttons out of order (S10), tiles not ticked (S10), the doubled «حذف» and the proof line in the cart (S13).

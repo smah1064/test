@@ -127,3 +127,6 @@ dialog.da-sheet::backdrop { background: rgba(16, 24, 40, .38); }
 .db-cart-acts .btn { min-height: 44px; flex: 1 1 auto; white-space: nowrap; }
 .saved-state.blocked { font-size: 12px; }
 .approve-status .link-btn { min-height: 44px; min-width: 44px; justify-content: center; display: inline-flex; align-items: center; padding-inline: 4px; }
+/* the fold arrow = lot da-'s chevron (da.css .da-gtoggle .chev); the row arrow points to the inline-end (left in Arabic), drawn as it will be once #368 is fixed */
+.da-toggle .chev { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.na-qline .chev { width: 20px; height: 20px; fill: none; stroke: var(--ink-3); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }

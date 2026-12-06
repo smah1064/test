@@ -70,6 +70,7 @@ async function check(page, o = {}) {
       for (const b of root.querySelectorAll('bdi, .rd-id')) { const rs = [...b.getClientRects()]; if (rs.length > 1 && Math.max(...rs.map((q) => q.top)) - Math.min(...rs.map((q) => q.top)) > 6 && b.getAttribute('dir') === 'ltr') fails.push('a code breaks: “' + b.textContent.slice(0, 24) + '”'); }
       for (const tg of root.querySelectorAll('.na-tag')) { const rs = [...tg.getClientRects()]; if (rs.length > 1) fails.push('a tag breaks: “' + tg.textContent.slice(0, 24) + '”'); }
     }
+    for (const g of document.querySelectorAll('.da-group[data-group]')) { const m = /(\d+|[٠-٩]+)\s*من\s*(\d+|[٠-٩]+)/.exec(g.querySelector('.na-tag').textContent); const dg = (x) => +String(x).replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632); const a = dg(m[1]), b = dg(m[2]); const want = a === 0 ? 'false' : a === b ? 'true' : 'mixed'; if (g.querySelector('.da-tick').getAttribute('aria-checked') !== want) fails.push('group tick wrong: ' + g.dataset.group + ' ' + a + '/' + b); stats.groups = (stats.groups || 0) + 1; }
     if (o.need) for (const sel of o.need) if (!document.querySelector(sel)) fails.push('missing: ' + sel);
     stats.roots = roots.length; stats.targets = targets; stats.minTarget = Math.round(minTarget * 10) / 10; stats.minFont = minFont; stats.minRatio = Math.round(minRatio * 100) / 100; stats.pairs = [...pairs];
     return { fails: [...new Set(fails)], stats };
