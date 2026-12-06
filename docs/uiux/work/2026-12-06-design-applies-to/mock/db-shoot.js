@@ -89,7 +89,7 @@ const S = {
   },
   async s11(b) {
     const p = await prepLibrary(b);
-    await grabTiles(p, [['sq-not-lazy', 'funny'], ['cnc2-panel-alhamdulillah', 'islamic'], ['kora-hayaty', 'football'], ['fa-ram-neon-nights', 'ramadan']]);
+    await grabTiles(p, [['sq-not-lazy', 'funny'], ['cnc2-panel-alhamdulillah', 'islamic']]);
     // a: no category chosen: the row «شوف منتجات كل قسم», the new chips (the row slides to them), the tiles with their new line and tags
     await p.evaluate(() => { const s = document.getElementById('lib-fcat'); s.value = ''; s.dispatchEvent(new Event('change', { bubbles: true })); });
     await p.waitForTimeout(1500);
@@ -97,9 +97,10 @@ const S = {
     await p.evaluate(() => {
       const gal = document.getElementById('lib-list');
       const mk = (id, o) => { const tpl = document.createElement('template'); tpl.innerHTML = window.__tiles[id]; const el = tpl.content.firstElementChild; return DB.tile(el, o); };
-      const els = [mk('sq-not-lazy', { products: DBD.designs['sq-not-lazy'].n, wait: true, adjusted: true }), mk('cnc2-panel-alhamdulillah', { products: DBD.designs['cnc2-panel-alhamdulillah'].n, lock: true }), mk('kora-hayaty', { products: DBD.designs['kora-hayaty'].n })];
+      const els = [mk('sq-not-lazy', { products: DBD.designs['sq-not-lazy'].n, wait: true, adjusted: true }), mk('cnc2-panel-alhamdulillah', { products: DBD.designs['cnc2-panel-alhamdulillah'].n, lock: true }), ];
       const ids = els.map((e) => e.dataset.rdRow); gal.querySelectorAll(ids.map((i) => '[data-rd-row="' + i + '"]').join(',')).forEach((e) => e.remove());
       els.reverse().forEach((e) => gal.prepend(e));
+      [...gal.children].slice(2, 4).forEach((e) => DB.tile(e, { products: DBD.counts[e.dataset.rdRow] }));
       DB.chips(true); DB.subjRow(null); window.scrollTo(0, 0);
     });
     await p.waitForTimeout(500);
@@ -109,10 +110,7 @@ const S = {
     await p.waitForTimeout(1500);
     await p.evaluate(() => {
       const gal = document.getElementById('lib-list');
-      const mk = (id, o) => { const tpl = document.createElement('template'); tpl.innerHTML = window.__tiles[id]; return DB.tile(tpl.content.firstElementChild, o); };
-      const els = ['fa-ram-neon-nights'].map((id) => mk(id, { products: DBD.designs[id].n }));
-      gal.querySelectorAll(els.map((e) => '[data-rd-row="' + e.dataset.rdRow + '"]').join(',')).forEach((e) => e.remove());
-      els.reverse().forEach((e) => gal.prepend(e));
+      [...gal.children].slice(0, 2).forEach((e) => DB.tile(e, { products: DBD.counts[e.dataset.rdRow] }));
       DB.chips(true); DB.subjRow({ name: DBD.subjects.find((s) => s.id === 'ramadan').name, n: 64 }); window.scrollTo(0, 0);
     });
     await p.waitForTimeout(500);
@@ -191,7 +189,7 @@ const S = {
     await save(p, 'db-s10-ar-360-a-fold', { need: ['#db-barmenu'] });
     await p.evaluate(() => { const m = document.getElementById('db-barmenu'); if (m) m.remove(); DB.s10sheet(); });
     await grow(p, '#db-sheet', '.da-sheet-body'); await p.evaluate(() => { const d = document.getElementById('db-sheet'); d.style.height = 'auto'; });
-    await save(p, 'db-s10-ar-360-b', { need: ['.da-seg'] });
+    await save(p, 'db-s10-ar-360-b', { cut: '.da-group, .da-row', need: ['.da-seg'] });
     await p.context().close();
   }
 };

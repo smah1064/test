@@ -49,3 +49,21 @@ Accepted as drawn (notes-da.md): ✕ in the header (the panel's own close); the 
 tag only where a row differs from its subject); «تمام» closes S6a; S6b as the Catalogue variant; S7 as drawn; at 1366
 the colours line under the name (the columns are 310 px); the accent link on tinted grounds (4.51 to 4.73, passes);
 names at 700; the stand-in picture on S4 (the repository holds no official art; said on the sheet).
+
+## Ruling 4 (6 Dec 2026, 05:40 Cairo time): after my look at lot `db-` (S8 to S13)
+
+The lot is close. Back to its UI designer, one round:
+- a) **Group names are the shop's real ones** («هدايا ومناسبات», «طباعة صور»), as in lot `da-`.
+- b) **The fold arrow on a group head is lot `da-`'s chevron**, not a solid triangle: one part, one look (ds.md N1).
+- c) **Row arrows point left in Arabic** (the subjects' rows in S8a, «شوف منتجات كل قسم» in S11): the pictures copied
+  today's wrong-way arrow (the fault reported as #368). Drawn as it will be once #368 is fixed; the build note says so.
+Accepted as drawn (notes-db.md): Arabic plurals by the rule («٧ تصميمات», «٢٢ تصميم»); S9 at the moment after «أطفال»
+is switched on; S10's second sample in words only; the chips slid to the new ones; the design's name on the approval
+card; S13 with the magic mug and today's «حذف»; the extra pictures (the four-button bar, the fourth approval card).
+`db-s10-ar-360-b.png` is a superseded one-piece shot: not used on the sheet (kept; no file is deleted without asking).
+The UX designer brings the spec in line with both lots: the group names, no «من القسم» tag on plain rows, the group
+tick rule of ruling 3, S5's sample, S4's pill, the plural forms, and a key for every word the lots had to borrow.
+
+**A correction owed to Management:** the "57 designs on no product" I told him about are text-only designs hidden by
+his own text-only switch, which is on in a fresh copy; with the switch off no design is on no product. Told plainly
+with the sheet.

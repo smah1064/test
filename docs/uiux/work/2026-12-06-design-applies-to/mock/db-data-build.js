@@ -14,6 +14,7 @@ const ids = ['sq-not-lazy', 'kora-hayaty', 'captain', 'goooal', 'number-10', 'ev
 const designs = {}; for (const i of ids) { designs[i] = byId(i); const d = S.find((x) => x.id === i); designs[i].n = lib.productsFor(d).length; designs[i].catId = d.category; }
 const hand = S.filter((d) => Array.isArray(d.products) && d.products.includes('mug') && (d.category === 'motivation' || /licensed/.test(d.category))).map((d) => ({ id: d.id, name: d.name.ar, cat: catName[d.category] }));
 const none = S.find((d) => lib.productsFor(d).length === 0);
-const out = { none: none ? { id: none.id, name: none.name.ar, cat: catName[none.category] } : null, groups, subjects: Object.values(subjects), designs, hand, ramadanList: lib.FITS.ramadan.products, total: S.length, mugTotal: S.filter((d) => lib.productsFor(d).includes('mug')).length };
+const counts = {}; for (const d of S) counts[d.id] = lib.productsFor(d).length;
+const out = { counts, none: none ? { id: none.id, name: none.name.ar, cat: catName[none.category] } : null, groups, subjects: Object.values(subjects), designs, hand, ramadanList: lib.FITS.ramadan.products, total: S.length, mugTotal: S.filter((d) => lib.productsFor(d).includes('mug')).length };
 fs.writeFileSync(path.join(__dirname, 'db-data.js'), '// made by db-data-build.js from the shop\'s own data (read only): do not edit by hand\n(function (g) { g.DBD = ' + JSON.stringify(out) + '; })(typeof window !== "undefined" ? window : globalThis);\n');
 console.log(prods.length, 'products;', out.subjects.length, 'subjects;', 'mug', out.mugTotal, 'hand', JSON.stringify(hand), JSON.stringify(designs['ev-sa7by-akhoya']), JSON.stringify(designs['ev-bff-best']), JSON.stringify(designs['ev-bff-friends']));
