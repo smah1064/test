@@ -49,7 +49,7 @@ function productRow(p, o) {
   }
   const tags = (o.tags || []).slice(0, 2);
   const meta = (tags.length ? `<div class="da-tags">${tags.join('')}</div>` : '') + (o.reasons || []).map(why).join('') + cols;
-  return `<div class="${cls}" data-id="${p.id}"><button type="button" class="da-pick" role="checkbox" aria-checked="${o.on ? 'true' : 'false'}"${o.reasons && o.reasons.length ? ` aria-describedby="${rid}"` : ''}>${tick}<span class="da-name" dir="auto">${nm(p.name)}</span></button>${meta ? `<div class="da-meta"${o.reasons && o.reasons.length ? ` id="${rid}"` : ''}>${meta}</div>` : ''}</div>`;
+  return `<div class="${cls}" data-id="${p.id}"><button type="button" class="da-pick" role="checkbox" aria-checked="${o.on ? 'true' : 'false'}"${(o.reasons && o.reasons.length) || tags.length ? ` aria-describedby="${rid}"` : ''}>${tick}<span class="da-name" dir="auto">${nm(p.name)}</span></button>${meta ? `<div class="da-meta"${(o.reasons && o.reasons.length) || tags.length ? ` id="${rid}"` : ''}>${meta}</div>` : ''}</div>`;
 }
 
 // ---------- one group (N1) ----------
@@ -66,7 +66,7 @@ function group(g, st, { open = false, dot = 0 } = {}) {
   return `<section class="da-group" data-g="${g.id}">
     <div class="da-group-head">
       <button type="button" class="da-gtick" role="checkbox" aria-checked="${state}"${!elig.length ? ' aria-disabled="true"' : ''} aria-label="${esc(t('da.d.groupTick', { name: g.name }))}"><span class="da-tickbox"><span class="da-tick ${tickCls}"></span></span></button>
-      <button type="button" class="da-gtoggle" aria-expanded="${open}" aria-controls="gb-${g.id}"><span class="da-gname">${esc(g.name)}</span>${dot ? `<span class="da-dot" role="img" aria-label="${esc(plural('da.chg', dot))}"></span>` : ''}<span class="na-tag" aria-label="${esc(aria)}">${esc(count)}</span>${ICON.chev}</button>
+      <button type="button" class="da-gtoggle" aria-expanded="${open}" aria-controls="gb-${g.id}"><span class="da-gname">${esc(g.name)}</span>${dot ? `<span class="da-dot" role="img" aria-label="${esc(t('da.g.dot', { what: plural('da.chg', dot) }))}"></span>` : ''}<span class="na-tag" aria-label="${esc(aria)}">${esc(count)}</span>${ICON.chev}</button>
     </div>
     <div class="da-gbody" id="gb-${g.id}" role="group" aria-label="${esc(g.name)}"${open ? '' : ' hidden'}>${rows.map((r) => productRow(r.p, r.o)).join('')}</div>
   </section>`;

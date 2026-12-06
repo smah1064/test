@@ -58,3 +58,11 @@ b. **S5 is the suggestion case.** Design `ce-18-kebert` («١٨ كبرت خلا�
 c. **S4 pill** is `rd.st.none`.
 d. **Amber dot** on a group head has `role="img"` and an `aria-label` with the footer's change line (`da.chg` plural). No visual change.
 Measurements after the re-shoot: all 12 pages ok; scrollWidth 360/360 (1366 on S14); min font 12 px; min target 44x44; no console errors; counts add up (S1 27, S2-after 28, S3 1 of 3, S4 1 of 69, S7 27, S14 27).
+
+## Ruling 5 (issue 3): `da-s6-ar-360-c`, the summary sheet, Management variant
+- Picture `img/da-s6-ar-360-c.png` (page `mock/da-s6c.html`; the re-shoot command above already builds and shoots it). Same `da-sheet`, header, rows and footer as `-b`; footer is «احفظ» + «ارجع», no `rd.askTeam` line.
+- Sections, in this order, each once, for `sq-not-lazy`: `da.sum.added` (٢: كارت تهنئة، كروت بوستال وكروت شكر), `da.sum.removed` (١: مج سحري), `da.sum.colours` (تيشيرت كلاسيك: ٤ من ٧), `da.sum.cats` (+ تحفيز), `da.sum.warn` (بانر فليكس بحلقات, with ⚠ and `da.why.shape`), result `da.sum.result`.
+- **The sum:** 26 + 2 added + 1 turned on in spite of its warning - 1 removed = **28**, so the line reads «من ٢٦ لـ٢٨ منتج». The colour limit and the category change no count. (The warned product is counted as an addition although it is listed under تحذيرات, not اتضاف.)
+- Word notes: the colours row is the name plus the number part of `da.d.colours` («٤ من ٧»), since the spec's row example is «تيشيرت كلاسيك: ٤ من ٧»; the section order is mine (the spec lists added, removed, colours, categories, warnings; `-b` put categories first, left as it was). `da.sum.result` is written in the spec with «من {a}» only on the first form; the words script now puts «من {a}» on every form (so `-b` also reads «من ٢٦ لـ٣٢ منتج» as before).
+- Build notes done: a product row's tags are now part of its accessible description (`aria-describedby` on the row's meta block, which holds the tags and reason lines, also when there is no reason); the amber dot's name is the full `da.g.dot` sentence («اتغيّر في المجموعة دي: …» + the `da.chg` form). No visual change.
+- Measurements: all 13 pages ok; scrollWidth 360/360 (1366 on S14), min font 12, min target 44x44, no console errors.

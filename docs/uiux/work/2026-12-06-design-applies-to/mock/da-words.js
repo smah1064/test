@@ -44,9 +44,9 @@ module.exports = {
   "Tick the whole group: {name}",
   "علّم على المجموعة كلها: {name}"
  ],
- "da.tag.subject": [
-  "From the category",
-  "من القسم"
+ "da.g.dot": [
+  "Changed in this group: {what} (the amber dot's spoken name; {what} is the `da.chg` form)",
+  "اتغيّر في المجموعة دي: {what}"
  ],
  "da.tag.added": [
   "Added by hand",
@@ -252,6 +252,10 @@ module.exports = {
   "Remove",
   "شيل"
  ],
+ "da.sb.done": [
+  "Done",
+  "تمام"
+ ],
  "da.sb.last": [
   "A design needs at least one category.",
   "التصميم لازم يبقى في قسم واحد على الأقل."
@@ -284,7 +288,19 @@ module.exports = {
   "Warnings",
   "تحذيرات"
  ],
- "da.sum.result": [
+ "da.sum.result.one": [
+  "From {a} to 1 product",
+  "من {a} لمنتج واحد"
+ ],
+ "da.sum.result.two": [
+  "From {a} to 2 products",
+  "من {a} لمنتجين"
+ ],
+ "da.sum.result.few": [
+  "From {a} to {b} products",
+  "من {a} لـ{b} منتجات"
+ ],
+ "da.sum.result.many": [
   "From {a} to {b} products",
   "من {a} لـ{b} منتج"
  ],
@@ -299,6 +315,14 @@ module.exports = {
  "da.sj.intro": [
   "Pick a category to edit its products. Designs that follow it change with it.",
   "اختار القسم اللي عايز تعدّل منتجاته. التصميمات اللي بتتبعه بتتغيّر معاه."
+ ],
+ "da.sj.search": [
+  "Find a category",
+  "دوّر على قسم"
+ ],
+ "da.sj.on": [
+  "On {what} out of {total}",
+  "معروض على {what} من {total}"
  ],
  "da.sj.follow": [
   "{what} follow this list",
@@ -317,7 +341,7 @@ module.exports = {
   "هيظهر على {what}"
  ],
  "da.sj.effect": [
-  "Changes {a}; {b} stay as they are: {why}",
+  "Changes {a}; {b} stay as they are: {why} ({a}, {b} are `rd.n.*` phrases)",
   "بتتغيّر {a}، و{b} مش هيتغيّروا: {why}"
  ],
  "da.sj.see": [
@@ -340,13 +364,57 @@ module.exports = {
   "Categories shown on {product}",
   "الأقسام اللي بتظهر على {product}"
  ],
+ "da.pr.shown.one": [
+  "1 ready design shown",
+  "تصميم جاهز واحد معروض"
+ ],
+ "da.pr.shown.two": [
+  "2 ready designs shown",
+  "تصميمين جاهزين معروضين"
+ ],
+ "da.pr.shown.few": [
+  "{n} ready designs shown",
+  "{n} تصميمات جاهزة معروضة"
+ ],
+ "da.pr.shown.many": [
+  "{n} ready designs shown",
+  "{n} تصميم جاهز معروض"
+ ],
  "da.pr.count": [
-  "{a} of {b}",
+  "{a} of {b} (also the section's tag)",
   "{a} من {b}"
  ],
- "da.pr.join": [
-  "{a} designs join. {b} don't fit and stay off: add them one by one from the design.",
-  "هينضم {a}. {b} مش مناسبين وهيفضلوا مقفولين: ضيفهم واحد واحد من التصميم نفسه."
+ "da.pr.join.one": [
+  "1 design joins.",
+  "هينضم تصميم واحد."
+ ],
+ "da.pr.join.two": [
+  "2 designs join.",
+  "هينضم تصميمين."
+ ],
+ "da.pr.join.few": [
+  "{n} designs join.",
+  "هينضم {n} تصميمات."
+ ],
+ "da.pr.join.many": [
+  "{n} designs join.",
+  "هينضم {n} تصميم."
+ ],
+ "da.pr.stay.one": [
+  "1 design doesn't fit and stays off: add it from the design.",
+  "تصميم واحد مش مناسب وهيفضل مقفول: ضيفه من التصميم نفسه."
+ ],
+ "da.pr.stay.two": [
+  "2 designs don't fit and stay off: add them one by one from the design.",
+  "تصميمين مش مناسبين وهيفضلوا مقفولين: ضيفهم واحد واحد من التصميم نفسه."
+ ],
+ "da.pr.stay.few": [
+  "{n} designs don't fit and stay off: add them one by one from the design.",
+  "{n} تصميمات مش مناسبة وهتفضل مقفولة: ضيفهم واحد واحد من التصميم نفسه."
+ ],
+ "da.pr.stay.many": [
+  "(same as few)",
+  "{n} تصميم مش مناسبين وهيفضلوا مقفولين: ضيفهم واحد واحد من التصميم نفسه."
  ],
  "da.pr.byHand": [
   "Designs with a list of their own ({n})",
@@ -429,8 +497,12 @@ module.exports = {
   "{what} مش مناسب"
  ],
  "da.b.more": [
-  "More",
+  "More (the «⋯» button's accessible name)",
   "المزيد"
+ ],
+ "da.b.moreMenu": [
+  "More actions (the menu's name)",
+  "إجراءات تانية"
  ],
  "da.b.go.add": [
   "Add to {what}",
@@ -463,6 +535,10 @@ module.exports = {
  "da.f.licence": [
   "Outside the licence list",
   "برّه الترخيص"
+ ],
+ "da.t.on": [
+  "On {what} (tile line; {what} is `rd.p.*`)",
+  "على {what}"
  ],
  "da.t.lock": [
   "One shape",

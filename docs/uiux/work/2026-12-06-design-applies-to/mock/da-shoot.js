@@ -17,6 +17,7 @@ const SHOTS = [
   { page: 'da-s5', out: 'da-s5-ar-360', w: 360, mode: 'view' },
   { page: 'da-s6a', out: 'da-s6-ar-360-a', w: 360, mode: 'view' },
   { page: 'da-s6b', out: 'da-s6-ar-360-b', w: 360, mode: 'view' },
+  { page: 'da-s6c', out: 'da-s6-ar-360-c', w: 360, mode: 'view' },
   { page: 'da-s7-mgmt', out: 'da-s7-ar-360-mgmt', w: 360, mode: 'view' },
   { page: 'da-s7-cat', out: 'da-s7-ar-360-cat', w: 360, mode: 'view' },
   { page: 'da-s14', out: 'da-s14-ar-1366', w: 1366, mode: 'tall' }

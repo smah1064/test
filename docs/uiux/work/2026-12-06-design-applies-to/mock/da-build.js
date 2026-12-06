@@ -120,8 +120,18 @@ out['da-s6a'] = X.page({ title: 'S6a', mode: 'viewport', body: behindS1 + X.shee
 const s6bBody = `<dl class="da-sum" role="status">
   <div><dt>${esc(t('da.sum.cats'))}</dt><dd><span dir="rtl" aria-hidden="true">+</span> ${esc(MOT)}</dd></div>
   <div><dt>${esc(t('da.sum.added', { n: num(6) }))}</dt><dd><ul>${joinNames.map((id) => `<li>${nm(NAME(id))}</li>`).join('')}</ul></dd></div>
-  <div class="da-sum-res"><dt>${esc(t('da.sum.result', { a: num(26), b: num(32) }))}</dt></div></dl>`;
+  <div class="da-sum-res"><dt>${esc(plural('da.sum.result', 32, { a: num(26), b: num(32) }))}</dt></div></dl>`;
 out['da-s6b'] = X.page({ title: 'S6b', mode: 'viewport', body: behindS1 + X.sheet({ title: t('da.sum.title'), body: s6bBody, foot: `<p class="da-hint">${esc(t('rd.askTeam'))}</p><button type="button" class="btn btn-primary">${esc(t('da.d.send'))}</button><button type="button" class="btn">${esc(t('da.sum.back'))}</button>` }) });
+
+// S6c: the summary before saving, Management, every section once (ruling 5) -----------------------------------
+// 26 + 2 added + 1 turned on in spite of its warning - 1 removed = 28
+const s6cBody = `<dl class="da-sum" role="status">
+  <div><dt>${esc(t('da.sum.added', { n: num(3) }))}</dt><dd><ul><li>${nm(NAME('greetingcard'))}</li><li>${nm(NAME('postcards'))}</li><li>${nm(NAME('banners'))}</li></ul></dd></div>
+  <div><dt>${esc(t('da.sum.removed', { n: num(1) }))}</dt><dd><ul><li>${nm(NAME('magicmug'))}</li></ul></dd></div>
+  <div><dt>${esc(t('da.sum.colours'))}</dt><dd><ul><li>${nm(NAME('tshirt'))}: ${esc(t('da.d.colours', { a: num(4), b: num(7) }).replace(/^[^:]*:\s*/, ''))}</li></ul></dd></div>
+  <div><dt>${esc(t('da.sum.warn'))}</dt><dd><ul><li>${nm(NAME('banners'))}<p class="da-why"><span aria-hidden="true">⚠</span><span>${esc(t('da.why.shape'))}</span></p></li></ul></dd></div>
+  <div class="da-sum-res"><dt>${esc(plural('da.sum.result', 28, { a: num(26), b: num(28) }))}</dt></div></dl>`;
+out['da-s6c'] = X.page({ title: 'S6c', mode: 'viewport', body: behindS1 + X.sheet({ title: t('da.sum.title'), body: s6cBody, foot: `<button type="button" class="btn btn-primary">${esc(t('da.d.save'))}</button><button type="button" class="btn">${esc(t('da.sum.back'))}</button>` }) });
 
 // S7: after saving -------------------------------------------------------------------------------------
 const stSaved = stOrdinary({ added: ADD, removed: REM });

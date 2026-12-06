@@ -307,6 +307,37 @@
    "#2b3140 on #eef1f6": 11.48,
    "#ca3d1a on #ffffff": 5.01,
    "#171a21 on #ffffff": 17.41,
+   "#6b4a00 on #ffffff": 8.06,
+   "#ffffff on #ca3d1a": 5.01
+  },
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "scrollHeight": 780,
+   "targets": 45,
+   "minTargetH": 44,
+   "minTargetW": 44,
+   "minFont": 12,
+   "ticked": 26,
+   "total": 69,
+   "summary": "معروض على ٢٦ منتج من ٦٩",
+   "groupSum": 26
+  },
+  "out": "da-s6-ar-360-c",
+  "files": [
+   "da-s6-ar-360-c.png (1560 px high)"
+  ],
+  "cssHeight": 780
+ },
+ {
+  "fails": [],
+  "pairs": {
+   "#171a21 on #f6f7f9": 16.24,
+   "#0f5c2e on #dcf3e4": 6.94,
+   "#4a5160 on #ffffff": 7.96,
+   "#2b3140 on #eef1f6": 11.48,
+   "#ca3d1a on #ffffff": 5.01,
+   "#171a21 on #ffffff": 17.41,
    "#1f3a8a on #e7ecff": 8.79,
    "#4a5160 on #f6f7f9": 7.43,
    "#6b4a00 on #f6f7f9": 7.52,

@@ -15,6 +15,8 @@ for (const line of spec.split('\n')) {
   const full = keys.every((k) => k.includes('.'));
   keys.forEach((k, i) => { const key = full || i === 0 ? k : keys[0].replace(/[^.]*$/, '') + k; W[key] = [en[i] || '', ar[i] || '']; });
 }
+// da.sum.result: the spec's row writes the «من {a}» / "From {a}" start once; every form takes it
+for (const k of Object.keys(W)) if (/^da\.sum\.result\./.test(k)) { if (!/^من/.test(W[k][1])) W[k][1] = 'من {a} ' + W[k][1]; if (!/^From/.test(W[k][0])) W[k][0] = 'From {a} ' + W[k][0]; }
 // the sentences the spec gives with the words in prose (5.8 customer words are lot db-'s; only these two are needed here)
 // reused keys, read from the site's own files
 const need = ['rd.code', 'rd.category', 'rd.st.live', 'rd.st.none', 'rd.loading', 'rd.tagWaitTeam', 'rd.tagWaitMine', 'rd.myRequests', 'rd.askTeam', 'rd.undo', 'rd.none',
