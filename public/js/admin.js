@@ -939,7 +939,7 @@
         ${brief ? '' : `<dt>${esc(t('admin.spec.order'))}</dt><dd>${esc(item.orderNumber)}${SEP()}${esc(t('admin.spec.itemOf', { i: item.position, n: item.of }))}</dd>
         <dt>${esc(t('admin.spec.product'))}</dt><dd>${esc(tr(item.productName))}</dd>`}
         ${hasQty(item) ? `<dt>${esc(t('adminQty.title'))}</dt><dd class="qty-dd">${qtyTable(item)}</dd>` : `<dt>${esc(t('admin.spec.colourSize'))}</dt><dd>${esc(tr(item.color.name))} <span class="dot" style="display:inline-block;vertical-align:middle;background:${esc(item.color.hex)}"></span>${SEP()}${esc(tr(item.size.label))}</dd>`}
-        ${item.kind === 'blank' ? `<dt>${esc(t('admin.plainQty'))}</dt><dd><strong class="qty-pieces">${esc(piecesText(plainCount(item)))}</strong></dd>` : item.kind === 'photoset' ? `<dt>${esc(t('fmt.photos-zip'))}</dt><dd>${esc(listed(t('admin.photoFiles', { n: counted('admin.photos', (item.photos || []).length), prints: counted('admin.prints', (item.photos || []).reduce((n, p) => n + p.copies, 0)) })))}${SEP()}${esc(t('admin.photoSpec'))}${item.sides[0] && item.sides[0].dpi && item.sides[0].dpi < 150 ? `<div class="small" style="color:var(--warn);margin-top:4px">⚠ ${esc(t('admin.photoLowRes'))}</div>` : ''}</dd>` : printGroups(item).map(({ label, s }) => `<dt>${esc(label)}</dt><dd>${item.printedSheets ? `<strong>${esc(tr(item.printedSheets))}</strong><div class="muted small">${esc(t('admin.artArea'))}: ` : ''}<bdi dir="ltr">${cm(s.widthIn)} × ${cm(s.heightIn)} cm (${s.widthIn} × ${s.heightIn} in)</bdi>${item.printedSheets ? '</div>' : ''}${s.bleedIn ? ` <bdi>${esc(t('admin.bleed', { mm: String(Math.round(s.bleedIn * 25.4)) /* in 0-9 like the sizes and pixels beside it (QA 25 Nov: ٣ next to 20.3 and 300) */ }))}</bdi>` : ''}${SEP()}<bdi dir="ltr">${s.widthPx} × ${s.heightPx} px · ${s.dpi} DPI${s.process === 'spot-uv' ? '' /* ed: raised gloss (#306): a gloss mask is black K100 for the printer, not a colour picture: no sRGB */ : ' · sRGB'}</bdi>${s.offsetCm ? `<div class="placement-note">📍 ${esc(t('admin.placement', { v: placementText(s.offsetCm) }))}</div>` : ''}</dd>`).join('')}
+        ${item.kind === 'blank' ? `<dt>${esc(t('admin.plainQty'))}</dt><dd><strong class="qty-pieces">${esc(piecesText(plainCount(item)))}</strong></dd>` : item.kind === 'photoset' ? `<dt>${esc(t('fmt.photos-zip'))}</dt><dd>${esc(listed(t('admin.photoFiles', { n: counted('admin.photos', (item.photos || []).length), prints: counted('admin.prints', (item.photos || []).reduce((n, p) => n + p.copies, 0)) })))}${SEP()}${esc(t('admin.photoSpec'))}${item.sides[0] && item.sides[0].dpi && item.sides[0].dpi < 150 ? `<div class="small" style="color:var(--warn);margin-top:4px">⚠ ${esc(t('admin.photoLowRes'))}</div>` : ''}</dd>` : printGroups(item).map(({ label, s }) => `<dt>${esc(label)}</dt><dd>${item.printedSheets ? `<strong>${esc(tr(item.printedSheets))}</strong><div class="muted small">${esc(t('admin.artArea'))}: ` : ''}<bdi dir="ltr">${cm(s.widthIn)} × ${cm(s.heightIn)} cm (${s.widthIn} × ${s.heightIn} in)</bdi>${item.printedSheets ? '</div>' : ''}${s.bleedIn ? ` <bdi>${esc(t('admin.bleed', { mm: String(Math.round(s.bleedIn * 25.4)) /* in 0-9 like the sizes and pixels beside it (QA 25 Nov: ٣ next to 20.3 and 300) */ }))}</bdi>` : ''}${SEP()}<bdi dir="ltr">${s.widthPx} × ${s.heightPx} px · ${s.dpi} DPI${s.process === 'finish' ? '' /* ed: #340: a finish mask is black K100 for the printer, not a colour picture: no sRGB */ : ' · sRGB'}</bdi>${s.offsetCm ? `<div class="placement-note">📍 ${esc(t('admin.placement', { v: placementText(s.offsetCm) }))}</div>` : ''}</dd>`).join('')}
         ${item.emb ? `<dt>${esc(t('admin.emb'))}</dt><dd>${embFacts(item)}</dd>` : ''}
         ${item.merge ? `<dt>${esc(t('admin.mergeCopies'))}</dt><dd><strong>${esc(t('admin.mergeSpec', { n: POD.num(item.merge.count), cols: item.merge.columns.join(', ') }))}</strong></dd>` : ''}
         ${item.pattern ? `<dt>${esc(t('admin.pattern'))}</dt><dd><strong>${esc(t('admin.patternSpec', { tile: item.pattern.tileCm, repeat: t('pat.' + item.pattern.repeat), w: item.pattern.fabricCm[0], h: item.pattern.fabricCm[1] }))}</strong></dd>` : ''}
@@ -1006,13 +1006,13 @@
     if (item.uvWhite && !out.includes('uv-white')) out = [...out, 'uv-white'];
     return out;
   }
-  const RECOMMENDED = { 'spot-uv': 'gloss-pdf', dtg: 'png', dtf: 'dtf-film', sublimation: 'png-mirror', uv: 'pdf', paper: 'pdf-marks', canvas: 'pdf', textile: 'png', embroidery: 'dst', engrave: 'laser-svg', lasercut: 'laser-svg', cnc: 'laser-svg' }; // ed: raised gloss (#306): 'spot-uv' (a gloss layer) recommends the printer's mask PDF
+  const RECOMMENDED = { finish: 'gloss-pdf', dtg: 'png', dtf: 'dtf-film', sublimation: 'png-mirror', uv: 'pdf', paper: 'pdf-marks', canvas: 'pdf', textile: 'png', embroidery: 'dst', engrave: 'laser-svg', lasercut: 'laser-svg', cnc: 'laser-svg' }; // ed: #340: 'finish' (a finish layer, was 'spot-uv' in #306) recommends the printer's mask PDF
   const FORMATS_BY_METHOD = {
     dtg: ['png', 'dtg-white', 'pdf', 'tiff'],
     dtf: ['dtf-film', 'dtf-pdf', 'png', 'pdf'],
     sublimation: ['png-mirror', 'png', 'pdf', 'tiff'],
     uv: ['pdf', 'png', 'pdf-marks', 'tiff'],
-    'spot-uv': ['gloss-pdf', 'png'], // ed: raised gloss (#306): a gloss layer's files: the printer's mask PDF, then the mask PNG
+    finish: ['gloss-pdf', 'png'], // ed: #340: a finish layer's files: the printer's mask PDF, then the mask PNG
     paper: ['pdf-marks', 'pdf', 'tiff', 'png'],
     canvas: ['pdf', 'tiff', 'png', 'pdf-marks'],
     textile: ['png', 'tiff', 'pdf'],
@@ -1149,7 +1149,7 @@
     if (item.kind === 'blank') return ['proof'];
     // A tapered cup: its fan files first (QA 28 Nov: the flat PDF went, which prints as a rectangle).
     if (item.sides.some((sd) => sd.fan)) return ['fan-pdf', 'fan-png', 'fan-mirror', 'preview-pdf', 'pdf', 'png'];
-    const procs = [...new Set([item.process, ...item.sides.map((sd) => sd.process)].filter(Boolean))].filter((p) => p !== 'spot-uv'); // ed: raised gloss (#306): no tick for the gloss masks: the server always sends each one, once, as its mask PDF
+    const procs = [...new Set([item.process, ...item.sides.map((sd) => sd.process)].filter(Boolean))].filter((p) => p !== 'finish'); // ed: #340: no tick for the finish masks: the server always sends each one, once, as its mask PDF
     // Booklets: all pages in order first and recommended; the printer's machine arranges them for stapling itself
     // (Management, 1 Dec 2026). The arranged file stays for a printer without that.
     if (item.paged) return ['booklet-pdf', 'booklet-imposed', ...(item.pdfSource ? ['source-pdf'] : []), 'preview-pdf'];
@@ -2005,7 +2005,7 @@
    * item. Plain lines, no control.
    */
   function glossCheckLines(item) { // ed: raised gloss (#306)
-    const masks = (item.sides || []).filter((sd) => sd && sd.process === 'spot-uv'); // ed: raised gloss (#306)
+    const masks = (item.sides || []).filter((sd) => sd && sd.process === 'finish'); // ed: #340: finish layers (was 'spot-uv')
     if (!masks.length) return ''; // ed: raised gloss (#306)
     const limit = 30; // ed: raised gloss (#306): the same number as SETTINGS.coverageWarnPct in public/js/gloss-rules.js (the dashboard page does not load that file)
     const sheets = masks.some((sd) => sd.folds || Number(sd.coveragePct) > limit); // ed: raised gloss (#306)

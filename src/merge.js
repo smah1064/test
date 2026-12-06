@@ -124,20 +124,32 @@ function pdf(lays, rows, { marks = false, title = '', label = null, stream = nul
   return done;
 }
 
-/** The rows to make: `rows` ({ from, to }) kept within the list, else every one of `count`. */
-const rangeOf = (rows, count) => {
+/**
+ * The rows to make, as a list of 0-based row indexes (#371, card R2 of #337).
+ *  - null / undefined: every row 0..count-1;
+ *  - { from, to }: that range, kept within the list (a names list split between printers, #119);
+ *  - an array: only the ticked rows. Management decided on 5 Dec 2026 («اعملها تاني») that making a
+ *    names list again makes only the names the customer and Management tick. Only whole numbers
+ *    inside 0..count-1 count (a string like '3' is not a row number: it is dropped, so a bad value
+ *    from outside never picks a row by luck); each row once, in ascending order (the list's order).
+ *    An empty list, or one with no valid row, makes nothing ([]), like the empty range { from: 5, to: 5 }.
+ */
+const rowsOf = (rows, count) => {
+  if (Array.isArray(rows)) {
+    return [...new Set(rows.filter((i) => Number.isInteger(i) && i >= 0 && i < count))].sort((x, y) => x - y);
+  }
   const from = rows ? Math.max(0, Math.min(count, Number(rows.from) || 0)) : 0;
   const to = rows ? Math.max(from, Math.min(count, Number(rows.to) || 0)) : count;
-  return { from, to };
+  return Array.from({ length: to - from }, (_, i) => from + i);
 };
 
-/** Writes the whole print PDF (every copy, or one part's: `opts.rows`) to `file`. */
+/** Writes the whole print PDF (every copy, or only some: `opts.rows`, see rowsOf) to `file`. */
 async function writePdf(lays, count, file, opts = {}) {
   const tmp = `${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
-  // (`rows`: one part's names only, { from, to }: a names list split between printers, #119.)
-  const { from, to } = rangeOf(opts.rows, count);
+  // (`rows`: a range { from, to } or a list of ticked rows; the crop-mark label prints the real copy number, r + 1: #371.)
+  const list = rowsOf(opts.rows, count);
   try {
-    await pdf(lays, Array.from({ length: to - from }, (_, i) => from + i), { ...opts, stream: fs.createWriteStream(tmp) });
+    await pdf(lays, list, { ...opts, stream: fs.createWriteStream(tmp) });
     fs.renameSync(tmp, file);
   } finally {
     fs.rmSync(tmp, { force: true });
@@ -229,9 +241,10 @@ async function writeZip(file, entries, { maxBytes = MAX_ZIP_BYTES } = {}) {
 
 /** One PDF per copy, in a ZIP, named "0001-Ahmed-Ali.pdf". */
 async function writeZipOfPdfs(lays, count, rows, file, { title = '', nameColumn = 0, only = null } = {}) {
-  const { from, to } = rangeOf(only, count);
+  // `only`: a range or a list of ticked rows (#371); names and titles keep the real copy number, r + 1.
+  const list = rowsOf(only, count);
   async function* entries() {
-    for (let r = from; r < to; r++) {
+    for (const r of list) {
       const who = fileSlug(rows[r] && (rows[r][nameColumn] || rows[r].find(Boolean)));
       yield { name: `${String(r + 1).padStart(4, '0')}${who ? `-${who}` : ''}.pdf`, data: await pdf(lays, [r], { title: `${title} · copy ${r + 1}` }) };
     }
@@ -252,8 +265,8 @@ async function writeZipOfNames(design, read, rows, file, { extra = () => '', onl
     const dpi = side && side.dpi ? side.dpi : 300;
     // The size / colour columns are added once by `extra` (not again as part of the name).
     const vc = design.merge.variantCols || {};
-    const { from, to } = rangeOf(only, pics.length);
-    for (let r = from; r < to; r++) {
+    // `only`: a range or a list of ticked rows (#371); the file names keep the real copy number, r + 1.
+    for (const r of rowsOf(only, pics.length)) {
       const who = fileSlug((rows[r] || []).filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' '));
       const data = await sharp()(pics[r]).withDensity(dpi).png().toBuffer();
       entries.push({ name: `${Object.keys(design.merge.sides).length > 1 ? `${id}/` : ''}${String(r + 1).padStart(4, '0')}${who ? `-${who}` : ''}${extra(r) ? `-${fileSlug(extra(r), 20)}` : ''}.png`, data });
@@ -265,8 +278,13 @@ async function writeZipOfNames(design, read, rows, file, { extra = () => '', onl
   return writeZip(file, gen());
 }
 
-/** The list as CSV (UTF-8 with BOM so Excel shows Arabic correctly). */
-function csv(columns, rows) {
+/**
+ * The list as CSV (UTF-8 with BOM so Excel shows Arabic correctly).
+ * `numbers` (optional, #371): the number to write in the # column for each row, e.g. [3, 18] when only
+ * ticked rows are listed, so they keep their place in the full list. Not an array of the same length as
+ * `rows`: the # column counts 1, 2, 3 as before.
+ */
+function csv(columns, rows, numbers = null) {
   const cell = (v) => {
     let s = String(v == null ? '' : v);
     // The list comes from the customer: text that Excel would run as a formula
@@ -276,11 +294,11 @@ function csv(columns, rows) {
     // (";" too: Excel set to split on ";" would make the rest of "Ali;=1+1" a cell of its own, a formula.)
     return /[",;\n\r]/.test(s) || s.startsWith("'") ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const lines = [['#', ...columns], ...rows.map((r, i) => [i + 1, ...r])].map((r) => r.map(cell).join(','));
+  const lines = [['#', ...columns], ...rows.map((r, i) => [Array.isArray(numbers) && numbers.length === rows.length ? numbers[i] : i + 1, ...r])].map((r) => r.map(cell).join(','));
   return Buffer.from('﻿' + lines.join('\r\n') + '\r\n', 'utf8');
 }
 
 /** Values for `{Column}` fields: the row as { column: value }. */
 const rowObject = (columns, row) => Object.fromEntries(columns.map((c, i) => [c, row[i] || '']));
 
-module.exports = { layers, pdf, writePdf, writeZip, writeZipOfPdfs, writeZipOfNames, csv, fileSlug, flatPng, rowObject, MAX_ZIP_BYTES };
+module.exports = { layers, pdf, writePdf, rowsOf, writeZip, writeZipOfPdfs, writeZipOfNames, csv, fileSlug, flatPng, rowObject, MAX_ZIP_BYTES };

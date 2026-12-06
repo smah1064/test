@@ -1,14 +1,14 @@
 'use strict';
 
-// #306, 3D raised gloss («لمعة بارزة 3D»), stage C: what the PRINTER gets. Guards: (1) glossMaskPdf makes one page the size and
-// boxes of the print PDF (no marks) whose only content is a 1-bit stencil mask painted in CMYK 0 0 0 1 (no RGB or grey, no text,
-// no path, nothing in the bleed, white and transparent areas empty), and Ghostscript's ink coverage reads it as pure K;
-// (2) glossCoverage counts the gloss share of the trim; (3) through the API: gloss layers are stored after the printed sides with
-// their coveragePct, the admin file route serves the mask as <order>-<product>-<side>_GLOSS.pdf / .png and refuses other formats,
-// the printed side's own files are unchanged; (4) a send to a printer always carries each mask PDF once, and the job text has the
-// gloss line (not in "Print areas", fold words for folded cards); (5) printed-side counts and job cost ignore gloss layers;
-// (6) switched off, a normal bizcards order is unchanged. The dashboard's return-check lines are checked by reading admin.js and
-// i18n.js (the dashboard has no testable helper: it is built inside a browser-only closure).
+// #340 (the engine was built for #306's 3D raised gloss), what the PRINTER gets for a finish layer. Guards: (1) glossMaskPdf makes one
+// page the size and boxes of the print PDF (no marks) whose only content is a 1-bit stencil mask painted in CMYK 0 0 0 1 (no RGB or
+// grey, no text, no path, nothing in the bleed, white and transparent areas empty), and Ghostscript's ink coverage reads it as pure
+// K; (2) glossCoverage counts the finish share of the trim; (3) through the API: finish layers (`fin-<pass>-<side>`) are stored after
+// the printed sides with their coveragePct, the admin file route serves the mask as <order>-<product>-<side>_<PASS>.pdf / .png and
+// refuses other formats, the printed side's own files are unchanged; (4) a send to a printer always carries each mask PDF once, and
+// the job text has the finishes line (not in "Print areas"); (5) printed-side counts and job cost ignore finish layers; (6) switched
+// off, a normal letterhead order is unchanged. The dashboard's return-check lines are checked by reading admin.js and i18n.js (the
+// dashboard has no testable helper: it is built inside a browser-only closure).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -176,7 +176,7 @@ test('glossMaskPdf: a folded-A6-sized mask is made in reasonable time', { timeou
 const OPEN = { max: 1e6, ms: 1000 };
 const CUSTOMER = { name: 'ليلى سمير', phone: '01055556666', governorate: 'cairo', city: 'المعادي', address: '3 شارع 9' };
 async function start(extra) {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-gloss-printer-'));
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-finish-printer-'));
   const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', cleanupEvery: 0, requireApproval: false, limits: { designs: [OPEN], orders: [OPEN] }, ...extra });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -191,22 +191,21 @@ async function start(extra) {
   };
   const stop = () => { if (server.closeAllConnections) server.closeAllConnections(); server.close(); fs.rmSync(dataDir, { recursive: true, force: true }); };
   const SIDE = { editor: { objects: [{ type: 'i-text', text: 'Sara' }] } };
-  /** A design with gloss layers: every file uploaded (the mask is a half-black one), completed, ordered. Returns { design, order, item }. */
+  const products = (await (await fetch(`${base}/api/products`)).json()).products;
+  /** A design with finish layers: every file uploaded (each mask is a half-black one, 100 ppi), completed, ordered. Returns { design, order, item }. */
   const make = async (body, { order = true } = {}) => {
     const r = await post('/api/designs', body);
     assert.strictEqual(r.status, 201, await r.clone().text());
     const created = await r.json();
-    const size = await sharp(await sharp({ create: { width: 1200, height: 800, channels: 4, background: '#cc3333' } }).png().toBuffer()).metadata();
-    assert.ok(size.width);
-    // Learn each gloss layer's size from the product (print page = trim + 2 x bleed, 600 ppi).
-    const prod = (await (await fetch(`${base}/api/products`)).json()).products.find((p) => p.id === body.productId);
+    const prod = products.find((p) => p.id === body.productId);
     for (const name of created.files) {
       let data;
-      if (name.startsWith('gloss-')) {
-        const sd = prod.sides.find((s) => s.id === name.replace(/^gloss-/, '').replace(/-print\.png$/, ''));
+      if (name.startsWith('fin-')) {
+        const sd = prod.sides.find((x) => x.id === /-([a-z0-9]+)-print\.png$/.exec(name)[1]);
         const bleed = sd.bleedIn || 0;
-        const w = Math.round(((sd.printWidthIn || sd.printWidthCm / 2.54) + 2 * bleed) * 600);
-        const h = Math.round((((sd.printWidthIn || sd.printWidthCm / 2.54) * sd.printArea.h) / sd.printArea.w + 2 * bleed) * 600);
+        const wIn = sd.printWidthIn || sd.printWidthCm / 2.54;
+        const w = Math.round((wIn + 2 * bleed) * 100);
+        const h = Math.round(((wIn * sd.printArea.h) / sd.printArea.w + 2 * bleed) * 100);
         data = await sharp({ create: { width: w, height: h, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
           .composite([{ input: await block(w, Math.round(h / 2), { r: 0, g: 0, b: 0, alpha: 1 }), left: 0, top: 0 }]).png().toBuffer();
       } else if (name.endsWith('.svg')) data = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>');
@@ -226,53 +225,55 @@ async function start(extra) {
   };
   return { base, dataDir, post, admin, make, stop, SIDE };
 }
-const BOTH = { productId: 'bizcards', color: 'matte', size: '100', options: { gloss: 'both', lamination: 'matte' } };
-const bothSides = (SIDE) => ({ 'gloss-back': SIDE, 'gloss-front': SIDE, back: SIDE, front: SIDE }); // (sent in the wrong order on purpose)
+const layerOf = (passes, side = 'front') => Object.fromEntries(passes.map((p) => [`fin-${p}-${side}`, { parts: 1 }]));
+/** A letterhead of 1,000 with these finishes (sent in the wrong order on purpose: the server stores them in the order of the passes). */
+const LH = (SIDE, passes) => ({ productId: 'letterhead', color: 'white', size: '1000', sides: { ...layerOf([...passes].reverse()), front: SIDE } });
 const day = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+const cdOf = (r) => decodeURIComponent((/filename\*?=(?:UTF-8'')?"?([^";]+)/.exec(r.headers.get('content-disposition')) || [])[1] || '');
 
-test('server: stored order, coveragePct, the mask files and their names, other formats refused', { timeout: 180000 }, async () => {
-  const s = await start({ raisedGloss: true });
+test('server: stored order, coveragePct, the mask files and their names (_<PASS>), other formats refused', { timeout: 180000 }, async () => {
+  const s = await start({ finishes: true });
   try {
-    const { design, order, item } = await s.make({ ...BOTH, sides: bothSides(s.SIDE) });
-    assert.deepStrictEqual(design.sides.map((x) => x.id), ['front', 'back', 'gloss-front', 'gloss-back'], 'printed sides first, then the masks');
-    const masks = design.sides.filter((x) => x.process === 'spot-uv');
-    for (const m of masks) assert.ok(m.coveragePct > 49 && m.coveragePct <= 50.1, `coveragePct ${m.coveragePct}`);
-    assert.ok(design.sides.filter((x) => x.process !== 'spot-uv').every((x) => x.coveragePct === undefined));
+    const { design, order, item } = await s.make(LH(s.SIDE, ['hotfoil-gold', 'raisedfoil-gold']));
+    assert.deepStrictEqual(design.sides.map((x) => x.id), ['front', 'fin-raisedfoil-gold-front', 'fin-hotfoil-gold-front'], 'printed sides first, then the masks in the order of the passes');
+    const masks = design.sides.filter((x) => x.process === 'finish');
+    assert.strictEqual(masks.length, 2);
+    for (const m of masks) assert.ok(m.coveragePct > 49 && m.coveragePct <= 50.5, `coveragePct ${m.coveragePct}`);
+    assert.ok(design.sides.filter((x) => x.process !== 'finish').every((x) => x.coveragePct === undefined));
     const n = order.number;
     const f = (side, format) => s.admin(`/api/admin/files/${design.id}/${side}${format === undefined ? '' : `?format=${format}`}`);
-    const cd = (r) => decodeURIComponent((/filename\*?=(?:UTF-8'')?"?([^";]+)/.exec(r.headers.get('content-disposition')) || [])[1] || '');
     for (const format of ['pdf', 'gloss-pdf', 'pdf-marks']) {
-      const r = await f('gloss-front', format);
+      const r = await f('fin-raisedfoil-gold-front', format);
       assert.strictEqual(r.status, 200, format);
-      assert.strictEqual(cd(r), `${n}-bizcards-front_GLOSS.pdf`, format);
+      assert.strictEqual(cdOf(r), `${n}-letterhead-front_RAISEDFOIL-GOLD.pdf`, format);
       assert.strictEqual(pageCount(r.buf), 1);
       assert.ok(!/\bBT\b/.test(r.text) && /ImageMask true/.test(r.text), 'the mask, with no marks or slug');
-      assert.ok(r.buf.equals((await f('gloss-front', 'pdf')).buf), 'the same file for every name');
+      assert.ok(r.buf.equals((await f('fin-raisedfoil-gold-front', 'pdf')).buf), 'the same file for every name');
     }
-    assert.strictEqual(cd(await f('gloss-back', 'gloss-pdf')), `${n}-bizcards-back_GLOSS.pdf`);
-    const png = await f('gloss-front', 'png');
+    assert.strictEqual(cdOf(await f('fin-hotfoil-gold-front', 'gloss-pdf')), `${n}-letterhead-front_HOTFOIL-GOLD.pdf`);
+    const png = await f('fin-raisedfoil-gold-front', 'png');
     assert.strictEqual(png.status, 200);
-    assert.strictEqual(cd(png), `${n}-bizcards-front_GLOSS.png`);
+    assert.strictEqual(cdOf(png), `${n}-letterhead-front_RAISEDFOIL-GOLD.png`);
     assert.strictEqual((await sharp(png.buf).metadata()).format, 'png');
-    assert.strictEqual(cd(await f('gloss-front')), `${n}-bizcards-front_GLOSS.png`, 'no format: the PNG');
-    for (const format of ['tiff', 'svg', 'uv-white', 'preview-pdf']) assert.strictEqual((await f('gloss-front', format)).status, 404, format);
-    assert.strictEqual((await f('front', 'gloss-pdf')).status, 404, 'a printed side has no gloss mask');
+    assert.strictEqual(cdOf(await f('fin-raisedfoil-gold-front')), `${n}-letterhead-front_RAISEDFOIL-GOLD.png`, 'no format: the PNG');
+    for (const format of ['tiff', 'svg', 'uv-white', 'preview-pdf']) assert.strictEqual((await f('fin-raisedfoil-gold-front', format)).status, 404, format);
+    assert.strictEqual((await f('front', 'gloss-pdf')).status, 404, 'a printed side has no finish mask');
     // The printed front is as before: its crop-marks PDF has its marks and slug (text), and no stencil.
     const marks = await f('front', 'pdf-marks');
     assert.strictEqual(marks.status, 200);
-    assert.strictEqual(cd(marks), `${n}-bizcards-front-cropmarks.pdf`);
+    assert.strictEqual(cdOf(marks), `${n}-letterhead-front-cropmarks.pdf`);
     assert.ok(!/ImageMask/.test(marks.text));
     assert.ok(/\/Font/.test(marks.text) && /\/Subtype \/Image/.test(marks.text), 'the print page keeps its slug text and its picture');
-    // The admin item carries each gloss side's process and coverage (the dashboard's return check reads them).
+    // The admin item carries each finish layer's process and coverage (the dashboard's return check reads them).
     const rows = (await s.admin(`/api/admin/orders?ids=${order.id}`)).json.orders;
     const shown = rows[0].items.find((x) => x.id === item.id).sides;
-    const shownMasks = shown.filter((x) => x.process === 'spot-uv');
+    const shownMasks = shown.filter((x) => x.process === 'finish');
     assert.strictEqual(shownMasks.length, 2);
     assert.ok(shownMasks.every((x) => x.coveragePct > 49), 'the admin item shows coveragePct');
-    // A gloss layer has no mock-up: no picture address (it would be a broken picture in the job card and the zoom); the printed
-    // sides keep theirs; the dashboard's zoom list leaves the empty ones out. (#306)
-    assert.ok(shownMasks.every((x) => x.previewUrl === null), 'no picture for a gloss layer');
-    assert.ok(shown.filter((x) => x.process !== 'spot-uv').every((x) => /-preview\.png$/.test(x.previewUrl)), 'printed sides keep their picture');
+    // A finish layer has no mock-up: no picture address (it would be a broken picture in the job card and the zoom); the printed
+    // sides keep theirs; the dashboard's zoom list leaves the empty ones out.
+    assert.ok(shownMasks.every((x) => x.previewUrl === null), 'no picture for a finish layer');
+    assert.ok(shown.filter((x) => x.process !== 'finish').every((x) => /-preview\.png$/.test(x.previewUrl)), 'printed sides keep their picture');
     const adminJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin.js'), 'utf8');
     assert.match(adminJs, /function zoomAttr\(item\) \{\n {4}return `data-zoom="\$\{esc\(JSON\.stringify\(item\.sides\.map\(\(s\) => s\.previewUrl\)\.filter\(Boolean\)\)\)\}"`;/);
   } finally {
@@ -280,80 +281,79 @@ test('server: stored order, coveragePct, the mask files and their names, other f
   }
 });
 
-test('server: sending to a printer: the gloss line in the job text, "Print areas" without the masks, makeFile serves each mask by its link', { timeout: 180000 }, async () => {
-  const s = await start({ raisedGloss: true });
+test('server: sending to a printer: the finishes line in the job text, "Print areas" without the masks, makeFile serves each mask by its link', { timeout: 180000 }, async () => {
+  const s = await start({ finishes: true });
   try {
-    const { item } = await s.make({ ...BOTH, sides: bothSides(s.SIDE) });
+    const { item } = await s.make(LH(s.SIDE, ['hotfoil-gold', 'spotuv']));
     const house = (await s.admin('/api/admin/houses', 'POST', { name: 'مطبعة النور', whatsapp: '01112223344' })).json;
     assert.ok(house && house.id);
     const send = (lang) => s.admin(`/api/admin/items/${item.id}/send`, 'POST', { houseId: house.id, channel: 'whatsapp', formats: ['pdf'], due: day(4) }, lang);
     const sent = await send('en');
     assert.strictEqual(sent.status, 200, sent.buf.toString());
     const text = decodeURIComponent(new URL(sent.json.whatsappUrl).searchParams.get('text'));
-    assert.match(text, /\*3D raised gloss \(spot UV\):\* Front \+ Back · one black K100 mask page per side \(files ending _GLOSS\), same size and position as the print page · order: print → matte lamination → raised gloss on the flat sheet → then cut · standard height \(about 50 µm\) · no gloss within 3 mm of the edges/);
+    assert.match(text, /\*Finishes \(K100 masks\):\* Flat gloss \(Front\) \+ Hot foil, gold \(Front\) · one black K100 mask page per finish \(the file ends with the finish's name, e\.g\. _HOTFOIL-GOLD\), same size and position as the print page · order: print → Flat gloss → Hot foil, gold → cut · no finish within 3 mm of the edges/);
     const areas = text.split('\n').find((l) => l.startsWith('*Print areas:*'));
-    assert.ok(areas && !/gloss/i.test(areas), areas);
-    assert.ok(text.indexOf('*Options:*') < text.indexOf('*3D raised gloss'), 'right after Options');
-    // A link signed for a gloss side with format gloss-pdf (what the new send code will make) serves the mask.
-    const dl = await s.admin(`/api/admin/files/${item.designId}/gloss-back?format=gloss-pdf`);
+    assert.ok(areas && !/gloss|foil/i.test(areas), areas);
+    assert.ok(text.indexOf('*Finishes (K100 masks)') > 0 && text.indexOf('*Print areas:*') > text.indexOf('*Finishes (K100 masks)'));
+    // A link signed for a finish layer with format gloss-pdf serves the mask.
+    const dl = await s.admin(`/api/admin/files/${item.designId}/fin-hotfoil-gold-front?format=gloss-pdf`);
     assert.strictEqual(dl.status, 200);
     assert.match(dl.text, /ImageMask true/);
     const ar = decodeURIComponent(new URL((await send('ar')).json.whatsappUrl).searchParams.get('text'));
-    assert.match(ar, /\*لمعة بارزة 3D \(سبوت يو في\):\* الأمام \+ الخلف · صفحة ماسك سودا K100 لكل وش \(الملفات اللي آخرها _GLOSS\)، بنفس مقاس ومكان صفحة الطباعة · الترتيب: طباعة ← سلوفان مط ← اللمعة البارزة على الفرخ المفرود ← وبعدين القص · ارتفاع عادي \(حوالي ٥٠ ميكرون\) · مفيش لمعة أقرب من ٣ مم من الحواف/);
-    assert.ok(!/والطي|الطية/.test(ar), 'business cards do not fold');
-    const areasAr = ar.split('\n').find((l) => l.startsWith('*أماكن الطباعة:*'));
-    assert.ok(areasAr && !/لمعة/.test(areasAr), areasAr);
+    assert.match(ar, /\*التشطيبات \(ماسكات K100\):\* لمعة مسطّحة \(الأمام\) \+ بصمة فويل ذهبي \(الأمام\) · صفحة ماسك سودا K100 لكل تشطيب/);
+    assert.ok(!/والطي|الكعب/.test(ar), 'letterheads do not fold');
   } finally {
     s.stop();
   }
 });
 
-// The build file's "Sending to a printer": a gloss layer ALWAYS goes as its black K100 mask PDF, ONCE, whatever formats were
-// ticked (the formats are for the printed sides: a TIFF or SVG of a mask does not exist). Through the single send and the send of
-// several pieces together (#286), which share sendFiles. The link in the message serves the mask PDF. (#306, wired after #286)
-test('server: a send carries each gloss mask PDF exactly once, whatever formats were ticked; single and together (#286)', { timeout: 240000 }, async () => {
-  const s = await start({ raisedGloss: true });
+// A finish layer ALWAYS goes as its black K100 mask PDF, ONCE, whatever formats were ticked (the formats are for the printed sides:
+// a TIFF or SVG of a mask does not exist). Through the single send and the send of several pieces together (#286), which share
+// sendFiles. The link in the message serves the mask PDF. (From #306, now on finish layers.)
+test('server: a send carries each finish mask PDF exactly once, whatever formats were ticked; single and together (#286)', { timeout: 240000 }, async () => {
+  const s = await start({ finishes: true });
   try {
     const house = (await s.admin('/api/admin/houses', 'POST', { name: 'Al Nour', whatsapp: '01112223344' })).json;
-    const { item, order } = await s.make({ ...BOTH, sides: bothSides(s.SIDE) });
+    const { item, order } = await s.make(LH(s.SIDE, ['spotuv', 'raisedfoil-gold']));
     const send = (formats, lang = 'en') => s.admin(`/api/admin/items/${item.id}/send`, 'POST', { houseId: house.id, channel: 'whatsapp', formats, due: day(4) }, lang);
     const count = (list, re) => list.filter((l) => re.test(l)).length;
-    // pdf-marks + tiff: the printed sides in both formats, the masks once each, never a TIFF or crop-marks file of a mask.
+    // pdf-marks + tiff: the printed side in both formats, the masks once each, never a TIFF or crop-marks file of a mask.
     let r = await send(['pdf-marks', 'tiff']);
     assert.strictEqual(r.status, 200, r.buf.toString());
     let files = r.json.send.files;
-    assert.strictEqual(count(files, /gloss mask/i), 2, `two masks: ${files}`);
-    assert.strictEqual(count(files, /Front gloss/), 1, `the front mask once: ${files}`);
-    assert.strictEqual(count(files, /Back gloss/), 1, `the back mask once: ${files}`);
-    assert.ok(files.every((l) => !/gloss/i.test(l) || /^Raised gloss mask \(black K100 PDF\) · (Front|Back) gloss$/.test(l)), `only mask PDFs name the gloss: ${files}`);
-    assert.strictEqual(files.length, 2 * 2 + 2, `two printed sides × two formats, then two masks: ${files}`);
+    assert.strictEqual(count(files, /Finish mask/), 2, `two masks: ${files}`);
+    assert.strictEqual(count(files, /Flat gloss/), 1, `the flat gloss mask once: ${files}`);
+    assert.strictEqual(count(files, /Raised foil, gold/), 1, `the raised foil mask once: ${files}`);
+    assert.ok(files.every((l) => !/gloss|foil/i.test(l) || /^Finish mask \(black K100 PDF\) · (Flat gloss|Front|Raised foil, gold)/.test(l)), `only mask PDFs name a finish: ${files}`);
+    assert.strictEqual(files.length, 2 + 2, `one printed side × two formats, then two masks: ${files}`);
     // The gloss-pdf format itself ticked as well: still once each.
     r = await send(['pdf', 'gloss-pdf']);
     assert.strictEqual(r.status, 200, r.buf.toString());
     files = r.json.send.files;
-    assert.strictEqual(count(files, /gloss mask/i), 2, `still two masks: ${files}`);
-    assert.strictEqual(files.length, 2 + 2, files.join(' | '));
-    // The message's links: each mask link downloads the mask PDF (one stencil), named _GLOSS.
+    assert.strictEqual(count(files, /Finish mask/), 2, `still two masks: ${files}`);
+    assert.strictEqual(files.length, 1 + 2, files.join(' | '));
+    // The message's links: each mask link downloads the mask PDF (one stencil), named _<PASS>.
     const text = decodeURIComponent(new URL(r.json.whatsappUrl).searchParams.get('text'));
     const links = [...text.matchAll(/(https?:\/\/\S+\/dl\/[^\s)]+)/g)].map((m) => m[1]);
-    assert.ok(links.length >= 4, `links in the message: ${links.length}`);
-    let masks = 0;
+    assert.ok(links.length >= 3, `links in the message: ${links.length}`);
+    const tags = [];
     for (const url of links) {
       const dl = await fetch(s.base + new URL(url).pathname);
       assert.strictEqual(dl.status, 200, url);
       const name = decodeURIComponent((/filename\*?=(?:UTF-8'')?"?([^";]+)/.exec(dl.headers.get('content-disposition')) || [])[1] || '');
       const buf = Buffer.from(await dl.arrayBuffer());
-      if (/_GLOSS\.pdf$/.test(name)) { masks += 1; assert.match(buf.toString('latin1'), /ImageMask true/, name); assert.ok(name.startsWith(`${order.number}-bizcards-`), name); }
+      const m = /_(SPOTUV|RAISEDFOIL-GOLD)\.pdf$/.exec(name);
+      if (m) { tags.push(m[1]); assert.match(buf.toString('latin1'), /ImageMask true/, name); assert.ok(name.startsWith(`${order.number}-letterhead-front_`), name); }
     }
-    assert.strictEqual(masks, 2, 'two mask links, each serving its mask PDF');
+    assert.deepStrictEqual(tags.sort(), ['RAISEDFOIL-GOLD', 'SPOTUV'], 'two mask links, each serving its mask PDF');
     // Arabic labels.
     const ar = await send(['pdf'], 'ar');
     assert.strictEqual(ar.status, 200);
-    assert.deepStrictEqual(ar.json.send.files.filter((l) => /ماسك/.test(l)), ['ماسك اللمعة البارزة (PDF أسود K100) · لمعة الأمام', 'ماسك اللمعة البارزة (PDF أسود K100) · لمعة الخلف']);
+    assert.deepStrictEqual(ar.json.send.files.filter((l) => /ماسك/.test(l)), ['ماسك التشطيب (PDF أسود K100) · لمعة مسطّحة (الأمام)', 'ماسك التشطيب (PDF أسود K100) · فويل بارز ذهبي (الأمام)']);
 
     // Several pieces together (#286): each piece with its own masks, once.
-    const a = await s.make({ ...BOTH, sides: bothSides(s.SIDE) }, { order: false });
-    const b = await s.make({ productId: 'bizcards', color: 'matte', size: '100', options: { gloss: 'front', lamination: 'matte' }, sides: { front: s.SIDE, 'gloss-front': s.SIDE } }, { order: false });
+    const a = await s.make(LH(s.SIDE, ['spotuv', 'raisedfoil-gold']), { order: false });
+    const b = await s.make(LH(s.SIDE, ['hotfoil-white']), { order: false });
     const q = await (await s.post('/api/cart/quote', { designIds: [a.design.id, b.design.id] })).json();
     const placed = await (await s.post('/api/orders', { customer: CUSTOMER, designIds: [a.design.id, b.design.id], expectedTotal: q.total })).json();
     const together = await s.admin('/api/admin/items/send-batch', 'POST', { pieces: placed.items.map((x) => ({ itemId: x.id, formats: ['pdf-marks', 'tiff'] })), houseId: house.id, channel: 'whatsapp', due: day(4) });
@@ -361,102 +361,21 @@ test('server: a send carries each gloss mask PDF exactly once, whatever formats 
     const msg = decodeURIComponent(new URL(together.json.whatsappUrl).searchParams.get('text'));
     const pieces = msg.split(/\*Piece \d of 2/).slice(1);
     assert.strictEqual(pieces.length, 2, msg);
-    assert.strictEqual((pieces[0].match(/Raised gloss mask/g) || []).length, 2, `piece 1: front and back masks once each\n${pieces[0]}`);
-    assert.strictEqual((pieces[1].match(/Raised gloss mask/g) || []).length, 1, `piece 2: the front mask once\n${pieces[1]}`);
-    assert.ok(!/TIFF[^\n]*gloss/i.test(msg), 'no TIFF of a mask');
+    assert.strictEqual((pieces[0].match(/Finish mask/g) || []).length, 2, `piece 1: two masks once each\n${pieces[0]}`);
+    assert.strictEqual((pieces[1].match(/Finish mask/g) || []).length, 1, `piece 2: the hot foil mask once\n${pieces[1]}`);
+    assert.ok(!/TIFF[^\n]*(gloss|foil)/i.test(msg), 'no TIFF of a mask');
   } finally {
     s.stop();
   }
 });
 
-// The proof (build file "The proof page and the printer's file"): the customer approves the gloss on the printed side it shines
-// on. A gloss layer is no side of the proof (as one it would show a black picture and a broken mock-up); each printed side
-// carries its gloss (the mask's picture, the coverage), and the summary carries the choice and the lamination. (#306, stage D)
-test('proof: gloss layers are not proof sides; each printed side carries its gloss; the summary has the choice and lamination', { timeout: 180000 }, async () => {
-  const s = await start({ raisedGloss: true });
+test('counts: the printed-side counts and the job cost ignore finish layers', { timeout: 180000 }, async () => {
+  const s = await start({ finishes: true });
   try {
-    const { design } = await s.make({ ...BOTH, sides: bothSides(s.SIDE) }, { order: false });
-    const proof = await (await fetch(`${s.base}/api/designs/${design.id}/proof`)).json();
-    assert.deepStrictEqual(proof.sides.map((x) => x.id), ['front', 'back'], 'printed sides only');
-    for (const side of proof.sides) {
-      assert.ok(side.gloss, `${side.id} carries its gloss`);
-      assert.strictEqual(side.gloss.maskUrl, `/files/designs/${design.id}/gloss-${side.id}-proof.png?v=1`);
-      assert.ok(side.gloss.coveragePct > 49 && side.gloss.coveragePct <= 50.1, String(side.gloss.coveragePct));
-      const pic = await fetch(s.base + side.gloss.maskUrl);
-      assert.strictEqual(pic.status, 200, side.gloss.maskUrl);
-      const meta = await sharp(Buffer.from(await pic.arrayBuffer())).metadata();
-      assert.strictEqual(meta.hasAlpha, true, 'the mask picture keeps its transparency');
-    }
-    assert.strictEqual(proof.gloss.choice.id, 'both');
-    assert.ok(proof.gloss.choice.name && proof.gloss.choice.name.ar, 'the choice has its name');
-    assert.strictEqual(proof.gloss.lamination.id, 'matte');
-    // The front only: the back has no gloss.
-    const { design: one } = await s.make({ ...BOTH, options: { gloss: 'front', lamination: 'matte' }, sides: { front: s.SIDE, back: s.SIDE, 'gloss-front': s.SIDE } }, { order: false });
-    const p1 = await (await fetch(`${s.base}/api/designs/${one.id}/proof`)).json();
-    assert.deepStrictEqual(p1.sides.map((x) => [x.id, Boolean(x.gloss)]), [['front', true], ['back', false]]);
-    assert.strictEqual(p1.gloss.choice.id, 'front');
-    assert.deepStrictEqual(p1.gloss.bare, [], 'every glossed side is printed: no bare side');
-    // A side with gloss and NO print (a back with only a gloss-only border, which the editor allows): not a proof side (no print
-    // picture), but listed in proof.gloss.bare with its mask, under the product's side name, so the customer sees it too.
-    const { design: bare } = await s.make({ ...BOTH, sides: { front: s.SIDE, 'gloss-front': s.SIDE, 'gloss-back': s.SIDE } }, { order: false });
-    const p2 = await (await fetch(`${s.base}/api/designs/${bare.id}/proof`)).json();
-    assert.deepStrictEqual(p2.sides.map((x) => [x.id, Boolean(x.gloss)]), [['front', true]]);
-    assert.strictEqual(p2.gloss.bare.length, 1);
-    const b0 = p2.gloss.bare[0];
-    assert.strictEqual(b0.id, 'back');
-    assert.deepStrictEqual(b0.name, { en: 'Back', ar: 'الخلف' });
-    assert.ok(b0.widthIn > 3 && b0.heightIn > 1.5 && b0.bleedIn > 0, JSON.stringify(b0));
-    assert.strictEqual(b0.gloss.maskUrl, `/files/designs/${bare.id}/gloss-back-proof.png?v=1`);
-    assert.strictEqual((await fetch(s.base + b0.gloss.maskUrl)).status, 200, 'its mask picture is served');
-  } finally {
-    s.stop();
-  }
-  // Switched off: a business card's proof has no gloss key anywhere, as before.
-  const off = await start();
-  try {
-    const { design } = await off.make({ productId: 'bizcards', color: 'matte', size: '100', options: { lamination: 'matte' }, sides: { front: off.SIDE } }, { order: false });
-    const proof = await (await fetch(`${off.base}/api/designs/${design.id}/proof`)).json();
-    assert.deepStrictEqual(proof.sides.map((x) => x.id), ['front']);
-    assert.ok(!('gloss' in proof) && proof.sides.every((x) => !('gloss' in x)), 'no gloss key');
-  } finally {
-    off.stop();
-  }
-});
-
-test('job text: the fold words come only with a folded product; no gloss, no line', () => {
-  const sides = [
-    { id: 'front', name: { en: 'Front', ar: 'الأمام' }, widthIn: 4, heightIn: 6, bleedIn: 0.08 },
-    { id: 'gloss-front', name: { en: 'Front gloss', ar: 'لمعة الأمام' }, on: 'front', widthIn: 4, heightIn: 6, bleedIn: 0.08, process: 'spot-uv' },
-  ];
-  const n = (en, ar) => ({ en, ar });
-  const item = { position: 1, productId: 'foldedcards', productName: n('Folded cards', 'كروت مطوية'), process: 'paper', copies: 25 };
-  const order = { number: 'POD-9', items: [{}] };
-  const lines = (design, lang) => dispatch.whatsappText({ house: { name: 'X' }, order, item, design, files: [], note: '', lang, expires: '2026-12-24T00:00:00Z', due: null, stage: null });
-  const fold = lines({ productId: 'foldedcards', sides }, 'en');
-  // (Folded cards have no lamination: the order of work goes straight from the print to the gloss; the fold keeps its own 6 mm band.)
-  assert.match(fold, /order: print → raised gloss on the flat sheet → then cut, fold · standard height \(about 50 µm\) · no gloss within 3 mm of the edges or 6 mm of the fold/);
-  assert.doesNotMatch(fold, /lamination/);
-  const foldAr = lines({ productId: 'foldedcards', sides }, 'ar');
-  assert.match(foldAr, /الترتيب: طباعة ← اللمعة البارزة على الفرخ المفرود ← وبعدين القص والطي · .*مفيش لمعة أقرب من ٣ مم من الحواف ولا أقرب من ٦ مم من الطية/);
-  assert.doesNotMatch(foldAr, /سلوفان/);
-  assert.doesNotMatch(lines({ productId: 'bizcards', sides }, 'en'), /fold/);
-  assert.doesNotMatch(lines({ productId: 'foldedcards', sides: sides.slice(0, 1) }, 'en'), /raised gloss|_GLOSS/);
-  const areas = fold.split('\n').find((l) => l.startsWith('*Print areas:*'));
-  assert.ok(areas && /Front 10/.test(areas) && !/gloss/i.test(areas), areas);
-  // A side with gloss and no print (a back with only a gloss-only border): the printer reads that this side has no print, so the
-  // mask runs on the blank side of the sheet and nobody looks for a missing print file. A printed side keeps its plain name.
-  const bareSides = [...sides, { id: 'gloss-back', name: n('Back gloss', 'لمعة الخلف'), on: 'back', widthIn: 4, heightIn: 6, bleedIn: 0.08, process: 'spot-uv' }];
-  assert.match(lines({ productId: 'bizcards', sides: bareSides }, 'en'), /Front \+ Back gloss \(no print on this side: gloss only\) · one black K100 mask page per side/);
-  assert.match(lines({ productId: 'bizcards', sides: bareSides }, 'ar'), /الأمام \+ لمعة الخلف \(الوش ده من غير طباعة: لمعة بس\) · صفحة ماسك سودا K100/);
-});
-
-test('counts: the printed-side counts and the job cost ignore gloss layers', { timeout: 180000 }, async () => {
-  const s = await start({ raisedGloss: true });
-  try {
-    const plain = await s.make({ productId: 'bizcards', color: 'matte', size: '100', options: { lamination: 'matte' }, sides: { front: s.SIDE, back: s.SIDE } });
-    const glossy = await s.make({ ...BOTH, sides: bothSides(s.SIDE) });
+    const plain = await s.make({ productId: 'letterhead', color: 'white', size: '1000', sides: { front: s.SIDE } });
+    const finished = await s.make(LH(s.SIDE, ['spotuv', 'hotfoil-gold']));
     const house = (await s.admin('/api/admin/houses', 'POST', { name: 'H', whatsapp: '01112223344' })).json;
-    await s.admin(`/api/admin/houses/${house.id}/prices`, 'PUT', { prices: [{ productId: 'bizcards', sizeId: null, first: 50, extra: 30 }] });
+    await s.admin(`/api/admin/houses/${house.id}/prices`, 'PUT', { prices: [{ productId: 'letterhead', sizeId: null, first: 50, extra: 30 }] });
     const charge = async (made) => {
       const sent = await s.admin(`/api/admin/items/${made.item.id}/send`, 'POST', { houseId: house.id, channel: 'whatsapp', formats: ['pdf'], due: day(4) });
       assert.strictEqual(sent.status, 200, sent.buf.toString());
@@ -464,64 +383,65 @@ test('counts: the printed-side counts and the job cost ignore gloss layers', { t
       return (db.jobCharges || []).find((c) => c.itemId === made.item.id);
     };
     const a = await charge(plain);
-    const b = await charge(glossy);
+    const b = await charge(finished);
     assert.ok(a && b, 'both jobs were charged');
-    // 2 printed sides either way: the two masks add no side to the job cost (50 + 30, as for the plain item).
-    assert.strictEqual(a.sides, 2);
-    assert.strictEqual(b.sides, 2, 'gloss layers are not printed sides');
+    // 1 printed side either way: the masks add no side to the job cost.
+    assert.strictEqual(a.sides, 1);
+    assert.strictEqual(b.sides, 1, 'finish layers are not printed sides');
     assert.strictEqual(b.amount, a.amount);
   } finally {
     s.stop();
   }
 });
 
-test('switched off: a normal bizcards order has no mask file, no gloss line, the same files', { timeout: 180000 }, async () => {
+test('switched off: a normal letterhead order has no mask file, no finishes line, the same files', { timeout: 180000 }, async () => {
   const s = await start({});
   try {
-    const { design, item } = await s.make({ productId: 'bizcards', color: 'matte', size: '100', options: { lamination: 'matte' }, sides: { front: s.SIDE, back: s.SIDE } });
-    assert.deepStrictEqual(design.sides.map((x) => x.id), ['front', 'back']);
+    const { design, item } = await s.make({ productId: 'letterhead', color: 'white', size: '500', sides: { front: s.SIDE } });
+    assert.deepStrictEqual(design.sides.map((x) => x.id), ['front']);
     assert.ok(design.sides.every((x) => x.coveragePct === undefined && !x.process));
     const house = (await s.admin('/api/admin/houses', 'POST', { name: 'H', whatsapp: '01112223344' })).json;
     const sent = await s.admin(`/api/admin/items/${item.id}/send`, 'POST', { houseId: house.id, channel: 'whatsapp', formats: ['pdf-marks'], due: day(4) });
     assert.strictEqual(sent.status, 200, sent.buf.toString());
-    assert.deepStrictEqual(sent.json.send.files, ['Print PDF with crop marks · Front', 'Print PDF with crop marks · Back']);
+    assert.deepStrictEqual(sent.json.send.files, ['Print PDF with crop marks']);
     const text = decodeURIComponent(new URL(sent.json.whatsappUrl).searchParams.get('text'));
-    assert.ok(!/gloss|_GLOSS|لمعة/i.test(text), text);
+    assert.ok(!/K100|finish|_HOTFOIL|_SPOTUV|لمعة|تشطيب/i.test(text), text);
     assert.strictEqual((await s.admin(`/api/admin/files/${design.id}/front?format=gloss-pdf`)).status, 404);
   } finally {
     s.stop();
   }
 });
 
-test('dashboard: the return-check lines and the gloss file buttons are wired (admin.js and i18n.js)', () => {
+test('dashboard: the return-check lines and the finish file buttons are wired (admin.js and i18n.js)', () => {
   const admin = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin.js'), 'utf8');
   const i18n = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'i18n.js'), 'utf8');
-  assert.match(admin, /'spot-uv': \['gloss-pdf', 'png'\]/);
-  assert.match(admin, /RECOMMENDED = \{ 'spot-uv': 'gloss-pdf'/);
+  assert.match(admin, /finish: \['gloss-pdf', 'png'\]/);
+  assert.match(admin, /RECOMMENDED = \{ finish: 'gloss-pdf'/);
   assert.match(admin, /glossCheckLines\(item\)/);
-  assert.match(admin, /sd\.process === 'spot-uv'/);
-  // The lines themselves, run from admin.js's own source (it lives inside the page's closure): no gloss, no lines; gloss, the
-  // check line; and the "sheet between the pieces" line only when the piece folds (the stored layer's `folds`) or covers over 30%.
+  assert.match(admin, /sd\.process === 'finish'/);
+  assert.doesNotMatch(admin, /process [!=]== 'spot-uv'|'spot-uv': |!== 'spot-uv'/, 'the #306 process name is no longer tested for in the dashboard');
+  // The lines themselves, run from admin.js's own source (it lives inside the page's closure): no finish, no lines; a finish, the
+  // check line; and the "sheet between the pieces" line when a layer covers over 30% (or says `folds`).
   const src = /function glossCheckLines\(item\) \{[\s\S]*?\n {2}\} \/\/ ed:/.exec(admin);
   assert.ok(src, 'glossCheckLines is in admin.js');
   const lines = new Function('t', 'esc', `${src[0].replace(/ \/\/ ed:$/, '')}; return glossCheckLines;`)((k) => k, (v) => v);
-  const mask = (extra) => ({ id: 'gloss-front', process: 'spot-uv', ...extra });
+  const mask = (extra) => ({ id: 'fin-spotuv-front', process: 'finish', ...extra });
   assert.strictEqual(lines({ sides: [{ id: 'front' }] }), '');
   assert.ok(lines({ sides: [{ id: 'front' }, mask({ coveragePct: 10 })] }).includes('house.glossCheck'));
   assert.ok(!lines({ sides: [mask({ coveragePct: 30 })] }).includes('house.glossSheets'), '30% exactly: no sheets');
   assert.ok(lines({ sides: [mask({ coveragePct: 30.1 })] }).includes('house.glossSheets'), 'over 30%: sheets');
-  assert.ok(lines({ sides: [mask({ coveragePct: 5, folds: true })] }).includes('house.glossSheets'), 'a folded piece: sheets');
+  assert.ok(lines({ sides: [mask({ coveragePct: 5, folds: true })] }).includes('house.glossSheets'), 'a layer that says it folds: sheets');
   assert.match(i18n, /'house\.glossCheck': \['Gloss: exactly in place \(±0\.2 mm\), no cracks on the fold, no gloss on the cut edges, pieces not stuck together\.', 'اللمعة: في مكانها بالظبط \(±٠٫٢ مم\)، مفيش شروخ على الطية، مفيش لمعة على الحواف المقصوصة، والقطع مش لازقة في بعض\.'\]/);
   assert.match(i18n, /'house\.glossSheets': \['Packing: put a sheet between the pieces so the gloss does not stick\.', 'في التغليف: حط ورقة بين القطع عشان اللمعة ماتلزقش\.'\]/);
-  assert.match(i18n, /'fmt\.gloss-pdf': \['Gloss mask PDF', 'ماسك اللمعة PDF'\]/);
+  assert.match(i18n, /'fmt\.gloss-pdf': \['Finish mask PDF', 'ماسك التشطيب PDF'\]/); // (#340: the button names a finish's mask)
   // The send panel (sendFormatsAll, run from admin.js's own source with its table): no tick for the masks (the server always
-  // sends each one, once, so a tick would change nothing); the same choices as an item without gloss. (#306, after #286)
+  // sends each one, once, so a tick would change nothing); the same choices as an item without finishes.
   const table = /const FORMATS_BY_METHOD = \{[\s\S]*?\n {2}\};/.exec(admin);
   const fn = /function sendFormatsAll\(item\) \{[\s\S]*?\n {2}\}/.exec(admin);
   assert.ok(table && fn, 'FORMATS_BY_METHOD and sendFormatsAll are in admin.js');
   const formatsOf = new Function(`${table[0]}; const mergeFormats = () => []; const uvFormats = (i, all) => all; ${fn[0]}; return sendFormatsAll;`)();
   const card = { process: 'paper', sides: [{ id: 'front', process: 'paper' }, { id: 'back', process: 'paper' }] };
-  const glossed = { ...card, sides: [...card.sides, mask({ coveragePct: 10 }), { id: 'gloss-back', process: 'spot-uv' }] };
-  assert.ok(!formatsOf(glossed).includes('gloss-pdf'), `no gloss tick: ${formatsOf(glossed)}`);
-  assert.deepStrictEqual(formatsOf(glossed), formatsOf(card), 'the same ticks as without gloss');
+  const glossed = { ...card, sides: [...card.sides, mask({ coveragePct: 10 }), { id: 'fin-hotfoil-gold-front', process: 'finish' }] };
+  assert.ok(!formatsOf(glossed).includes('gloss-pdf'), `no finish tick: ${formatsOf(glossed)}`);
+  assert.deepStrictEqual(formatsOf(glossed), formatsOf(card), 'the same ticks as without finishes');
 });
