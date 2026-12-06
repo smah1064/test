@@ -22,3 +22,11 @@ Question 72 is put to Management as one picture and one approval for the whole f
 ## Ruling 4
 
 The wrong price note on pack products (`merge.priceNote`, «نسخة لكل صف») is a fault of today's site in the same family as #382. Nothing is posted before his yes (question 73).
+
+## Ruling 5 (6 Dec 2026, on the spec's five open points)
+
+All five are accepted as recommended: a tabbed paste in step 1 uses the first cell and keeps the rest for step 2;
+the offer to remove leading numbers shows when most lines have them (7 of 10, tunable by the builder); the last-check
+card shows once per version of the list; long names are marked in batches on very long lists; the builder confirms
+in code that a list survives a switch to a product without lists (it is kept and comes back, never lost silently).
+One list at a time, a confirm before replacing a list, and an undo after removing a name or a list are accepted.
