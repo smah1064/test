@@ -939,7 +939,7 @@
         ${brief ? '' : `<dt>${esc(t('admin.spec.order'))}</dt><dd>${esc(item.orderNumber)}${SEP()}${esc(t('admin.spec.itemOf', { i: item.position, n: item.of }))}</dd>
         <dt>${esc(t('admin.spec.product'))}</dt><dd>${esc(tr(item.productName))}</dd>`}
         ${hasQty(item) ? `<dt>${esc(t('adminQty.title'))}</dt><dd class="qty-dd">${qtyTable(item)}</dd>` : `<dt>${esc(t('admin.spec.colourSize'))}</dt><dd>${esc(tr(item.color.name))} <span class="dot" style="display:inline-block;vertical-align:middle;background:${esc(item.color.hex)}"></span>${SEP()}${esc(tr(item.size.label))}</dd>`}
-        ${item.kind === 'blank' ? `<dt>${esc(t('admin.plainQty'))}</dt><dd><strong class="qty-pieces">${esc(piecesText(plainCount(item)))}</strong></dd>` : item.kind === 'photoset' ? `<dt>${esc(t('fmt.photos-zip'))}</dt><dd>${esc(listed(t('admin.photoFiles', { n: counted('admin.photos', (item.photos || []).length), prints: counted('admin.prints', (item.photos || []).reduce((n, p) => n + p.copies, 0)) })))}${SEP()}${esc(t('admin.photoSpec'))}${item.sides[0] && item.sides[0].dpi && item.sides[0].dpi < 150 ? `<div class="small" style="color:var(--warn);margin-top:4px">⚠ ${esc(t('admin.photoLowRes'))}</div>` : ''}</dd>` : printGroups(item).map(({ label, s }) => `<dt>${esc(label)}</dt><dd>${item.printedSheets ? `<strong>${esc(tr(item.printedSheets))}</strong><div class="muted small">${esc(t('admin.artArea'))}: ` : ''}<bdi dir="ltr">${cm(s.widthIn)} × ${cm(s.heightIn)} cm (${s.widthIn} × ${s.heightIn} in)</bdi>${item.printedSheets ? '</div>' : ''}${s.bleedIn ? ` <bdi>${esc(t('admin.bleed', { mm: String(Math.round(s.bleedIn * 25.4)) /* in 0-9 like the sizes and pixels beside it (QA 25 Nov: ٣ next to 20.3 and 300) */ }))}</bdi>` : ''}${SEP()}<bdi dir="ltr">${s.widthPx} × ${s.heightPx} px · ${s.dpi} DPI${s.process === 'spot-uv' ? '' /* ed: raised gloss (#306): a gloss mask is black K100 for the printer, not a colour picture: no sRGB */ : ' · sRGB'}</bdi>${s.offsetCm ? `<div class="placement-note">📍 ${esc(t('admin.placement', { v: placementText(s.offsetCm) }))}</div>` : ''}</dd>`).join('')}
+        ${item.kind === 'blank' ? `<dt>${esc(t('admin.plainQty'))}</dt><dd><strong class="qty-pieces">${esc(piecesText(plainCount(item)))}</strong></dd>` : item.kind === 'photoset' ? `<dt>${esc(t('fmt.photos-zip'))}</dt><dd>${esc(listed(t('admin.photoFiles', { n: counted('admin.photos', (item.photos || []).length), prints: counted('admin.prints', (item.photos || []).reduce((n, p) => n + p.copies, 0)) })))}${SEP()}${esc(t('admin.photoSpec'))}${item.sides[0] && item.sides[0].dpi && item.sides[0].dpi < 150 ? `<div class="small" style="color:var(--warn);margin-top:4px">⚠ ${esc(t('admin.photoLowRes'))}</div>` : ''}</dd>` : printGroups(item).map(({ label, s }) => `<dt>${esc(label)}</dt><dd>${item.printedSheets ? `<strong>${esc(tr(item.printedSheets))}</strong><div class="muted small">${esc(t('admin.artArea'))}: ` : ''}<bdi dir="ltr">${cm(s.widthIn)} × ${cm(s.heightIn)} cm (${s.widthIn} × ${s.heightIn} in)</bdi>${item.printedSheets ? '</div>' : ''}${s.bleedIn ? ` <bdi>${esc(t('admin.bleed', { mm: String(Math.round(s.bleedIn * 25.4)) /* in 0-9 like the sizes and pixels beside it (QA 25 Nov: ٣ next to 20.3 and 300) */ }))}</bdi>` : ''}${SEP()}<bdi dir="ltr">${s.widthPx} × ${s.heightPx} px · ${s.dpi} DPI${s.process === 'finish' ? '' /* ed: #340: a finish mask is black K100 for the printer, not a colour picture: no sRGB */ : ' · sRGB'}</bdi>${s.offsetCm ? `<div class="placement-note">📍 ${esc(t('admin.placement', { v: placementText(s.offsetCm) }))}</div>` : ''}</dd>`).join('')}
         ${item.emb ? `<dt>${esc(t('admin.emb'))}</dt><dd>${embFacts(item)}</dd>` : ''}
         ${item.merge ? `<dt>${esc(t('admin.mergeCopies'))}</dt><dd><strong>${esc(t('admin.mergeSpec', { n: POD.num(item.merge.count), cols: item.merge.columns.join(', ') }))}</strong></dd>` : ''}
         ${item.pattern ? `<dt>${esc(t('admin.pattern'))}</dt><dd><strong>${esc(t('admin.patternSpec', { tile: item.pattern.tileCm, repeat: t('pat.' + item.pattern.repeat), w: item.pattern.fabricCm[0], h: item.pattern.fabricCm[1] }))}</strong></dd>` : ''}
@@ -1006,13 +1006,13 @@
     if (item.uvWhite && !out.includes('uv-white')) out = [...out, 'uv-white'];
     return out;
   }
-  const RECOMMENDED = { 'spot-uv': 'gloss-pdf', dtg: 'png', dtf: 'dtf-film', sublimation: 'png-mirror', uv: 'pdf', paper: 'pdf-marks', canvas: 'pdf', textile: 'png', embroidery: 'dst', engrave: 'laser-svg', lasercut: 'laser-svg', cnc: 'laser-svg' }; // ed: raised gloss (#306): 'spot-uv' (a gloss layer) recommends the printer's mask PDF
+  const RECOMMENDED = { finish: 'gloss-pdf', dtg: 'png', dtf: 'dtf-film', sublimation: 'png-mirror', uv: 'pdf', paper: 'pdf-marks', canvas: 'pdf', textile: 'png', embroidery: 'dst', engrave: 'laser-svg', lasercut: 'laser-svg', cnc: 'laser-svg' }; // ed: #340: 'finish' (a finish layer, was 'spot-uv' in #306) recommends the printer's mask PDF
   const FORMATS_BY_METHOD = {
     dtg: ['png', 'dtg-white', 'pdf', 'tiff'],
     dtf: ['dtf-film', 'dtf-pdf', 'png', 'pdf'],
     sublimation: ['png-mirror', 'png', 'pdf', 'tiff'],
     uv: ['pdf', 'png', 'pdf-marks', 'tiff'],
-    'spot-uv': ['gloss-pdf', 'png'], // ed: raised gloss (#306): a gloss layer's files: the printer's mask PDF, then the mask PNG
+    finish: ['gloss-pdf', 'png'], // ed: #340: a finish layer's files: the printer's mask PDF, then the mask PNG
     paper: ['pdf-marks', 'pdf', 'tiff', 'png'],
     canvas: ['pdf', 'tiff', 'png', 'pdf-marks'],
     textile: ['png', 'tiff', 'pdf'],
@@ -1149,7 +1149,7 @@
     if (item.kind === 'blank') return ['proof'];
     // A tapered cup: its fan files first (QA 28 Nov: the flat PDF went, which prints as a rectangle).
     if (item.sides.some((sd) => sd.fan)) return ['fan-pdf', 'fan-png', 'fan-mirror', 'preview-pdf', 'pdf', 'png'];
-    const procs = [...new Set([item.process, ...item.sides.map((sd) => sd.process)].filter(Boolean))].filter((p) => p !== 'spot-uv'); // ed: raised gloss (#306): no tick for the gloss masks: the server always sends each one, once, as its mask PDF
+    const procs = [...new Set([item.process, ...item.sides.map((sd) => sd.process)].filter(Boolean))].filter((p) => p !== 'finish'); // ed: #340: no tick for the finish masks: the server always sends each one, once, as its mask PDF
     // Booklets: all pages in order first and recommended; the printer's machine arranges them for stapling itself
     // (Management, 1 Dec 2026). The arranged file stays for a printer without that.
     if (item.paged) return ['booklet-pdf', 'booklet-imposed', ...(item.pdfSource ? ['source-pdf'] : []), 'preview-pdf'];
@@ -2005,19 +2005,70 @@
    * item. Plain lines, no control.
    */
   function glossCheckLines(item) { // ed: raised gloss (#306)
-    const masks = (item.sides || []).filter((sd) => sd && sd.process === 'spot-uv'); // ed: raised gloss (#306)
+    const masks = (item.sides || []).filter((sd) => sd && sd.process === 'finish'); // ed: #340: finish layers (was 'spot-uv')
     if (!masks.length) return ''; // ed: raised gloss (#306)
     const limit = 30; // ed: raised gloss (#306): the same number as SETTINGS.coverageWarnPct in public/js/gloss-rules.js (the dashboard page does not load that file)
     const sheets = masks.some((sd) => sd.folds || Number(sd.coveragePct) > limit); // ed: raised gloss (#306)
     return `<div class="muted small">${esc(t('house.glossCheck'))}</div>${sheets ? `<div class="muted small">${esc(t('house.glossSheets'))}</div>` : ''}`; // ed: raised gloss (#306)
   } // ed: raised gloss (#306): new function
   /** At an outside printing house: away since when, or back and waiting for its check. */
+  /** #337: the remade pieces' words («أسود M ×١») and how many of the item's pieces, or null for a whole-item remake. */
+  function redoPiecesInfo(item) {
+    const r = item && item.redo;
+    if (!r || !Array.isArray(r.piecesView) || !r.piecesView.length || !window.AskPieces) return null;
+    const n = r.piecesView.reduce((s2, l) => s2 + (Number(l.qty) || 0), 0);
+    const of = (item.pieceLines || r.piecesView).reduce((s2, l) => s2 + (Number(l.of) || 0), 0);
+    const packs = r.piecesView.every((l) => l.pack);
+    return { n, of, packs, list: AskPieces.listText(r.piecesView), lines: r.piecesView };
+  }
+  /**
+   * The queue row's amber words for a remake: «يتعاد: أسود M ×١ من ٥»; #337 R2: «يتعاد: اسمين من ٦٠ (منى سامي، يوسف عادل)» /
+   * «يتعاد: صورتين من ٣٦ (٧، ١٢)», the first 3 then «و{n} كمان». Null: the whole item (today's «يتعاد»).
+   */
+  function redoRowWords(item) {
+    const r = item && item.redo;
+    if (r && window.AskPieces && AskPieces.counted && (Array.isArray(r.rows) && r.rows.length)) {
+      return t('remake.rowTicks', { pieces: AskPieces.counted(r.rows.length, 'names'), of: POD.num((item.merge && item.merge.count) || r.rows.length), list: AskPieces.namesList(r.rows, 3) });
+    }
+    if (r && window.AskPieces && AskPieces.counted && Array.isArray(r.prints) && r.prints.length) {
+      const nums = r.prints.slice(0, 3).map((x) => POD.num(x.n)).join(POD.lang === 'ar' ? '، ' : ', ') + (r.prints.length > 3 ? `${POD.lang === 'ar' ? ' ' : ', '}${t('ticks.andMore', { n: POD.num(r.prints.length - 3) })}` : '');
+      return t('remake.rowTicks', { pieces: AskPieces.counted(r.prints.length, 'photos'), of: POD.num((item.photos || []).length || r.prints.length), list: nums });
+    }
+    const pi = redoPiecesInfo(item);
+    return pi ? t('remake.row', { list: pi.list, of: POD.num(pi.of) }) : null;
+  }
+  /**
+   * #337 (part 9): the remake band on the check card: «إعادة: افحص القطعة دي بس», the pieces, the reason, who pays (no amount),
+   * where it came from and, from the second remake, its number. A first making: none.
+   */
+  function redoBand(item) {
+    const r = item && item.redo;
+    if (!r || !item.house || item.house.state !== 'back') return '';
+    let info = redoPiecesInfo(item);
+    let n = info ? info.n : 0;
+    let title = info ? t(`remake.check.${AskPieces.form(n)}`, { n: POD.num(n) }) : t('remake.check.one');
+    // (#337 R2: «إعادة: افحص الاسمين دول بس», «الأسماء: …» / «الصور: ٧، ١٢», the first 10.)
+    if (window.AskPieces && AskPieces.counted && ((r.rows && r.rows.length) || (r.prints && r.prints.length))) {
+      const names = Boolean(r.rows && r.rows.length);
+      n = names ? r.rows.length : r.prints.length;
+      title = t(`ticks.${names ? 'checkNames' : 'checkPhotos'}.${AskPieces.form(n)}`, { n: POD.num(n) });
+      const list = names ? AskPieces.namesList(r.rows, 10) : r.prints.slice(0, 10).map((x) => POD.num(x.n) + (x.copies > 1 ? ` (${AskPieces.counted(x.copies, 'copies')})` : '')).join(POD.lang === 'ar' ? '، ' : ', ') + (r.prints.length > 10 ? ` ${t('ticks.andMore', { n: POD.num(r.prints.length - 10) })}` : '');
+      info = { list: t(names ? 'ticks.namesLabel' : 'ticks.photosLabel', { list }), of: names ? (item.merge && item.merge.count) || n : (item.copies || n) };
+    }
+    const pills = [
+      `<span class="pill rm-pill">${esc(r.pays === 'us' ? t('remake.pays.us') : t('remake.pays.house', { house: r.houseName || t('house.paysHouseAny') }))}</span>`,
+      `<span class="pill rm-pill">${esc(t(r.src === 'customer' || r.after ? 'remake.src.customer' : 'remake.src.check'))}</span>`,
+      item.redoCount > 1 ? `<span class="pill rm-pill">${esc(t('remake.nth', { n: POD.num(item.redoCount) }))}</span>` : '',
+    ].join('');
+    return `<div class="na-note rm-band"><b>${esc(title)}</b>${info ? `<div><bdi dir="auto">${esc(info.list)}</bdi></div>` : ''}<div class="small">${esc(t('remake.why', { reason: '' }).trim())} <bdi dir="auto">${esc(redoWhy(r))}</bdi></div><div class="rm-pills">${pills}</div>${info ? `<div class="muted small">${esc(t('remake.ofTotal', { pieces: piecesText(info.of) }))}</div>` : ''}</div>`;
+  }
   function houseLine(item) {
     const h = item.house;
     // To be made again: it came back from a printing house with a problem (QA #66).
-    if (!h && item.redo && item.status === 'queued') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.toRedo'))}</span> <span class="muted small"><bdi>${esc(item.redo.houseName || '')}</bdi>${SEP()}<bdi dir="auto">${esc(redoWhy(item.redo))}</bdi></span></div>`;
+    // (#337: by piece, «يتعاد: أسود M ×١ من ٢٣».)
+    if (!h && item.redo && item.status === 'queued') { return `<div class="house-line"><span class="pill pay-check">${esc(redoRowWords(item) || t('house.toRedo'))}</span> <span class="muted small"><bdi>${esc(item.redo.houseName || '')}</bdi>${SEP()}<bdi dir="auto">${esc(redoWhy(item.redo))}</bdi></span></div>`; }
     if (!h) return '';
-    if (h.state === 'back') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.back'))}</span>${glossCheckLines(item)}</div>`; // ed: raised gloss (#306): what to check on the gloss when it is back
+    if (h.state === 'back') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.back'))}</span>${glossCheckLines(item)}</div>${redoBand(item)}`; // ed: raised gloss (#306): what to check on the gloss when it is back (#337: the remake band)
     const d = daysSince(h.at);
     // (As approved, QA #68: the days out as a tag, and one line «مطبعة النور، اتبعت ٢٦ نوفمبر».)
     // («عند المطابع والورش»: where it is there, the agreed day, late, waiting for its sample; the screen has the rest.)
@@ -2315,7 +2366,8 @@
         h.needsSample && !(h.sample && h.sample.ok) ? P('house-sample', t('house.waitsSample')) : '',
       ];
     } else if (!h && item.redo && item.status === 'queued') {
-      second = [P('jl-redo', t('house.toRedo')), proc, `<bdi>${esc(item.redo.houseName || '')}</bdi>`, `<bdi dir="auto">${esc(redoWhy(item.redo))}</bdi>`];
+      // (#337: «يتعاد: أسود M ×١ من ٢٣»; R2: names or photos)
+      second = [P('jl-redo', redoRowWords(item) || t('house.toRedo')), proc, `<bdi>${esc(item.redo.houseName || '')}</bdi>`, `<bdi dir="auto">${esc(redoWhy(item.redo))}</bdi>`];
     } else second = [proc];
     second = second.filter(Boolean);
     // 3. Only when late, in red: the printer's or workshop's day and / or the customer's.
@@ -2638,7 +2690,7 @@
   // is finished when every box is checked. Saved on the server (PUT …/plan) before anything is sent.
   const STEP_KEYS = ['dtf', 'dtg', 'sublimation', 'embroidery', 'uv', 'paper', 'canvas', 'textile', 'engrave', 'lasercut', 'cnc', 'photo', 'book'];
   // (#123 3.2: the methods that fit the item, not all 13 for a mug: its own, and the others of its kind of product.)
-  const STEP_FAMILIES = [['dtf', 'dtg', 'embroidery', 'textile'], ['sublimation', 'uv'], ['engrave', 'lasercut', 'cnc', 'uv'], ['paper', 'photo', 'canvas', 'book']];
+  const STEP_FAMILIES = [['dtf', 'dtg', 'embroidery', 'textile'], ['sublimation', 'uv'], ['engrave', 'lasercut', 'cnc', 'uv'], ['paper', 'photo', 'canvas', 'book', 'uv']];
   function stepKeysFor(item, keep = []) {
     const own = [...new Set([item.process, ...(item.sides || []).map((sd) => sd.process), item.method === 'embroidery' ? 'embroidery' : null].filter(Boolean).map((p) => String(p).toLowerCase()))];
     const cloth = own.some((p) => ['dtf', 'dtg', 'textile', 'embroidery'].includes(p));
@@ -2705,7 +2757,10 @@
       state = `<span class="pill">${esc(t('plan.waitStep', { n: POD.num(n) }))}</span>`;
       cls = ' wait';
     }
-    const redo = !job.done && !h && (job.redos || []).length ? `<div class="muted small">${esc(t('plan.redoneFor', { why: redoWhy(job.redos[job.redos.length - 1]) }))}</div>` : '';
+    // (#337 Part B: the pieces going back, and the part's good ones, with the queue row's words.)
+    const rp = !job.done && job.redoPieces && window.AskPieces ? job.redoPieces : null;
+    const rpLine = rp ? `<div class="muted small" data-plan-redo-pieces>${esc(t('remake.row', { list: AskPieces.listText(rp.pieces), of: POD.num(rp.of) }))}${rp.of > rp.count ? `${SEP()}${esc(t('remake.rest', { done: POD.num(rp.of - rp.count), all: POD.num(rp.of) }))}` : ''}</div>` : '';
+    const redo = !job.done && !h && (job.redos || []).length ? `<div class="muted small">${esc(t('plan.redoneFor', { why: redoWhy(job.redos[job.redos.length - 1]) }))}</div>${rpLine}` : rpLine;
     // (#123 3.1 / #118: the box says its part and step, for a phone where the grid stacks.)
     const pt = plan.parts.find((x) => x.id === job.part);
     const sn = plan.steps.findIndex((x) => x.id === job.step) + 1;
@@ -2819,7 +2874,15 @@
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.peCancel !== undefined) return close();
-      if (b.dataset.peAddstep !== undefined) { st.steps.push({ process: 'embroidery', sides: [(sides[0] || {}).id].filter(Boolean) }); return draw(); }
+      if (b.dataset.peAddstep !== undefined) {
+        // (#369: a new step starts with one of the item's own methods, one not used yet; embroidery only on cloth, as in
+        // Management's example: print, then embroidery.)
+        const keys = stepKeysFor(item);
+        const used = st.steps.map((x) => x.process);
+        const next = keys.includes('embroidery') && !used.includes('embroidery') ? 'embroidery' : keys.find((k) => !used.includes(k)) || keys[0];
+        st.steps.push({ process: next, sides: [(sides[0] || {}).id].filter(Boolean) });
+        return draw();
+      }
       if (b.dataset.peRmstep !== undefined) { st.steps.splice(Number(b.dataset.peRmstep), 1); return draw(); }
       if (b.dataset.peAddpart !== undefined) { if (st.parts.length < 10) st.parts.push(lines.map(() => 0)); return draw(); }
       if (b.dataset.peRmpart !== undefined) { st.parts.splice(Number(b.dataset.peRmpart), 1); if (st.parts.length === 1) st.parts[0] = lines.map((l) => l.all); return draw(); }
@@ -2862,9 +2925,15 @@
       else if (ok) r = await call(`/api/admin/items/${encodeURIComponent(item.id)}/jobs/${encodeURIComponent(ok.dataset.job)}/check`, { ok: true });
       else {
         const job = ((item.plan && item.plan.jobs) || []).find((j) => j.id === redo.dataset.job);
-        const got = await askForm({ title: t('plan.redo'), note: t('plan.redoAsk'), fields: [{ key: 'reason', label: t('plan.redoLabel'), type: 'text' }, paysField((job && job.house && job.house.houseName) || '')], ok: t('plan.redo'), check: (v) => (String(v.reason || '').trim() ? '' : t('plan.redoAsk')) });
+        // (#337 Part B, dialog B: which of the part's pieces go back, who pays, and Management's charge.)
+        const parts = remakeCheckParts({
+          lines: job && job.pieceLines, remade: Boolean(job && job.redoPieces), house: (job && job.house && job.house.houseName) || '', noBlank: item.blanksOurs === false,
+          cost: (pieces) => call(`/api/admin/items/${encodeURIComponent(item.id)}/remake-cost`, { jobId: redo.dataset.job, pieces }),
+        });
+        const got = await askForm({ title: t('plan.redo'), note: t('plan.redoAsk'), fields: [{ key: 'reason', label: t('plan.redoLabel'), type: 'text' }, ...parts.fields], ok: t('plan.redo'), ready: parts.ready, check: (v) => parts.check(v, String(v.reason || '').trim() ? '' : t('plan.redoAsk')) });
         if (!got) { b.disabled = false; return; }
-        r = await call(`/api/admin/items/${encodeURIComponent(item.id)}/jobs/${encodeURIComponent(redo.dataset.job)}/check`, { ok: false, reason: got.reason, redoPays: got.pays === 'us' ? 'us' : 'house' });
+        const chosen = parts.pick(got);
+        r = await call(`/api/admin/items/${encodeURIComponent(item.id)}/jobs/${encodeURIComponent(redo.dataset.job)}/check`, { ok: false, reason: got.reason, redoPays: got.pays === 'us' ? 'us' : 'house', from: 'plan', ...(chosen ? { redoPieces: chosen } : {}) });
       }
       Object.assign(item, { plan: r.plan, planSuggest: r.planSuggest, house: r.house });
       rerenderQueue();
@@ -3250,20 +3319,108 @@
    */
   /** «(name)» kept whole in its own direction, brackets and all: on a phone the brackets split from a Latin name (#347). */
   const inBrackets = (name) => `\u2068(${name})\u2069`;
-  function paysField(house) {
+  function paysField(house, { noBlank = false } = {}) {
     // (The makers' names in their own direction inside the Arabic line: «(Cairo Print + …)» was mixed into it. #321)
-    const options = [{ value: 'house', label: t('house.paysHouse', { house: inBrackets(house || t('house.paysHouseAny')) }) }];
+    // (#337: with no blank of ours, the choice names no spoiled blank: house.paysHouseNoBlank.)
+    const options = [{ value: 'house', label: t(noBlank ? 'house.paysHouseNoBlank' : 'house.paysHouse', { house: inBrackets(house || t('house.paysHouseAny')) }) }];
     if (role === 'owner') options.push({ value: 'us', label: t('house.paysUs') });
     // (#321: choices whose words wrap, read in full on a phone; a closed list cut them mid-name.)
     return { key: 'pays', label: t('house.paysWho'), type: 'radio', value: 'house', options };
   }
-  function askForm({ title, note = '', fields, ok, danger = false, check = null, cancel = '' }) {
+  /**
+   * #337 Part B (Management, 5 Dec 2026): a check's «فيها مشكلة» asks which pieces go back. The parts the two dialogs
+   * share (A in «عند المطابع والورش», B in a work plan's part): the pieces field (nothing chosen at first), «على حساب مين؟»
+   * with that job's own printer or workshop, and Management's charge line (only with the pieces field). Returns
+   * { fields, ready, pick(v), check(v, reasonText) }: `fields` go after the dialog's reason; `check` says the reason's
+   * sentence first, then remake.pickOne, and puts the focus on the first field that fails.
+   *   lines: the job's pieceLines (null: one piece or one pack); remade: limited to a remake's pieces; hint: remake.whichHint;
+   *   house, noBlank: for paysField; cost(pieces, pays): the server's { amount, price, count, noPrice } (POST …/remake-cost).
+   */
+  function remakeCheckParts({ lines = null, remade = false, hint = true, house = '', noBlank = false, cost = null, ticks = null } = {}) {
+    const P2 = window.AskPieces;
+    // (#337 R2: `ticks` { kind, rows }: a names list or a photo set gets the tick list instead of the counters.)
+    const tickUse = Boolean(ticks && Array.isArray(ticks.rows) && ticks.rows.length && P2 && P2.buildTicks);
+    const use = tickUse || Boolean(Array.isArray(lines) && lines.length && P2);
+    const packs = !tickUse && use && lines.every((l) => l.pack);
+    const fields = [];
+    if (tickUse) {
+      fields.push({ key: 'pieces', type: 'pieces', opts: {
+        kind: ticks.kind, rows: ticks.rows, ticks: {}, legend: t(ticks.kind === 'names' ? 'ticks.remakeWhichNames' : 'ticks.remakeWhichPhotos'), hints: hint ? [t('remake.whichHint')] : [],
+        ...(remade ? { total: (n, all, words) => (n === 1 && all === 1 ? t('remake.totalRemade.oneOfOne') : t('remake.totalRemade', { pieces: words, of: POD.num(all) })) } : {}),
+      } });
+    } else if (use) {
+      fields.push({
+        key: 'pieces', type: 'pieces',
+        opts: {
+          lines, counts: {}, head: true,
+          legend: t(packs ? 'remake.whichPacks' : 'remake.which'), hints: hint ? [t(packs ? 'remake.packsOnly' : 'remake.whichHint')] : [],
+          total: (k, all) => (k ? t(remade ? 'remake.totalRemade' : 'remake.total', { pieces: P2.count(k, packs), of: POD.num(all) }) : t('remake.none', { of: packs ? POD.num(all) : P2.count(all, false) })),
+        },
+      });
+    }
+    fields.push(paysField(house, { noBlank }));
+    if (use && role === 'owner' && cost) fields.push({ key: 'cost', type: 'line', cls: 'na-note', text: '', hidden: true });
+    let dlgNow = null;
+    let timer = null;
+    let seq = 0;
+    const ready = (dlg, w) => {
+      dlgNow = dlg;
+      const pw = w.pieces;
+      const costEl = dlg.querySelector('[data-ask-line="cost"]');
+      if (!pw || !costEl) return;
+      const paint = () => {
+        const k = tickUse ? pw.ticked() : pw.total();
+        const payUs = (dlg.querySelector('[name="pays"]:checked') || {}).value === 'us';
+        if (!k) { costEl.hidden = true; return; }
+        costEl.hidden = false;
+        if (!payUs) { costEl.textContent = t(`remake.cost.house.${P2.form(k)}`, { house: house || t('house.paysHouseAny') }); return; }
+        costEl.textContent = t('remake.costing');
+        clearTimeout(timer);
+        const mine = ++seq;
+        timer = setTimeout(async () => {
+          try {
+            const r = await cost(pw.pieces());
+            if (mine !== seq) return;
+            costEl.textContent = r.noPrice ? t('remake.cost.noPrice', { house: house || t('house.paysHouseAny') }) : t('remake.cost.us', { amount: money(r.amount), n: POD.num(r.count), price: money(r.price) });
+          } catch (e) { if (mine === seq) costEl.hidden = true; }
+        }, 250);
+      };
+      dlg.addEventListener('ap-change', paint);
+      dlg.addEventListener('change', paint);
+      paint();
+    };
+    const check = (v, reasonBad) => {
+      const none = use && !(v.pieces && v.pieces.length);
+      const said = [reasonBad || '', none ? t(tickUse ? (ticks.kind === 'names' ? 'ticks.pickNames' : 'ticks.pickPhotos') : 'remake.pickOne') : ''].filter(Boolean).join(' ');
+      if (said && dlgNow) {
+        // (The focus on the first field that fails: the reason, else the first «+».)
+        const first = reasonBad ? dlgNow.querySelector('textarea, input[type="text"]:not(.ap-search input)') : dlgNow.querySelector('.ap-search input, .ap-tick input, [data-ap-more]:not(:disabled)');
+        if (first) setTimeout(() => first.focus(), 0);
+        const ap = dlgNow.querySelector('.ask-pieces');
+        if (ap) ap.classList.toggle('has-error', none);
+      }
+      return said;
+    };
+    const pick = (v) => (use && v.pieces && v.pieces.length ? v.pieces : null);
+    // (What the request carries: redoPieces, or R2's redoRows / redoPrints.)
+    const body = (v) => { const pk = pick(v); return !pk ? {} : tickUse ? (ticks.kind === 'names' ? { redoRows: pk } : { redoPrints: pk }) : { redoPieces: pk }; };
+    return { fields, ready, check, pick, body, use, tickKind: tickUse ? ticks.kind : null };
+  }
+  /**
+   * (#337: two more field types: `pieces`, the stepper field «أنهي قطع؟» (public/js/ask-pieces.js; `f.opts` its options; its
+   * value is the pick [{ key, qty }]; the dialog then keeps to the screen, `pieces-fit`), and `line`, a fixed line of text
+   * (`f.text`, `f.cls`; `f.hidden`) a caller may change while the dialog is open. `ready(dlg, widgets)` runs once it is open.)
+   */
+  function askForm({ title, note = '', fields, ok, danger = false, check = null, cancel = '', ready = null }) {
     return new Promise((resolve) => {
       const dlg = document.createElement('dialog');
       dlg.className = 'ask-form';
+      const widgets = {};
       dlg.innerHTML = `<form method="dialog">
         <h3>${esc(title)}</h3>${note ? `<p class="muted">${esc(note)}</p>` : ''}
-        ${fields.map((f, i) => (f.type === 'radio' ? `<fieldset class="field ask-radios"><legend>${esc(f.label)}</legend>${(f.options || []).map((x, k) => `<label class="check ask-radio" for="askf-${i}-${k}"><input id="askf-${i}-${k}" name="${esc(f.key)}" type="radio" value="${esc(x.value)}"${x.value === f.value ? ' checked' : ''}> <span>${esc(x.label)}</span></label>`).join('')}</fieldset>`
+        ${fields.map((f, i) => (f.type === 'pieces' ? `<div data-ask-slot="${i}"></div>`
+          : f.type === 'line' ? `<p class="${esc(f.cls || 'na-note')}" data-ask-line="${esc(f.key)}"${f.hidden || !f.text ? ' hidden' : ''}>${esc(f.text || '')}</p>`
+          : f.type === 'radio' ? `<fieldset class="field ask-radios"><legend>${esc(f.label)}</legend>${(f.options || []).map((x, k) => `<label class="check ask-radio" for="askf-${i}-${k}"><input id="askf-${i}-${k}" name="${esc(f.key)}" type="radio" value="${esc(x.value)}"${x.value === f.value ? ' checked' : ''}> <span>${esc(x.label)}</span></label>`).join('')}</fieldset>`
           : f.type === 'check' ? `<label class="check ask-check" for="askf-${i}"><input id="askf-${i}" name="${esc(f.key)}" type="checkbox"${f.value === true ? ' checked' : ''}> <span>${esc(f.label)}</span></label>` : `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'select'
           ? `<select id="askf-${i}" name="${esc(f.key)}">${(f.options || []).map((x) => `<option value="${esc(x.value)}"${x.value === f.value ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>`
           : f.type === 'textarea'
@@ -3272,13 +3429,21 @@
         <p class="ask-form-msg small" role="alert" hidden></p>
         <div class="row ask-form-btns"><button class="btn ${danger ? 'btn-danger ask-danger' : 'btn-primary'}" value="ok" type="submit">${esc(ok)}</button><button class="btn" value="cancel" type="button" data-ask-close>${esc(cancel || t('me.cancel'))}</button></div>
       </form>`;
+      fields.forEach((f, i) => {
+        if (f.type !== 'pieces' || !window.AskPieces) return;
+        // (#337 R2: `opts.kind` 'names' | 'photos': the tick list in the same field.)
+        const w = (f.opts || {}).kind && AskPieces.buildTicks ? AskPieces.buildTicks(f.opts) : AskPieces.build(f.opts || {});
+        widgets[f.key] = w;
+        dlg.querySelector(`[data-ask-slot="${i}"]`).replaceWith(w.el);
+        AskPieces.fit(dlg);
+      });
       document.body.appendChild(dlg);
       const done = (v) => { dlg.close(); dlg.remove(); resolve(v); };
       dlg.querySelector('[data-ask-close]').addEventListener('click', () => done(null));
       dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
       dlg.querySelector('form').addEventListener('submit', (e) => {
         e.preventDefault();
-        const v = Object.fromEntries(fields.map((f) => { const el = dlg.querySelector(f.type === 'radio' ? `[name="${CSS.escape(f.key)}"]:checked` : `[name="${CSS.escape(f.key)}"]`); return [f.key, f.type === 'check' ? el.checked : f.type === 'radio' ? (el ? el.value : '') : el.value.trim()]; }));
+        const v = Object.fromEntries(fields.filter((f) => f.type !== 'line').map((f) => { if (f.type === 'pieces') return [f.key, widgets[f.key] ? widgets[f.key].pieces() : []]; const el = dlg.querySelector(f.type === 'radio' ? `[name="${CSS.escape(f.key)}"]:checked` : `[name="${CSS.escape(f.key)}"]`); return [f.key, f.type === 'check' ? el.checked : f.type === 'radio' ? (el ? el.value : '') : el.value.trim()]; }));
         const bad = check ? check(v) : '';
         if (bad) { const m = dlg.querySelector('.ask-form-msg'); m.textContent = bad; m.hidden = false; return; }
         done(v);
@@ -3286,6 +3451,8 @@
       dlg.showModal();
       const first = dlg.querySelector('input, textarea');
       if (first) first.focus();
+      Object.values(widgets).forEach((w) => w.reveal());
+      if (ready) ready(dlg, widgets);
     });
   }
   /**
@@ -3339,8 +3506,15 @@
     if (!list.length) return '';
     const work = can('orders.work') && !o.cancelled;
     const stateText = (a) => (a.state === 'shipped' ? t('again.shipped', { date: POD.date(a.shippedAt) }) : t(a.state === 'ready' ? 'again.ready' : 'again.making'));
-    return `<div class="notice again-box" data-again-box><strong>${esc(t('again.title'))}</strong>${list.map((i) => `
-        <div class="again-row" data-again="${esc(i.id)}"><span><bdi>${esc(tr(i.productName))}</bdi>: ${esc(stateText(i.again))}${i.again.trackingNumber ? ` <span class="muted small" dir="ltr">${esc(i.again.trackingNumber)}</span>` : ''}</span>
+    // (#337: the remade pieces in brackets after the item's name; «القطع الجديدة» when more than one.)
+    const many = list.some((i) => (Number(i.again.count) || 1) > 1);
+    // (#337 R2: the remade names, or the photos as «الصور ٧، ١٢».)
+    const piecesOf = (i) => (!window.AskPieces ? ''
+      : Array.isArray(i.again.rows) && i.again.rows.length && AskPieces.namesList ? ` (${AskPieces.namesList(i.again.rows, 3)})`
+        : Array.isArray(i.again.prints) && i.again.prints.length && AskPieces.photosList ? ` (${AskPieces.photosList(i.again.prints)})`
+          : Array.isArray(i.again.pieces) && i.again.pieces.length ? ` (${AskPieces.listText(i.again.pieces)})` : '');
+    return `<div class="notice again-box" data-again-box><strong>${esc(t(many ? 'again.titleMany' : 'again.title'))}</strong>${list.map((i) => `
+        <div class="again-row" data-again="${esc(i.id)}"><span><bdi>${esc(tr(i.productName) + piecesOf(i))}</bdi>: ${esc(stateText(i.again))}${i.again.trackingNumber ? ` <span class="muted small" dir="ltr">${esc(i.again.trackingNumber)}</span>` : ''}</span>
         ${work && i.again.state === 'ready' ? `<button class="btn btn-sm btn-primary" type="button" data-again-ship="${esc(i.id)}" data-order="${esc(o.id)}">${esc(t('again.ship'))}</button>` : ''}
         ${work && i.again.state === 'shipped' ? `<button class="btn btn-sm" type="button" data-again-deliver="${esc(i.id)}" data-order="${esc(o.id)}">${esc(t('again.deliver'))}</button>` : ''}</div>`).join('')}
       </div>`;
@@ -5374,11 +5548,51 @@
     let redoPays = '';
     if (btn.dataset.redo) {
       const it = itemById(btn.dataset.item);
-      const got = await askForm({ title: t('house.redoAsk', { house: it && it.house && it.house.houseName ? inBrackets(it.house.houseName) : '' }).trim(), fields: [{ key: 'reason', label: t('house.redoWhy'), type: 'textarea' }, paysField((it && it.house && it.house.houseName) || '')], ok: t('house.redo'),
-        check: (v) => (v.reason ? '' : t('house.redoNeed')) });
+      delete btn.dataset.redoPieces;
+      // #337 (R1, part 10): which pieces are made again: every line of the item at a first making, each up to its count;
+      // a remake found faulty again: only its remade lines, each up to its remade count. All rows start at 0.
+      const pi = it && redoPiecesInfo(it);
+      const rows = it && window.AskPieces ? (pi ? pi.lines.map((l) => ({ ...l, of: l.qty })) : it.pieceLines) : null;
+      const packs = Boolean(rows && rows.every((l) => l.pack));
+      const fields = [{ key: 'reason', label: t('house.redoWhy'), type: 'textarea' }];
+      // #337 R2 (part 9): a names list or a photo set: the tick list, nothing ticked; a remake found faulty again: only its own
+      // names or photos (a photo up to its remade copies). A photo ticked here starts at 1 copy.
+      const tkind = it && window.AskPieces && AskPieces.buildTicks ? it.ticksKind || null : null;
+      let tRows = null;
+      const remadeT = Boolean(it && it.redo && (it.redo.rows || it.redo.prints));
+      if (tkind === 'names') {
+        try {
+          const all = (await adminApi(`/api/admin/items/${encodeURIComponent(it.id)}/names`)).rows || [];
+          const only = remadeT && it.redo.rows ? new Set(it.redo.rows.map((x) => x.i)) : null;
+          tRows = all.filter((x) => !only || only.has(x.i)).map((x) => ({ key: x.i, name: x.name, no: x.i + 1, details: [x.size, x.color].filter(Boolean).join(POD.lang === 'ar' ? '، ' : ' · '), cells: x.cells || [], pack: it.size && it.size.pack ? tr(it.size.label) : null }));
+        } catch (e) { tRows = null; }
+      } else if (tkind === 'photos') {
+        const lim = remadeT && it.redo.prints ? new Map(it.redo.prints.map((x) => [Number(x.n), Number(x.copies) || 1])) : null;
+        tRows = (it.photos || []).filter((ph) => !lim || lim.has(Number(ph.n))).map((ph) => ({ key: ph.n, n: ph.n, size: tr(ph.size && ph.size.label), copies: lim ? lim.get(Number(ph.n)) : Number(ph.copies) || 1, thumb: it.designId ? `/files/designs/${encodeURIComponent(it.designId)}/photos/${ph.n}.jpg` : null }));
+      }
+      if (tkind && tRows && tRows.length) {
+        fields.push({ key: 'ticks', type: 'pieces', opts: {
+          kind: tkind, rows: tRows, ticks: {}, legend: t(tkind === 'names' ? 'ticks.remakeWhichNames' : 'ticks.remakeWhichPhotos'), hints: [t('remake.whichHint')],
+          ...(remadeT ? { total: (n, all, words) => (n === 1 && all === 1 ? t('remake.totalRemade.oneOfOne') : t('remake.totalRemade', { pieces: words, of: POD.num(all) })) } : {}),
+        } });
+      } else if (tkind && !tRows) {
+        fields.push({ key: 'gone', type: 'line', cls: 'notice warn small', text: t('remake.namesGone') });
+      }
+      if (!tkind && rows && rows.length) {
+        fields.push({ key: 'pieces', type: 'pieces', opts: {
+          lines: rows, head: true, legend: t(packs ? 'remake.whichPacks' : 'remake.which'), hints: [t(packs ? 'remake.packsOnly' : 'remake.whichHint')],
+          total: (k, all) => (pi ? (k === 1 && all === 1 ? t('remake.totalRemade.oneOfOne') : t('remake.totalRemade', { pieces: AskPieces.count(k, packs), of: POD.num(all) })) : k ? t('remake.total', { pieces: AskPieces.count(k, packs), of: POD.num(all) }) : t('remake.none', { of: AskPieces.count(all, packs) })),
+        } });
+      }
+      fields.push(paysField((it && it.house && it.house.houseName) || '', { noBlank: it && it.blanksOurs === false }));
+      const got = await askForm({ title: t('house.redoAsk', { house: it && it.house && it.house.houseName ? inBrackets(it.house.houseName) : '' }).trim(), fields, ok: t('house.redo'),
+        check: (v) => (!v.reason ? t('house.redoNeed') : tkind && !tRows ? t('remake.namesGone') : tkind && tRows && tRows.length && !(v.ticks && v.ticks.length) ? t(tkind === 'names' ? 'ticks.pickNames' : 'ticks.pickPhotos') : !tkind && rows && rows.length && !(v.pieces && v.pieces.length) ? t('remake.pickOne') : '') });
       if (!got) return;
       redoReason = got.reason;
       redoPays = got.pays === 'us' ? 'us' : 'house';
+      if (got.pieces && got.pieces.length) btn.dataset.redoPieces = JSON.stringify(got.pieces);
+      delete btn.dataset.redoTicks;
+      if (got.ticks && got.ticks.length) btn.dataset.redoTicks = JSON.stringify(tkind === 'names' ? { redoRows: got.ticks } : { redoPrints: got.ticks });
     }
     btn.disabled = true;
     try {
@@ -5389,7 +5603,7 @@
       const got = await adminApi('/api/admin/items/' + encodeURIComponent(itemId), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang },
-        body: JSON.stringify({ status: to, ...(shown && shown.status ? { from: shown.status } : {}), ...(redoReason ? { redoReason, redoPays } : {}) }),
+        body: JSON.stringify({ status: to, ...(shown && shown.status ? { from: shown.status } : {}), ...(redoReason ? { redoReason, redoPays } : {}), ...(redoReason && btn.dataset.redoPieces ? { redoPieces: JSON.parse(btn.dataset.redoPieces) } : {}), ...(redoReason && btn.dataset.redoTicks ? JSON.parse(btn.dataset.redoTicks) : {}) }),
       });
       // Said, with the way back (the row vanished into another list with no word: admin review A6, QA #43).
       // Finished: where to put it and how far its order is (QA #42).
@@ -5429,7 +5643,7 @@
     });
   }
   // Customers' problem reports (Get help): its own file, the same dialogs and toasts.
-  if (window.AdminHouseJobs) AdminHouseJobs.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), refresh: () => refresh() });
+  if (window.AdminHouseJobs) AdminHouseJobs.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), refresh: () => refresh(), remakeParts: remakeCheckParts }); // (#337 Part B)
   if (window.AdminStats) AdminStats.init({ api: adminApi, toast, can, go: (g) => goTo(g) });
   // acct: «الدفاتر», the second row of tabs inside «الحسابات» (Management's plan, 1 Dec 2026, #142).
   if (window.AdminBooks) AdminBooks.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(g), sentForApproval }); // acct:
@@ -5437,7 +5651,7 @@
   if (window.AdminWarehouse) AdminWarehouse.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), sentForApproval }); // wh:
   // «التسويق» (#139, stage 1).
   if (window.AdminMarketing) AdminMarketing.init({ api: adminApi, toast, can, go: (g) => goTo(g) });
-  if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), paysField });
+  if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), paysField, role: () => role, money }); // (#337: who sees the charge, and its amount)
   if (window.AdminGifts) AdminGifts.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
   // ("Find it in Ready designs" only for those who see that tab.)
   AdminRights.init({ api: adminApi, library: () => can('library.view'), goToDesign: (id, o) => (can('library.view') ? AdminLibrary.goToDesign(id, o) : undefined) });

@@ -541,7 +541,7 @@ body.na #tab-queue .queue-row.has-tick { grid-template-columns: 44px auto minmax
   .q-pickbar .btn { flex: 1 1 0; min-height: 44px; padding-inline: 10px; }
 }
 /* The rows' buttons in «مستني يتبعت»: the dashboard's focus ring (2 px accent, offset 2), as the tick beside them. */
-body.na #tab-queue .queue-row .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+body.na #tab-queue .queue-row .btn:focus-visible, body.na #tab-queue .queue-row .link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } /* (#282 re-test: the order number's link too) */
 
 /* #329 (Management's yes, 5 Dec 2026). R2: the single panel says why it opened alone. (R3a's held button went with
    #286 S1: pieces of several orders are sent together.) */
@@ -557,3 +557,9 @@ body.na #tab-queue .queue-row .btn:focus-visible { outline: 2px solid var(--acce
 .house-takes .check-chip:has(input:checked) { border-color: #171a21; background: #f4f5f7; }
 .house-takes .check-chip:has(input:checked)::before { background: #171a21 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3C/svg%3E") center / 14px no-repeat; border-color: #171a21; }
 .house-takes .check-chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* #370: after a send on a phone, the message «اتفتح واتساب برسالة…» takes its own full line under the buttons, and
+   «افتح واتساب تاني» stays on one line. */
+@media (max-width: 600px) {
+  .send-panel .send-msg { flex-basis: 100%; }
+  .send-panel .send-msg .btn, .send-panel .send-msg a.btn { white-space: nowrap; }
+}

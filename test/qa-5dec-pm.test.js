@@ -110,7 +110,8 @@ test('#326, #332, #331, #334, #335: a delivered order\'s piece made again, from 
   assert.match(words, /: خلص/);
   // Delivered, then «اعملها تاني» from a customer's report, pressed in Arabic.
   assert.strictEqual((await admin(`/api/admin/orders/${order.id}/shipment`, 'PATCH', { courier: 'Bosta', trackingNumber: 'T1', delivered: true })).status, 200);
-  const r = await admin(`/api/admin/items/${itemId}`, 'PATCH', { status: 'queued', redoReason: 'وصلت مكسورة أو فيها عيب: قميص أسود M فيه خرم', redoKind: 'damaged', redoNote: 'قميص أسود M فيه خرم', redoPays: 'house' });
+  // (#337: an item of several pieces says which are made again; here all 5, the whole item as before.)
+  const r = await admin(`/api/admin/items/${itemId}`, 'PATCH', { status: 'queued', redoReason: 'وصلت مكسورة أو فيها عيب: قميص أسود M فيه خرم', redoKind: 'damaged', redoNote: 'قميص أسود M فيه خرم', redoPays: 'house', redoPieces: [{ key: 0, qty: 2 }, { key: 1, qty: 3 }] });
   assert.strictEqual(r.status, 200, r.text);
   let it = (await admin('/api/admin/orders')).json.orders.find((o) => o.id === order.id).items[0];
   assert.deepStrictEqual([it.redo.kind, it.redo.note], ['damaged', 'قميص أسود M فيه خرم']);

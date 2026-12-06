@@ -564,7 +564,7 @@ test('the page: in-page dialogs only, no browser boxes; everything shown is esca
   // A refund waiting for Management (202) doesn't solve the report; the screen is drawn before the toast.
   const act = SRC.slice(SRC.indexOf('async function act('), SRC.indexOf('async function sendReply('));
   assert.match(act, /if \(!pending\(e\)\) failed = /);
-  assert.ok(act.indexOf('render({ force: true })') < act.indexOf('if (ok) toast(t(done))') && act.indexOf('render({ force: true })') < act.indexOf("toast(failed, 'error')"), 'redraw first, then the toast');
+  assert.ok(act.indexOf('render({ force: true })') < act.indexOf('if (ok) toast(') && act.indexOf('render({ force: true })') < act.indexOf("toast(failed, 'error')"), 'redraw first, then the toast');
   const refund = SRC.slice(SRC.indexOf('async function refund()'), SRC.indexOf('function dressCloseDialog()'));
   assert.ok(refund.length > 500 && refund.length < 4000);
   assert.ok(refund.indexOf("/refunds`, 'POST'") < refund.indexOf("resolution: 'refunded'"), 'the report is solved only after the refund is saved');

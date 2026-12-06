@@ -168,6 +168,7 @@ const ROUTES = {
   'GET /api/admin/gifts/estimate': { perm: 'owner-only' },
   // Customers' problem reports (Get help, owner's option B, 29 Nov): seen with the orders, answered by those who work them.
   'GET /api/admin/problems': { perm: 'orders.view' },
+  'GET /api/admin/items/:itemId/names': { perm: 'orders.view' }, // (#337 R2: an item's names list, for the remake's step and the check)
   'GET /api/admin/orders/:orderId/problems/:pid/photos/:n': { perm: 'orders.view' },
   'PATCH /api/admin/orders/:orderId/problems/:pid': { perm: 'orders.work', limit: '4kb', label: L('Customer problem', 'مشكلة عميل') },
   'PATCH /api/admin/orders/:orderId/payment': { perm: 'payments', approve: true, label: L('Payment status', 'حالة الدفع') },
@@ -206,7 +207,7 @@ const ROUTES = {
   'GET /api/admin/stats/houses/:houseId': { perm: 'orders.view' },
   // A job split between printers and workshops, by parts and steps (Management, 30 Nov).
   'PUT /api/admin/items/:itemId/plan': { perm: 'production', limit: '16kb', label: L('Work plan of a job (parts and steps)', 'خطة شغل (دفعات ومراحل)') },
-  'POST /api/admin/items/:itemId/jobs/:jobId/check': { perm: 'production', limit: '2kb', label: L('Checked a part back from a printer or workshop', 'فحص دفعة رجعت من المطبعة/الورشة') }, // (Finance reads it too, with the costs)
+  'POST /api/admin/items/:itemId/jobs/:jobId/check': { perm: 'production', limit: '8kb', label: L('Checked a part back from a printer or workshop', 'فحص دفعة رجعت من المطبعة/الورشة') }, // (Finance reads it too, with the costs)
   'POST /api/admin/items/:itemId/house-step': { perm: 'production', limit: '1kb', label: L('Step of a job at a printer or workshop', 'مرحلة شغل عند المطبعة/الورشة') },
   'POST /api/admin/items/:itemId/house-plan': { perm: 'production', limit: '1kb', label: L('Ready date or sample of a job at a printer or workshop', 'معاد أو عينة شغل عند المطبعة/الورشة') },
   'POST /api/admin/items/:itemId/house-note': { perm: 'production', limit: '4kb', label: L('Note on a job at a printer or workshop', 'ملاحظة على شغل عند المطبعة/الورشة') },

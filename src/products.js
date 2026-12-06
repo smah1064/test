@@ -1069,25 +1069,6 @@ const PAPER_FINISH = [
  */
 const BIZCARD_PAPERS = [...PAPER_FINISH];
 
-// 3D raised gloss («لمعة بارزة 3D», #306): one option for the products that take it; the rules are in public/js/gloss-rules.js. // ed: raised gloss (#306)
-// Built switched off (src/gloss.js): with the switch off no page gets this option and the server refuses it. // ed: raised gloss (#306)
-// The prices are sample prices from the #306 pictures, not real: Management sets them from the printer's quote before go-live. // ed: raised gloss (#306)
-// A price is per pack, like lamination; a chip's price is the TOTAL for what it covers (both sides = both sides together). // ed: raised gloss (#306)
-const glossOption = (choices) => ({ // ed: raised gloss (#306)
-  id: 'gloss', // ed: raised gloss (#306)
-  name: t('3D raised gloss', 'لمعة بارزة 3D'), // ed: raised gloss (#306)
-  nameSub: t('Raised spot UV', 'سبوت يو في بارز'), // ed: raised gloss (#306)
-  help: t('A clear raised shine you can feel, only on the parts you choose: a name, a logo or a border.', 'لمعة شفافة بارزة بتحسّها بإيدك، على الأجزاء اللي تختارها بس: اسم أو لوجو أو إطار.'), // ed: raised gloss (#306)
-  choices: [{ id: 'none', name: t('No gloss', 'من غير لمعة'), price: 0 }, ...choices], // ed: raised gloss (#306)
-}); // ed: raised gloss (#306)
-const GLOSS_BIZCARDS = glossOption([ // ed: raised gloss (#306)
-  { id: 'front', name: t('Front', 'الأمام'), price: { 100: 180, 200: 300, 300: 420, 500: 600, 1000: 1000 } }, // ed: raised gloss (#306)
-  { id: 'both', name: t('Both sides', 'الوجهين'), price: { 100: 230, 200: 390, 300: 546, 500: 780, 1000: 1300 } }, // ed: raised gloss (#306)
-]); // ed: raised gloss (#306)
-const GLOSS_FOLDEDCARDS = glossOption([ // ed: raised gloss (#306)
-  { id: 'cover', name: t('Cover', 'الغلاف'), price: { 1: 40, 10: 60, 25: 90, 50: 150, 100: 250 } }, // ed: raised gloss (#306)
-]); // ed: raised gloss (#306)
-
 PRODUCTS.push(
   {
     id: 'bizcards',
@@ -1098,9 +1079,8 @@ PRODUCTS.push(
     extraSidePrice: 50,
     colorLabel: t('Paper', 'الورق'),
     colors: BIZCARD_PAPERS,
-    raisedGloss: true, // ed: raised gloss (#306): marks a product that takes gloss (src/gloss.js hides the option while the switch is off)
     // Cellophane lamination (سلوفان) on both sides: priced per pack, so it grows with the number of cards.
-    options: [GLOSS_BIZCARDS, { // ed: raised gloss (#306): the gloss row sits above lamination (build file, point 1)
+    options: [{ // ed: #340: no gloss option on business cards (Management 5 Dec 2026: finishes only on letterheads and folders)
       id: 'lamination',
       name: t('Lamination', 'سلوفان'),
       help: t('A thin film over the print that protects the cards and makes them feel stronger.', 'طبقة رقيقة فوق الطباعة بتحمي الكروت وبتخليها أتقل في الإيد.'),
@@ -2163,8 +2143,7 @@ PRODUCTS.push(
   {
     id: 'foldedcards',
     category: 'occasions',
-    raisedGloss: true, // ed: raised gloss (#306): marks a product that takes gloss (see bizcards)
-    options: [FOLD_OPTION, GLOSS_FOLDEDCARDS], // ed: raised gloss (#306): gloss after the fold option; the Cover is the only side with gloss
+    options: [FOLD_OPTION], // ed: #340: no gloss option on folded cards (Management 5 Dec 2026: finishes only on letterheads and folders)
     name: t('Folded Cards Printed Inside (packs)', 'كروت مطوية مطبوعة من جوه (باكتات)'),
     description: t('A5 cards folded to A6 (10.5 × 14.8 cm) on 300 gsm card, printed on the cover and on the inside page for your message, with white envelopes. For thank-you notes, Eid and wedding cards and company greetings. Printing inside costs nothing extra.', 'كروت A5 بتتطوي A6 (10.5 × 14.8 سم) على كارت 300 جرام، مطبوعة على الغلاف وعلى الصفحة اللي جوه لرسالتك، ومعاها ظروف بيضاء. لكروت الشكر وتهاني العيد والأفراح وتهاني الشركات. طباعة الجوه من غير أي زيادة.'),
     basePrice: 280,
@@ -4173,8 +4152,6 @@ function optionsPrice(product, options, sizeId) {
     const chosen = options[opt.id];
     const choice = chosen && opt.choices.find((c) => c.id === chosen.id);
     if (!choice) continue;
-    // Matte lamination is included in a gloss price: not added again. // ed: raised gloss (#306, owner's pictures: base + gloss price only)
-    if (opt.id === 'lamination' && options.gloss && options.gloss.id !== 'none' && product.raisedGloss) continue; // ed: raised gloss (#306, build file "Price rules"): matte lamination is inside the gloss price
     sum += typeof choice.price === 'number' ? choice.price : (choice.price && choice.price[sizeId]) || 0;
   }
   return sum;

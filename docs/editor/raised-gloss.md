@@ -4,7 +4,14 @@ A clear, raised shine you can feel (raised spot UV), on the parts of a card the 
 border. Built by the «editor» chat from the approved build file on #306 ("Approved design for #306…", 5 Dec 2026),
 with the owner's decisions in the two comments before it. Build request: #307.
 
-**State: built switched off for customers.** No printer in Egypt is confirmed to make it yet (the research on #306).
+> **Replaced by the finishes (#340), 6 Dec 2026.** Raised gloss is now one of the finishes on letterheads and folders,
+> with spot UV, raised foil and hot foil: read [finishes.md](finishes.md). The engine described below (the layer, the
+> tint, the meter, the zones, the checks, the masks, the preview and the proof) is the finishes' engine, now reading
+> `product.finishes` (F1–F2). What this note says about the `gloss` option, the business and folded cards, the
+> test-only products, `RAISED_GLOSS` / `raisedGloss`, `gloss: true` / `glossOnly: true`, the `gloss-<side>` layer and
+> `proof.gloss` no longer exists. Kept for its history and for the reasons behind the engine.
+
+**State (before #340): built switched off for customers.** No printer in Egypt is confirmed to make it yet (the research on #306).
 Management decides when it goes live; until then customers see nothing of it and the server refuses it.
 
 **Since 5 Dec 2026 no product offers it** (the owner's finishes rule, #339: see the next section). Business and folded

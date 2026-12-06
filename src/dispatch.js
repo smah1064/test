@@ -35,7 +35,7 @@ const pick = (v, lang) => {
 
 // ---------- Signed download links ----------
 const b64 = (buf) => Buffer.from(buf).toString('base64url');
-function signLink(key, { designId, side, format, rows = null, days = LINK_DAYS, film = null }) {
+function signLink(key, { designId, side, format, rows = null, days = LINK_DAYS, film = null, pick = null }) {
   const exp = Math.floor(Date.now() / 1000) + days * 86400;
   // (A DTF film sent to a printer (#240): its own file, `F12`, not a design's.)
   if (film) {
@@ -43,7 +43,8 @@ function signLink(key, { designId, side, format, rows = null, days = LINK_DAYS, 
     return { token: `${fb}.${b64(crypto.createHmac('sha256', key).update(fb).digest()).slice(0, 32)}`, expires: new Date(exp * 1000).toISOString() };
   }
   // (`rows`: one part's names of a names list split between printers, #119: [from, to].)
-  const body = b64(JSON.stringify({ d: designId, s: side, f: format, e: exp, ...(rows ? { r: [rows.from, rows.to] } : {}) }));
+  // (`pick`: a remake's own file, #337 R2: the key of the ZIP of the remade photos only.)
+  const body = b64(JSON.stringify({ d: designId, s: side, f: format, e: exp, ...(rows ? { r: [rows.from, rows.to] } : {}), ...(pick ? { k: String(pick) } : {}) }));
   const sig = b64(crypto.createHmac('sha256', key).update(body).digest()).slice(0, 32);
   return { token: `${body}.${sig}`, expires: new Date(exp * 1000).toISOString() };
 }
@@ -62,7 +63,7 @@ function readLink(key, token) {
   if (!p || typeof p.e !== 'number' || p.e * 1000 < Date.now()) return null;
   if (typeof p.fl === 'string' && /^F\d{1,7}$/.test(p.fl)) return { film: p.fl };
   const rows = Array.isArray(p.r) && p.r.length === 2 && p.r.every((n) => Number.isInteger(n) && n >= 0) && p.r[0] < p.r[1] ? { from: p.r[0], to: p.r[1] } : null;
-  return { designId: String(p.d), side: String(p.s), format: String(p.f), ...(rows ? { rows } : {}) };
+  return { designId: String(p.d), side: String(p.s), format: String(p.f), ...(rows ? { rows } : {}), ...(typeof p.k === 'string' && /^[a-f0-9]{12}$/.test(p.k) ? { pick: p.k } : {}) };
 }
 
 // ---------- Printing houses ----------
@@ -114,7 +115,7 @@ const T = {
     dir: 'ltr', hello: (n) => `Hello ${n},`, intro: 'Please print the following job for ebda3:',
     cm: 'cm', order: 'Order', product: 'Product', sku: 'Code', colour: 'Colour / size', method: 'Print method', sides: 'Print areas', qty: 'Quantity',
     threads: 'Thread colours, in sewing order', next: ' → ', options: 'Options',
-    gloss: '3D raised gloss (spot UV)', // ed: raised gloss (#306): the label of the printer's gloss line
+    gloss: 'Finishes (K100 masks)', // ed: #340: the label of the printer's finishes line
     mirror: 'Mirrored print', mirrored: 'YES: the file named "mirrored" is already mirrored, print it as it is (do not mirror again)',
     placement: (v) => `moved ${v} from the standard position, see the preview PDF`,
     note: 'Note', files: 'Files', attached: 'attached to this email', expires: (d) => `Download links work until ${d}.`,
@@ -123,6 +124,12 @@ const T = {
     sample: '🧪 Sample first: print ONE piece first and send us a photo of it. Print the rest only after we confirm.',
     due: (d) => `📅 Needed ready by: ${d}`,
     stage: (x) => `🔁 Step ${x.n} of ${x.of}: ${x.method}${x.part ? `, part ${x.part}` : ''}.${x.n > 1 ? ' The pieces come to you already made in the step before.' : ''}`,
+    // (#337 R3: a remake, only these pieces, why, and at whose cost.)
+    redo: (list) => `🔁 Remake of a job made before, not a new order.${list ? ' Only these pieces:' : ''}`,
+    redoWhy: (r) => `What was wrong: ${r}`, redoFree: 'At your cost, as agreed: no new charge.',
+    // (#337 R2: a names list or a photo set: only these names, or these photos.)
+    redoNames: (x) => `📋 Only these names are remade (${x.n} of ${x.of}): ${x.list.join(', ')}${x.more ? ` and ${x.more} more` : ''}.`,
+    redoPhotos: (x) => `📷 Only these photos are remade: ${x.list.map((p) => `${p.n} (${[p.size, p.copies > 1 ? `${p.copies} copies` : ''].filter(Boolean).join(', ')})`).join(', ')}.`,
     // (#286: one message for several pieces: the order said once, then each piece.)
     orderPieces: (o, n) => `*Order:* ${o} · ${n === 1 ? '1 piece' : `${n} pieces`}`,
     // (#286 S1: pieces of several orders in one message: the total first, then each order under its own line.)
@@ -134,7 +141,7 @@ const T = {
     dir: 'rtl', hello: (n) => `أهلًا ${n}،`, intro: 'من فضلك اطبعوا الشغل ده لـ إبداع:',
     cm: 'سم', order: 'الطلب', product: 'المنتج', sku: 'الكود', colour: 'اللون / المقاس', method: 'طريقة الطباعة', sides: 'أماكن الطباعة', qty: 'الكمية',
     threads: 'ألوان الخيط بترتيب التطريز', next: ' ← ', options: 'الاختيارات',
-    gloss: 'لمعة بارزة 3D (سبوت يو في)', // ed: raised gloss (#306): the label of the printer's gloss line
+    gloss: 'التشطيبات (ماسكات K100)', // ed: #340: the label of the printer's finishes line
     mirror: 'طباعة معكوسة', mirrored: 'أيوه: الملف اللي اسمه «mirrored» معكوس جاهز، اطبعوه زي ما هو (من غير عكس تاني)',
     placement: (v) => `متحرك ${v} عن المكان القياسي، شوف ملف المعاينة`,
     note: 'ملاحظة', files: 'الملفات', attached: 'مرفقة في الإيميل ده', expires: (d) => `روابط التحميل شغالة لحد ${d}.`,
@@ -143,6 +150,10 @@ const T = {
     sample: '🧪 عينة الأول: اطبعوا قطعة واحدة بس الأول وابعتولنا صورتها، والباقي يتطبع بعد ما نأكد عليكم.',
     due: (d) => `📅 مطلوب تبقى جاهزة يوم: ${d}`,
     stage: (x) => `🔁 المرحلة ${digits(x.n, 'ar')} من ${digits(x.of, 'ar')}: ${x.method}${x.part ? `، دفعة ${x.part}` : ''}.${x.n > 1 ? ' القطع جاية لكم معمولة من المرحلة اللي قبلها.' : ''}`,
+    redo: (list) => `🔁 إعادة لشغلانة اتعملت قبل كده، مش طلب جديد.${list ? ' القطع دي بس:' : ''}`,
+    redoWhy: (r) => `المشكلة: ${r}`, redoFree: 'على حسابكم زي ما اتفقنا: من غير حساب جديد.',
+    redoNames: (x) => `📋 الأسماء اللي تتعاد بس (${digits(x.n, 'ar')} من ${digits(x.of, 'ar')}): ${x.list.join('، ')}${x.more ? ` و${digits(x.more, 'ar')} كمان` : ''}.`,
+    redoPhotos: (x) => `📷 الصور اللي تتعاد بس: ${x.list.map((p) => `${digits(p.n, 'ar')} (${[p.size ? digits(p.size, 'ar') : '', p.copies > 1 ? arCopies(p.copies) : ''].filter(Boolean).join('، ')})`).join('، ')}.`,
     orderPieces: (o, n) => `*الطلب:* ${o}، ${arPieces(n)}`,
     ordersTotal: (p, m) => `*المجموع:* ${arPieces(p)} من ${m === 2 ? 'طلبين' : m <= 10 ? `${digits(m, 'ar')} طلبات` : `${digits(m, 'ar')} طلب`}`,
     pieceOf: (i, n, p) => `*القطعة ${digits(i, 'ar')} من ${digits(n, 'ar')}: ${p}*`,
@@ -205,6 +216,7 @@ const cm = (inches) => Math.round(inches * 2.54 * 10) / 10;
 /** Digits in the message language: Arabic-Indic in Arabic, Latin in English. */
 const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 /** «قطعة واحدة» «قطعتين» «٣ قطع» … «١١ قطعة». */
+const arCopies = (n) => (n === 1 ? 'نسخة واحدة' : n === 2 ? 'نسختين' : n <= 10 ? `${digits(n, 'ar')} نسخ` : `${digits(n, 'ar')} نسخة`);
 const arPieces = (n) => (n === 1 ? 'قطعة واحدة' : n === 2 ? 'قطعتين' : n <= 10 ? `${digits(n, 'ar')} قطع` : `${digits(n, 'ar')} قطعة`);
 const digits = (v, lang) => (lang === 'ar' ? String(v).replace(/\d/g, (d) => ARABIC_DIGITS[d]).replace(/(\S)\.(\S)/g, '$1٫$2') : String(v));
 /** A count with its thousands mark: «١٠٬٠٠٠» / "10,000" (QA #149: the printer read «١٠٠٠٠ نسخة»). */
@@ -354,7 +366,7 @@ function calendarSheetsText(productId, side, lang) {
  */
 function pagesText(item, design, lang) {
   const product = PRODUCTS.find((p) => p.id === (item.productId || design.productId));
-  const list = (design.sides || []).filter((s) => s.widthIn && s.process !== 'embroidery' && s.process !== 'spot-uv'); // ed: raised gloss (#306): a gloss mask is no print area
+  const list = (design.sides || []).filter((s) => s.widthIn && s.process !== 'embroidery' && s.process !== 'finish'); // ed: #340: a finish layer (process 'finish') is no print area
   if (list.length <= 4 && !(product && product.paged)) return '';
   const sizeId = item.size && (item.size.id || item.size);
   const z = product && product.paged ? (product.sizes || []).find((x) => x.id === sizeId) : null;
@@ -370,7 +382,7 @@ function jobLines(order, item, design, lang) {
   const t = T[lang];
   const sheets = calendarSheetsText(item.productId || design.productId, (design.sides || [])[0], lang) || pagesText(item, design, lang);
   const sides = sheets || (design.sides || [])
-    .filter((s) => s.widthIn && s.process !== 'spot-uv') // ed: raised gloss (#306): the masks are told in their own line
+    .filter((s) => s.widthIn && s.process !== 'finish') // ed: #340: the finish masks are told in their own line
     .map((s) => `${pick(s.name, lang)} ${digits(cm(s.widthIn), lang)} × ${digits(cm(s.heightIn), lang)} ${t.cm}${s.offsetCm ? ` (${t.placement(placement(s.offsetCm, lang))})` : ''}`)
     .join(' + ');
   return [
@@ -395,8 +407,21 @@ function jobLines(order, item, design, lang) {
   ].filter(([, v]) => v);
 }
 
+/**
+ * #337 (R3): a remake's lines for the maker: [before the job's lines, after them]. Free when the maker that made it pays and
+ * is the one it goes to (a different maker is charged as for any job).
+ */
+function remakeLines(item, house, lang) {
+  const r = item && item.remake;
+  if (!r) return { head: null, why: null, free: null };
+  const t = T[lang];
+  const free = r.pays !== 'us' && (!r.houseId || !house || r.houseId === house.id);
+  const ticks = r.names ? t.redoNames(r.names) : r.photos && r.photos.length ? t.redoPhotos({ list: r.photos }) : null;
+  return { head: t.redo(r.list && !ticks), ticks, why: r.why ? t.redoWhy(r.why) : null, free: free ? t.redoFree : null };
+}
 function whatsappText({ house, order, item, design, files, note, lang, expires, due, stage }) {
   const t = T[lang];
+  const rm = remakeLines(item, house, lang);
   return noDotByDigit([
     t.hello(house.name),
     t.intro,
@@ -407,7 +432,11 @@ function whatsappText({ house, order, item, design, files, note, lang, expires, 
     ...(due ? [`*${t.due(dayText(due, lang))}*`, ''] : []),
     // (One step of a job split between printers and workshops: which, Management 30 Nov.)
     ...(stage ? [`*${t.stage(stage)}*`, ...(stage.names ? [`*${t.names(stage.names)}*`] : []), ''] : []),
+    ...(rm.head ? [`*${rm.head}*`] : []),
     ...jobLines(order, item, design, lang).map(([k, v]) => `*${k}:* ${v}`),
+    ...(rm.ticks ? [`*${rm.ticks}*`] : []),
+    ...(rm.why ? [rm.why] : []),
+    ...(rm.free ? [`*${rm.free}*`] : []),
     ...(note ? ['', `*${t.note}:* ${note}`] : []),
     '',
     `*${t.files}:*`,
@@ -435,7 +464,9 @@ function whatsappTextMany({ house, order, pieces, note, lang, expires, due, need
   const block = (p, i) => [
     t.pieceOf(i + 1, n, pick(p.item.productName, lang)),
     ...(p.stage ? [`${t.stage(p.stage)}`, ...(p.stage.names ? [t.names(p.stage.names)] : [])] : []),
+    ...((rm) => (rm.head ? [`*${rm.head}*`] : []))(remakeLines(p.item, house, lang)), // (#337 R3: inside its own piece)
     ...jobLines(orderOf(p), p.item, p.design, lang).filter(([k]) => k !== t.order && k !== t.product).map(([k, v]) => `*${k}:* ${v}`),
+    ...((rm) => [...(rm.ticks ? [`*${rm.ticks}*`] : []), ...(rm.why ? [rm.why] : []), ...(rm.free ? [`*${rm.free}*`] : [])])(remakeLines(p.item, house, lang)),
     `*${t.files}:*`,
     ...p.files.map((f) => `• ${f.label}: ${f.url}`),
     '',
@@ -484,6 +515,7 @@ function whatsappTextMany({ house, order, pieces, note, lang, expires, due, need
 
 function emailBody({ house, order, item, design, files, note, lang, expires, attached, due, stage }) {
   const t = T[lang];
+  const rmE = remakeLines(item, house, lang); // (#337 R3: the same lines in the e-mail)
   const rows = jobLines(order, item, design, lang).map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#666">${esc(k)}</td><td style="padding:4px 0;font-weight:600">${esc(v)}</td></tr>`).join('');
   const list = files.map((f) => `<li style="margin:4px 0"><a href="${esc(f.url)}">${esc(f.label)}</a> <span style="color:#888">(${esc(f.name)})</span></li>`).join('');
   const html = `<div dir="${t.dir}" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#111">
@@ -493,7 +525,9 @@ ${wantsSample(item) ? `<p style="background:#e7f5ff;color:#0b4f71;padding:6px 10
 ${due ? `<p style="font-weight:700">${esc(t.due(dayText(due, lang)))}</p>` : ''}
 ${stage ? `<p style="font-weight:700">${esc(t.stage(stage))}</p>` : ''}
 ${stage && stage.names ? `<p style="font-weight:700">${esc(t.names(stage.names))}</p>` : ''}
+${rmE.head ? `<p style="font-weight:700">${esc(rmE.head)}</p>` : ''}
 <table style="border-collapse:collapse;margin:8px 0 14px">${rows}</table>
+${rmE.ticks ? `<p style="font-weight:700">${esc(rmE.ticks)}</p>` : ''}${rmE.why ? `<p>${esc(rmE.why)}</p>` : ''}${rmE.free ? `<p style="font-weight:700">${esc(rmE.free)}</p>` : ''}
 ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
 <p style="margin-bottom:4px"><strong>${esc(t.files)}</strong>${attached ? ` (${esc(t.attached)})` : ''}:</p><ul style="margin-top:0">${list}</ul>
 <p style="color:#666;font-size:13px">${esc(t.expires(dayText(expires.slice(0, 10), lang)))}</p><p>${esc(t.thanks)}</p></div>`;
@@ -503,7 +537,9 @@ ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
     ...(wantsSample(item) ? [t.sample, ''] : []),
     ...(due ? [t.due(dayText(due, lang)), ''] : []),
     ...(stage ? [t.stage(stage), ...(stage.names ? [t.names(stage.names)] : []), ''] : []),
+    ...(rmE.head ? [rmE.head] : []),
     ...jobLines(order, item, design, lang).map(([k, v]) => `${k}: ${v}`),
+    ...(rmE.ticks ? [rmE.ticks] : []), ...(rmE.why ? [rmE.why] : []), ...(rmE.free ? [rmE.free] : []),
     ...(note ? ['', `${t.note}: ${note}`] : []),
     '', `${t.files}${attached ? ` (${t.attached})` : ''}:`,
     ...files.map((f) => `- ${f.label}: ${f.url}`),

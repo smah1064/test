@@ -306,6 +306,10 @@ const MESSAGES = {
   etaBeforeOrder: { en: 'The expected delivery can\'t be before the order was placed ({date}).', ar: 'ميعاد التوصيل المتوقع مينفعش يكون قبل يوم الطلب ({date}).' },
   badOption: { en: 'That option isn\'t available for this product.', ar: 'الاختيار ده مش متاح للمنتج ده.' },
   // Finishes on letterheads and folders (#340, the UI/UX account's build file, part 9; Management's yes, 6 Dec 2026).
+  // #337 «اعملها تاني» by piece (Management, 5 Dec 2026; the UI/UX build note's words).
+  problemPieces: { en: 'Choose at least one piece.', ar: 'اختار قطعة واحدة على الأقل.' },
+  remakePieces: { en: 'Not made again: the pieces you chose don\'t match the order any more. Someone may have changed it or remade them meanwhile. Press “{button}” and choose again.', ar: 'ماتعملتش تاني: القطع اللي اخترتها مابقتش زي اللي في الطلب. ممكن حد عدّله أو عملها تاني في نفس الوقت. دوس «{button}» واختار من جديد.' },
+  remakeStillOut: { en: 'Not made again yet: other pieces of {name} are still being made again. When they are back and checked, press “{button}”.', ar: 'ماتعملتش تاني لسه: فيه قطع تانية من {name} لسه بتتعمل تاني. لما ترجع وتتفحص، دوس «{button}».' },
   // #352/#355 (Management, 6 Dec 2026): a laser design takes straight words only.
   vectorWordsOnly: { en: 'On this laser design you can add words only, in a straight line. Remove the pictures, shapes or curved words.', ar: 'على تصميم الليزر ده تقدر تضيف كلام بس، في سطر مستقيم. شيل الصور أو الأشكال أو الكلام المقوّس.' },
   finishMin: { en: 'Finishes are made from {n} copies up. Choose {n} or more, or remove the finishes.', ar: 'التشطيبات بتتعمل من {n} نسخة وطالع. اختار {n} أو أكتر، أو شيل التشطيبات.' },

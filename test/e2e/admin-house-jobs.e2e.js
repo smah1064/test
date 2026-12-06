@@ -20,6 +20,15 @@ const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab, switchLang } = require('./helpers');
 
+/** #337 Part B: «فيها مشكلة» asks which pieces when there are several: all of them, as the dialog did before. */
+async function pickAll(page) {
+  for (;;) {
+    const b = page.locator('dialog.ask-form[open] [data-ap-more]:not([disabled])');
+    if (!(await b.count())) break;
+    await b.first().click();
+  }
+}
+
 const SHOTS = process.env.HJ_SHOTS || '';
 const DSF = Number(process.env.HJ_DSF) || 1;
 let srv;
@@ -315,6 +324,7 @@ test('Operations on a phone (360 px, no amounts): a job moved through every step
   await page.click('dialog.ask-form[open] [value="ok"]');
   assert.ok(await page.isVisible('dialog.ask-form[open] .ask-form-msg'), 'why is needed');
   await page.fill('dialog.ask-form[open] textarea', 'الطباعة باهتة');
+  await pickAll(page);
   await page.click('dialog.ask-form[open] [value="ok"]');
   await waitToast(page, /رجعت للإنتاج/);
   await page.waitForFunction((x) => !document.querySelector(`#tab-housejobs [data-hj-row="${x}"]`), S.ids.back);
@@ -436,6 +446,7 @@ test('a work plan (Management, 30 Nov): two jobs of one T-shirt are two rows wit
   await page.waitForSelector('dialog.ask-form[open] textarea');
   assert.match(await page.textContent('dialog.ask-form[open]'), /هترجع لخطة الشغل/);
   await page.fill('dialog.ask-form[open] textarea', 'الطباعة باهتة');
+  await pickAll(page);
   await page.click('dialog.ask-form[open] [value="ok"]');
   await waitToast(page, /هتتبعت تاني من خطة الشغل/);
   await page.waitForFunction((k) => !document.querySelector(`#tab-housejobs [data-hj-row="${k}"]`), B);

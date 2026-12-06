@@ -1009,6 +1009,86 @@ function refundCorrected(order, refund, { origin } = {}) {
   });
 }
 
+/**
+ * #337 (Management, 5 Dec 2026): the pieces of an item being made again (Management's pick, `again.pieces`: [{ key, qty }],
+ * `key` the line's place in the item's quantities), in the e-mail's language: { count, packs, list } or null (no pick: the
+ * whole item, as before). `list` is the build note's recipe: «أسود M ×١، XL ×٢؛ كحلي M ×١» / "Black M ×1, XL ×2; Navy M ×1"
+ * (the colour once, before its first line); one line of several «٢ من ٥» / "2 of 5"; packs «باكو واحد (١٠٠ كارت)».
+ */
+function againPieces(item, lang) {
+  // (#337 R2: a names list or a photo set made again by name or by photo: counted in names or photos.)
+  const ticks = againTicks(item, lang);
+  if (ticks) return ticks;
+  const pick = item && item.again && Array.isArray(item.again.pieces) ? item.again.pieces : null;
+  if (!pick || !pick.length) return null;
+  const ar = lang === 'ar';
+  const all = Array.isArray(item.quantities) && item.quantities.length ? item.quantities : null;
+  const p = getProduct(item.productId);
+  const isPack = (l) => Boolean(l && l.size && (l.size.pack || (p && (p.sizes || []).some((z) => z.id === l.size.id && z.pack))));
+  const rows = pick.map(({ key, qty }) => {
+    const l = all ? all[Number(key)] : { color: item.color, size: item.size, qty: Number(item.copies) || 1 };
+    return l && Number(qty) > 0 ? { qty: Number(qty), of: Number(l.qty) || 0, color: tr(l.color && l.color.name, lang), size: tr(l.size && l.size.label, lang), pack: isPack(l) } : null;
+  }).filter(Boolean);
+  if (!rows.length) return null;
+  const count = rows.reduce((n, r) => n + r.qty, 0);
+  const packs = rows.every((r) => r.pack);
+  const packWord = (n) => (ar ? arCount(n, 'باكو واحد', 'باكوين', 'باكو', 'باكو') : `${num(n, 'en')} pack${n === 1 ? '' : 's'}`);
+  const sep = ar ? '، ' : ', ';
+  const groupSep = ar ? '؛ ' : '; ';
+  const single = !all || all.filter((l) => l && Number(l.qty) > 0).length === 1;
+  let list;
+  if (packs) list = rows.map((r) => `${packWord(r.qty)}${r.size ? ` (${r.size})` : ''}`).join(groupSep);
+  else if (single) list = ar ? `${num(rows[0].qty, 'ar')} من ${num(rows[0].of, 'ar')}` : `${num(rows[0].qty, 'en')} of ${num(rows[0].of, 'en')}`;
+  else {
+    const groups = [];
+    for (const r of rows) {
+      const last = groups[groups.length - 1];
+      const words = `${r.size ? `${r.size} ` : ''}×${num(r.qty, lang)}`;
+      if (last && last.color === r.color) last.lines.push(words);
+      else groups.push({ color: r.color, lines: [`${r.color ? `${r.color} ` : ''}${words}`] });
+    }
+    list = groups.map((g) => g.lines.join(sep)).join(groupSep);
+  }
+  return { count, packs, list, words: packs ? packWord(count) : L[lang].pieces(count) };
+}
+
+/**
+ * #337 card R2 (Management, 5 Dec 2026): the names or photos of an item being made again (`again.rows` [{ i, name }],
+ * `again.prints` [{ n, copies }]), in the e-mail's language: { count, packs: false, list, words } or null. `words` is `{pieces}`
+ * counted in names or photos («اسمين», «٣ صور»; one photo of several copies «صورة واحدة (نسختين)»); `list` the first 3 names
+ * then «و{n} كمان» (a name ticked twice carries its number, «أحمد علي #١٢»; «، » between Arabic names, also in English), or
+ * the photos' numbers bare, each photo's copies in brackets above 1 («٧، ١٢ (نسختين)»). `count` > 1 means "many": several
+ * names, or photos other than one photo with one copy.
+ */
+function againTicks(item, lang) {
+  const a = item && item.again;
+  const ar = lang === 'ar';
+  const t = L[lang] || L.en;
+  const more = (n) => (ar ? ` و${num(n, 'ar')} كمان` : `, and ${num(n, 'en')} more`);
+  if (a && Array.isArray(a.rows) && a.rows.length) {
+    const seen = {};
+    a.rows.forEach((r) => { const s = String((r && r.name) || '').trim(); seen[s] = (seen[s] || 0) + 1; });
+    const names = a.rows.map((r) => {
+      const name = String((r && r.name) || '').trim();
+      const no = `#${num(Number(r && r.i) + 1, lang)}`;
+      return !name ? no : seen[name] > 1 ? `${name} ${no}` : name;
+    });
+    const head = names.slice(0, 3);
+    const sep = ar || head.some((s) => /[؀-ۿ]/.test(s)) ? '، ' : ', ';
+    const n = names.length;
+    return { count: n, packs: false, list: head.join(sep) + (n > head.length ? more(n - head.length) : ''), words: ar ? arCount(n, 'اسم واحد', 'اسمين', 'أسماء', 'اسم') : enCount(n, 'name') };
+  }
+  if (a && Array.isArray(a.prints) && a.prints.length) {
+    const prints = a.prints.map((p) => ({ n: Number(p && p.n), copies: Math.max(1, Number(p && p.copies) || 1) }));
+    const copies = prints.reduce((s, p) => s + p.copies, 0);
+    const shown = prints.slice(0, 3).map((p) => num(p.n, lang) + (p.copies > 1 && prints.length > 1 ? ` (${t.copies(p.copies)})` : ''));
+    const list = shown.join(ar ? '، ' : ', ') + (prints.length > 3 ? more(prints.length - 3) : '');
+    const words = prints.length === 1 && copies > 1 ? `${t.photos(1)} (${t.copies(copies)})` : t.photos(prints.length);
+    return { count: copies, packs: false, list, words };
+  }
+  return null;
+}
+
 /** A piece made again after a problem is on its way (Get help → "Make it again": QA #80), with its tracking if any. */
 function againShipped(order, item, { origin } = {}) {
   return customerEmail('newPiece', order, origin, (lang, links) => {
@@ -1017,11 +1097,16 @@ function againShipped(order, item, { origin } = {}) {
     const product = item && item.productName ? tr(item.productName, lang) : '';
     const a = (item && item.again) || {};
     const t = L[lang];
+    // (#337: several pieces made again: their own words, passive; one piece: today's.)
+    const g = againPieces(item, lang);
+    const many = Boolean(g && g.count > 1);
     return customerCard(order, lang, {
-      subject: ar ? `طلبك رقم ${n}: القطعة الجديدة في الطريق` : `Order no. ${n}: your new piece is on its way · ebda3`,
+      subject: many ? (ar ? `طلبك رقم ${n}: القطع الجديدة في الطريق` : `Order no. ${n}: your new pieces are on their way · ebda3`)
+        : ar ? `طلبك رقم ${n}: القطعة الجديدة في الطريق` : `Order no. ${n}: your new piece is on its way · ebda3`,
       paras: [
         // (QA #333: passive, as #259: no customer text says we make it ourselves.)
-        ar ? `القطعة الجديدة من ${product} اتعملت مخصوص ليك، واتشحنت ودلوقتي في الطريق ليك.` /* (QA #333: «القطعة» carries the verb, so a feminine or plural product reads right) */ : `Your ${product} was made again just for you, and it has shipped: it is on its way to you.`,
+        many ? (ar ? `${g.words} من ${product} اتعملوا من جديد مخصوص ليك، واتشحنوا ودلوقتي في الطريق ليك.` : `${g.words} of your ${product} were made again just for you, and they have shipped: they are on their way to you.`)
+          : ar ? `القطعة الجديدة من ${product} اتعملت مخصوص ليك، واتشحنت ودلوقتي في الطريق ليك.` /* (QA #333: «القطعة» carries the verb, so a feminine or plural product reads right) */ : `Your ${product} was made again just for you, and it has shipped: it is on its way to you.`,
         a.courier ? `${t.courier}: ${a.courier}` : '',
         a.trackingNumber ? { text: `${t.trackingNumber}: ${a.trackingNumber}`, html: `${esc(t.trackingNumber)}: <span dir="ltr">${esc(a.trackingNumber)}</span>` } : '',
         ar ? 'مفيش حاجة تدفعها. لو عندك أي سؤال، رد على الإيميل ده.' : 'There is nothing to pay. If you have any question, just reply to this email.',
@@ -1044,8 +1129,13 @@ function problemAnswered(order, what, { origin } = {}) {
     const w = what || {};
     const product = w.item && w.item.productName ? tr(w.item.productName, lang) : '';
     const about = product ? (ar ? ` (${product})` : ` (${product})`) : '';
+    // (#337: several pieces made again: how many, and which; one piece: today's words.)
+    const g = w.item ? againPieces(w.item, lang) : null;
+    const many = Boolean(g && g.count > 1 && product);
     const state = w.status === 'looking'
       ? (ar ? `بنراجع المشكلة اللي بلّغت عنها${about} دلوقتي، وهنرد عليك.` : `We are looking into the problem you reported${about}, and will get back to you.`)
+      : w.status === 'solved' && w.resolution === 'remade' && many
+        ? (ar ? `${g.words} من ${product} بيتعملوا من جديد مخصوص ليك (${g.list}). تقدر تتابعهم من صفحة طلبك، وهنبعتلك لما يتشحنوا.` : `${g.words} of your ${product} are being made again just for you (${g.list}). You can follow them on your order page, and we will write to you when they ship.`)
       : w.status === 'solved' && w.resolution === 'remade'
         ? (ar ? `القطعة${about} بتتعمل من جديد مخصوص ليك. هتلاقي هي فين في صفحة طلبك، وهنبعتلك لما تتشحن.` : `The piece${about} is being made again just for you. Your order page shows where it is, and we will write to you when it ships.`)
         : w.status === 'solved' && w.resolution === 'refunded'
@@ -1067,4 +1157,4 @@ function problemAnswered(order, what, { origin } = {}) {
   });
 }
 
-module.exports = { paymentReminder, problemAnswered, itemLine, orderLink, payNowText, status, transferWaiting, problemReported, orderPlaced, orderShipped, againShipped, proofMessage, paymentConfirmed, paymentPartial, orderCancelled, refundRecorded, refundCorrected, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };
+module.exports = { againPieces, paymentReminder, problemAnswered, itemLine, orderLink, payNowText, status, transferWaiting, problemReported, orderPlaced, orderShipped, againShipped, proofMessage, paymentConfirmed, paymentPartial, orderCancelled, refundRecorded, refundCorrected, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };

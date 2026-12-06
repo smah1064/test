@@ -14,6 +14,15 @@ const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, pickHouse } = require('./helpers');
 
+/** #337 Part B: «فيها مشكلة» asks which pieces when there are several: all of them, as the dialog did before. */
+async function pickAll(page) {
+  for (;;) {
+    const b = page.locator('dialog.ask-form[open] [data-ap-more]:not([disabled])');
+    if (!(await b.count())) break;
+    await b.first().click();
+  }
+}
+
 const SHOTS = process.env.PLAN_SHOTS || '';
 let srv;
 let browser;
@@ -145,6 +154,7 @@ test('split the quantity, add a step, send a box, check it, the next step opens,
     await page.click('#na-panel [data-plan-job="s2:B"] [data-plan-redo]');
     await page.waitForSelector('dialog.ask-form[open]');
     await page.fill('dialog.ask-form[open] input', 'الخيط مش اللون الصح');
+    await pickAll(page);
     await page.click('dialog.ask-form[open] [data-cc-ask="ok"], dialog.ask-form[open] [type=submit]');
     await page.waitForFunction(() => document.querySelector('#na-panel [data-plan-job="s2:B"]').classList.contains('next'));
     assert.match(await page.innerText('#na-panel [data-plan-job="s2:B"]'), /هتتعمل تاني: الخيط مش اللون الصح/);
