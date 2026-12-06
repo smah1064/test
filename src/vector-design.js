@@ -77,7 +77,7 @@ function toObjects(model, roleOf, { moves = (it, role) => role !== 'cut' } = {})
   }
   for (const tx of model.texts || []) {
     out.push({
-      type: 'i-text', version: '5.3.0', originX: tx.anchor === 'end' ? 'right' : tx.anchor === 'middle' ? 'center' : 'left', originY: 'bottom',
+      type: 'i-text', version: '5.3.0', styles: [], originX: tx.anchor === 'end' ? 'right' : tx.anchor === 'middle' ? 'center' : 'left', originY: 'bottom',
       left: r3(tx.x * PX), top: r3(tx.y * PX), text: tx.text, fontFamily: tx.fontFamily || 'Cairo', fontWeight: tx.bold ? 'bold' : 'normal',
       fontSize: r3((tx.size || 5) * PX), fill: '#3b2a16', direction: tx.rtl ? 'rtl' : 'ltr', textAlign: tx.anchor === 'end' ? 'right' : tx.anchor === 'middle' ? 'center' : 'left',
       name: 'Text', vecText: tx.id, vecRole: tx.role || 'engrave',

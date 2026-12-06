@@ -280,7 +280,7 @@ test('Management (Arabic, computer): Today shows the queues with something (one 
   assert.ok(Math.abs(mid(remake) - mid(wa)) < 3 && Math.abs(mid(refund) - mid(wa)) < 3, 'the buttons on one row');
   assert.ok(Math.abs(mid(close) - mid(wa)) < 3 ? close.x < refund.x : close.y >= wa.y + wa.h, `the link last: ${JSON.stringify(acts.map((a) => [Math.round(a.x), Math.round(a.y)]))}`);
   assert.match(wa.cls, /\bbtn btn-whatsapp\b/);
-  assert.deepStrictEqual([wa.tag, wa.bg, wa.color, wa.logo], ['A', 'rgb(37, 211, 102)', 'rgb(255, 255, 255)', true], 'the site\'s WhatsApp button, with its logo');
+  assert.deepStrictEqual([wa.tag, wa.bg, wa.color, wa.logo], ['A', 'rgb(37, 211, 102)', 'rgb(5, 46, 22)', true], 'the site\'s WhatsApp button, with its logo (dark words on the green, #366)');
   for (const b of [remake, refund]) assert.deepStrictEqual([b.tag, b.cls, b.bg], ['BUTTON', 'btn', 'rgb(255, 255, 255)'], `${b.what} as it was`);
   assert.ok(wa.w > remake.w && wa.w > refund.w, 'the main one is the widest');
   assert.deepStrictEqual([close.tag, close.underline, close.bg, close.border], ['BUTTON', 'underline', 'rgba(0, 0, 0, 0)', '0px'], 'a quiet underlined link');

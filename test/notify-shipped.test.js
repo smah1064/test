@@ -96,7 +96,7 @@ test('Arabic orders get the Arabic email', async () => {
   assert.match(body.htmlContent, /dir="rtl"/);
   assert.match(body.htmlContent, /lang="ar"/);
   assert.match(body.textContent, /أهلًا Mona/);
-  assert.match(body.textContent, /تيشيرت · أسود · M · أمام/);
+  assert.match(body.textContent, /تيشيرت، أسود، M، أمام/);
   assert.match(body.textContent, /شركة الشحن: Bosta/);
   assert.match(body.textContent, /رقم التتبع: BST-778899/);
   assert.match(body.textContent, /الاستلام المتوقع/);

@@ -727,11 +727,17 @@ if (typeof window !== 'undefined' && window.POD) (async () => {
     $('ph-skipped').hidden = !list.length;
     if (!list.length) return;
     $('ph-skipped-title').textContent = counted('photos.skipped', list.length);
-    const why = { heic: 'photos.skipHeic', notImage: 'photos.skipNotImage', broken: 'photos.skipBroken' };
+    const why = { heic: 'photos.skipHeic', heicLater: 'photos.skipHeicLater', notImage: 'photos.skipNotImage', broken: 'photos.skipBroken' };
     $('ph-skipped-list').innerHTML = list.map((f) => `<li><bdi>${esc(f.name)}</bdi> · ${esc(t(why[f.kind]))}</li>`).join('');
     const kinds = new Set(list.map((f) => f.kind));
-    const tips = { heic: 'photos.tipHeic', notImage: 'photos.tipNotImage', broken: 'photos.tipBroken' };
-    $('ph-skipped-tips').textContent = ['heic', 'notImage', 'broken'].filter((k) => kinds.has(k)).map((k) => t(tips[k])).join(' ');
+    // (#362: photos left out because too many iPhone photos were opened at once: add them again in a few minutes; the
+    // camera-settings tip only for a photo that really could not be read.)
+    const later = list.filter((f) => f.kind === 'heicLater').length;
+    const tips = {
+      heicLater: () => t('photos.tipHeicLater', { opened: counted('photos.openedN', state.photos.length), later: counted('photos.laterN', later), wait: counted('photos.minutes', state.waitMin || 1) }),
+      heic: () => t('photos.tipHeic'), notImage: () => t('photos.tipNotImage'), broken: () => t('photos.tipBroken'),
+    };
+    $('ph-skipped-tips').textContent = ['heicLater', 'heic', 'notImage', 'broken'].filter((k) => kinds.has(k)).map((k) => tips[k]()).join(' ');
   }
 
   // ---------- Adding photos ----------
@@ -758,11 +764,13 @@ if (typeof window !== 'undefined' && window.POD) (async () => {
     while (queue.length) {
       status(t('photos.preparing', { i: POD.num(prepared + 1), n: POD.num(prepared + queue.length) }));
       let file = queue.shift();
+      let heicErr = null;
       try {
-        // (#338: an iPhone photo from the Files app (.heic) is turned into a JPEG by the server first.)
+        // (#338: an iPhone photo from the Files app (.heic) is turned into a JPEG by the server first. If that fails the
+        // browser still tries it: Safari opens HEIC itself. #362: no toast per photo; the box below says why and what to do.)
         if (POD.isHeic(file)) {
           status(t('photos.heicConverting'));
-          file = await POD.heicToJpeg(file).catch((err) => { POD.toast(err.message && err.message !== 'heic' ? err.message : t('photos.skipHeic'), 'error'); return file; });
+          file = await POD.heicToJpeg(file).catch((err) => { heicErr = err; return file; });
         }
         const p = await loadPhoto(file);
         state.photos.push(p);
@@ -770,7 +778,9 @@ if (typeof window !== 'undefined' && window.POD) (async () => {
         keepPhoto(p);
       } catch (e) {
         // A lasting note (with what to do), not a toast that goes away.
-        state.skipped.push({ name: file.name || '?', kind: PhotoUtil.skipKind(file.name, file.type) });
+        const later = heicErr && heicErr.status === 429;
+        if (later) state.waitMin = Math.max(state.waitMin || 0, heicErr.waitMin || 1);
+        state.skipped.push({ name: file.name || '?', kind: later ? 'heicLater' : PhotoUtil.skipKind(file.name, file.type) });
         renderSkipped();
       }
       prepared++;
@@ -1552,6 +1562,7 @@ if (typeof window !== 'undefined' && window.POD) (async () => {
     const id = b.dataset.dismiss;
     if (id === 'ph-skipped') {
       state.skipped = [];
+      state.waitMin = 0;
       renderSkipped();
     } else if (id === 'ph-restored') {
       state.restored = null;

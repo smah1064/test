@@ -82,10 +82,10 @@ test('Arabic order messages: quantities, names, photo sets, Arabic digits and th
   assert.match(wa, /٤ منتجات · الإجمالي/);
   assert.match(wa, /⚡ توصيل سريع: خلال يومين عمل/);
   for (const text of [wa, toAdmin.textContent, toCustomer.textContent, toAdmin.htmlContent, toCustomer.htmlContent]) {
-    assert.match(text, /تيشيرت · ٥٥ قطعة \(أبيض · M ×٣٠، أسود · L ×٢٥\) · الأمام/);
-    assert.match(text, /شهادة · أبيض · A4 · الأمام · قائمة أسماء: ٤٠ اسم/);
-    assert.match(text, /طباعة الصور · لامع · ٤ صور · ٧ نسخ \(١٠ × ١٥ سم ×٥، ١٣ × ١٨ سم ×١، ٢٠ × ٣٠ سم ×١\) · إطار أبيض/);
-    assert.match(text, /مج · أبيض · ١١ أونصة · جهة ١ · ١١ نسخة/);
+    assert.match(text, /تيشيرت، ٥٥ قطعة \(أبيض M ×٣٠، أسود L ×٢٥\)، الأمام/);
+    assert.match(text, /شهادة، أبيض، A4، الأمام، قائمة أسماء: ٤٠ اسم/);
+    assert.match(text, /طباعة الصور، لامع، ٤ صور، ٧ نسخ \(١٠ × ١٥ سم ×٥، ١٣ × ١٨ سم ×١، ٢٠ × ٣٠ سم ×١\)، إطار أبيض/);
+    assert.match(text, /مج، أبيض، ١١ أونصة، جهة ١، ١١ نسخة/);
     assert.match(text, /⚡ توصيل سريع خلال يومين عمل \(حتى /);
     assert.doesNotMatch(text, /ebda3/);
     assert.doesNotMatch(text, LATIN_COUNTS);
@@ -140,9 +140,9 @@ test('the shipped email shows quantities, names and photo sets in both languages
   const ar = sent[0].body;
   assert.match(ar.subject, /^طلبك رقم ٢٠٠١ في الطريق ليك · إبداع$/);
   for (const text of [ar.textContent, ar.htmlContent]) {
-    assert.match(text, /١\. تيشيرت · ٥٥ قطعة \(أبيض · M ×٣٠، أسود · L ×٢٥\)/);
-    assert.match(text, /٢\. شهادة · أبيض · A4 · الأمام · قائمة أسماء: ٤٠ اسم/);
-    assert.match(text, /٣\. طباعة الصور · لامع · ٤ صور · ٧ نسخ/);
+    assert.match(text, /١\. تيشيرت، ٥٥ قطعة \(أبيض M ×٣٠، أسود L ×٢٥\)/);
+    assert.match(text, /٢\. شهادة، أبيض، A4، الأمام، قائمة أسماء: ٤٠ اسم/);
+    assert.match(text, /٣\. طباعة الصور، لامع، ٤ صور، ٧ نسخ/);
     assert.match(text, /١١ نسخة/);
     assert.doesNotMatch(text, /ebda3/);
     assert.doesNotMatch(text, LATIN_COUNTS);
@@ -216,6 +216,25 @@ test('customers see the order number without the shop\'s "POD-"; the shop\'s own
 test('a plain (unprinted) item: pieces, and no print side', () => {
   const it = { kind: 'blank', productName: { en: 'Tapered Glass Cup 12 oz', ar: 'كوباية إزاز مسحوبة ١٢ أونصة' }, color: { name: { en: 'Clear glass', ar: 'إزاز شفاف' } }, size: { label: { en: '12 oz', ar: '١٢ أونصة' } }, sides: [{ name: { en: 'Front', ar: 'الأمام' } }], copies: 3 };
   assert.strictEqual(notify.itemLine(it, 'en'), 'Tapered Glass Cup 12 oz · Clear glass · 12 oz · 3 pieces');
-  assert.strictEqual(notify.itemLine(it, 'ar'), 'كوباية إزاز مسحوبة ١٢ أونصة · إزاز شفاف · ١٢ أونصة · ٣ قطع');
+  assert.strictEqual(notify.itemLine(it, 'ar'), 'كوباية إزاز مسحوبة ١٢ أونصة، إزاز شفاف، ١٢ أونصة، ٣ قطع');
   assert.match(notify.itemLine({ ...it, kind: undefined }, 'en'), /Front · 3 copies/, 'printed items as before');
+});
+
+test('#340: each finish on its own line under its item, in the order and shipped e-mails, both languages', async () => {
+  const fin = (pass, en, ar, price) => ({ pass, name: n(en, ar), price });
+  const lh = {
+    id: 'f', productName: n('Letterhead Paper', 'ورق مراسلات (ليترهيد)'), color: WHITE, size: { label: n('1000 sheets', '1000 ورقة') }, price: 4900,
+    sides: [{ id: 'front', name: n('Front', 'الأمام') }, { id: 'fin-spotuv-front', on: 'front', process: 'finish', pass: 'spotuv', name: n('Flat gloss (Front)', 'لمعة مسطّحة (الأمام)') }],
+    finishes: [fin('spotuv', 'Flat gloss', 'لمعة مسطّحة', 600), fin('hotfoil-gold', 'Hot foil, gold', 'بصمة فويل ذهبي', 800)],
+  };
+  const o = order({ items: [lh], subtotal: 4900, total: 5000 });
+  await notify.orderPlaced(o, { origin: 'https://shop.example.test', lang: 'ar' });
+  const toCustomer = sent.find((s) => s.kind === 'email' && s.body.to[0].email === 'mona@example.test').body;
+  assert.match(toCustomer.textContent, /١\. ورق مراسلات \(ليترهيد\)، أبيض، ١٠٠٠ ورقة، الأمام · .+\n {3}لمعة مسطّحة\n {3}بصمة فويل ذهبي/);
+  assert.doesNotMatch(toCustomer.textContent, /لمعة مسطّحة \(الأمام\)/, 'the finish layer is not a printed side');
+  assert.match(toCustomer.htmlContent, /<br><span[^>]*>بصمة فويل ذهبي<\/span>/);
+  sent = [];
+  await notify.orderShipped({ ...o, lang: 'en' }, { origin: 'https://shop.example.test' });
+  const shipped = sent.find((s) => s.kind === 'email').body;
+  assert.match(shipped.textContent, /1\. Letterhead Paper · White · 1000 sheets · Front\n {3}Flat gloss\n {3}Hot foil, gold/);
 });

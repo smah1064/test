@@ -75,6 +75,12 @@ const importer = require('./importer');
 const assets = require('./assets');
 const embroidery = require('./embroidery');
 const gloss = require('./gloss'); // ed: raised gloss (#306): the switch and the server's gloss rules live in src/gloss.js
+// Finishes on letterheads and folders (#340): the passes, prices and refusals; built switched off (FINISHES=on).
+const finishesMod = require('./finishes');
+/** A stored side that is a mask (a #306 gloss layer or a #340 finish layer): no printed side, no picture of its own. */
+const isMaskSide = (sd) => gloss.isGlossSide(sd) || finishesMod.isFinishSide(sd);
+/** The id of a mask layer ('gloss-front', 'fin-hotfoil-gold-front')? */
+const isMaskId = (id) => gloss.isGlossId(id) || finishesMod.isFinishId(id);
 let laserModule = null;
 const laserFiles = new Proxy({}, { get: (_, key) => (laserModule ||= require('./laser'))[key] });
 
@@ -112,9 +118,9 @@ const calendarGrid = require('./calendar-grid');
 const captchaMod = require('./captcha');
 let sharpModule = null;
 const sharp = () => (sharpModule ||= require('sharp'));
-// (heic-convert, owner's OK 5 Dec 2026, #338: loaded on the first iPhone photo only; its decoder is plain JavaScript.)
+// (heic-convert, owner's OK 5 Dec 2026, #338: its decoder is plain JavaScript, so it runs in a thread of its own, #360.)
 let heicModule;
-const heicConvert = (o) => (heicModule ||= require('heic-convert'))(o);
+const heicWorker = () => (heicModule ||= require('./heic-convert-worker'));
 let printfilesModule = null;
 const printfiles = new Proxy({}, { get: (_, key) => (printfilesModule ||= require('./printfiles'))[key] });
 const artwork = require('./artwork');
@@ -148,7 +154,7 @@ const MAX_EDITOR_JSON_BYTES = 40 * 1024 * 1024;
 // merge: a name list's pictures, one per copy (up to 1,000 of them).
 const UPLOAD_LIMITS = { print: 60 * 1024 * 1024, preview: 8 * 1024 * 1024, svg: 40 * 1024 * 1024, source: 60 * 1024 * 1024, merge: 150 * 1024 * 1024, photo: 15 * 1024 * 1024, thumb: 300 * 1024 };
 // Sides: front/back, and the two mugs of the couple mugs set.
-const FILE_RE = /^(front|back|mug1|mug2|emb|p\d{1,2})-(print|preview)\.png$|^gloss-(front|back)-print\.png$|^(front|back|p\d{1,2})-overlay\.png$|^(front|back|mug1|mug2)-merge-base\.png$|^(front|back|mug1|mug2|emb|p\d{1,2})-design\.svg$|^(front|back|mug1|mug2)-merge\.bin$|^src-\d{1,2}\.(png|jpg|webp)$|^(photo|thumb)-\d{3}\.jpg$/; // ed: raised gloss (#306): a gloss layer uploads only its mask, gloss-<side>-print.png
+const FILE_RE = /^(front|back|mug1|mug2|emb|p\d{1,2})-(print|preview)\.png$|^gloss-(front|back)-print\.png$|^fin-(spotuv|raisedgloss|raisedfoil-(gold|silver|rosegold|holo|glitter)|hotfoil-(gold|silver|rosegold|holo|glitter|white))-(front|back)-print\.png$|^(front|back|p\d{1,2})-overlay\.png$|^(front|back|mug1|mug2)-merge-base\.png$|^(front|back|mug1|mug2|emb|p\d{1,2})-design\.svg$|^(front|back|mug1|mug2)-merge\.bin$|^src-\d{1,2}\.(png|jpg|webp)$|^(photo|thumb)-\d{3}\.jpg$/; // ed: raised gloss (#306): a gloss layer uploads only its mask, gloss-<side>-print.png; a finish layer (#340) its mask, fin-<pass>-<side>-print.png
 const SIGNATURES = {
   png: (b) => b.subarray(0, 8).equals(PNG_SIGNATURE),
   jpg: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
@@ -275,7 +281,7 @@ function decoratedSides(d) {
   // Printed sides only: embroidery is its own price (the product's embroidery surcharge, set in the dashboard), so a
   // side that is only stitched is not a printed side (Management, 1 Dec 2026, QA #159: front embroidery + back print
   // is one printed side + embroidery, 600, not 700).
-  return Math.max(1, new Set((d.sides || []).filter((sd) => sd.process !== 'embroidery' && sd.process !== 'spot-uv').map((sd) => sd.on || sd.id)).size); // ed: raised gloss (#306): a gloss layer is no printed side
+  return Math.max(1, new Set((d.sides || []).filter((sd) => sd.process !== 'embroidery' && sd.process !== 'spot-uv' && sd.process !== 'finish' && sd.ink !== false).map((sd) => sd.on || sd.id)).size); // ed: raised gloss (#306): a gloss layer is no printed side
 }
 /** The side that is embroidered (the others print as usual); null for printed designs. Older designs had only that side. */
 function embSideOf(d) {
@@ -398,7 +404,7 @@ function publicItem(item, book) {
     // A pack's copies with its size («٣٢ صفحة × ١٠٠ نسخة» is 100 copies), from the product as it is now, so every
     // screen counts the copies, not "1 piece" (QA #147).
     size: sizeWithPack(item.productId, item.size),
-    sides: item.sides.filter((s) => !gloss.isGlossSide(s)).map((s) => ({ id: s.id, name: s.name, previewUrl: sidePreview(item, s, book) })), // ed: raised gloss (#306): a gloss mask has no picture to show
+    sides: item.sides.filter((s) => !isMaskSide(s)).map((s) => ({ id: s.id, name: s.name, previewUrl: sidePreview(item, s, book) })), // ed: raised gloss (#306): a gloss mask has no picture to show
     price: item.price,
     status: item.status,
     history: item.history,
@@ -724,7 +730,7 @@ function adminItemBase(order, item, index, book) {
     ...(item.gift ? { gift: item.gift } : {}),
     sides: item.sides.map((s) => ({
       ...s,
-      previewUrl: gloss.isGlossSide(s) ? null : sidePreview(item, s, book), // ed: raised gloss (#306): a gloss mask has no mock-up (its address would be a broken picture); its files stay
+      previewUrl: isMaskSide(s) ? null : sidePreview(item, s, book), // ed: raised gloss (#306): a gloss mask has no mock-up (its address would be a broken picture); its files stay
       printUrl: `/api/admin/files/${item.designId}/${s.id}`,
     })),
     orderId: order.id,
@@ -847,7 +853,8 @@ const DEFAULT_LIMITS = {
   takedown: [{ max: 5, ms: 3600e3 }, { max: 20, ms: 24 * 3600e3 }],
   removeBgAll: [{ max: 1500, ms: 24 * 3600e3 }],
   // iPhone photos (HEIC) turned into JPEG for the editor and the photo pages (#338): per visitor, and for the whole shop.
-  heic: [{ max: 40, ms: 10 * 60e3 }, { max: 200, ms: 24 * 3600e3 }],
+  // (#362: «اطبع صورك» takes up to 100 photos at once, so a whole album passes; each runs in the decoder's own thread, #360.)
+  heic: [{ max: 120, ms: 10 * 60e3 }, { max: 400, ms: 24 * 3600e3 }],
   heicAll: [{ max: 3000, ms: 24 * 3600e3 }],
   // Customer accounts: sign-in attempts, new accounts, password-reset emails.
   accountLogin: [{ max: 10, ms: 15 * 60e3 }, { max: 60, ms: 24 * 3600e3 }],
@@ -860,11 +867,13 @@ const DEFAULT_LIMITS = {
   downloads: [{ max: 200, ms: 3600e3 }],
 };
 
-function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, ordersArrivePaid = false, protectedStaff = PROTECTED, raisedGloss = false }) { // ed: raised gloss (#306): tests turn the switch on here; the shop's server.js never does (RAISED_GLOSS=on is the other way)
+function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, ordersArrivePaid = false, protectedStaff = PROTECTED, raisedGloss = false, finishes = false }) { // ed: raised gloss (#306): tests turn the switch on here; the shop's server.js never does (RAISED_GLOSS=on is the other way)
   if (!adminPassword) throw new Error('adminPassword is required');
   // How the shop takes payment: in advance only, by Vodafone Cash or InstaPay (Management, 1 Dec 2026: cash on delivery
   // is gone, before the launch too). (`prepayOnly` stays in what the pages are told, for pages loaded before this.)
   const glossOn = gloss.enabled({ raisedGloss }); // ed: raised gloss (#306, Management 5 Dec): ONE switch, off by default until a printer is confirmed
+  // (#340: finishes on letterheads and folders, the packs of 1,000 and more and the black card: one switch, off until tested.)
+  const finishesOn = finishesMod.enabled({ finishes });
   const PAYMENT = Object.freeze({ prepayOnly: true });
   const payFor = () => PAYMENT;
   // Tests only (never set by server.js): an order sent without a way to pay arrives as paid in advance and confirmed,
@@ -1377,7 +1386,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // says one is left unfilled, as the server does.
       fields: templateFields(),
       // Hidden, removed and sold-out products aren't in the shop (admin → Products).
-      products: PRODUCTS.filter(catalog.visible).map((p) => publicProduct(gloss.forShop(catalog.forShop(p), glossOn))), // ed: raised gloss (#306): switched off, no page gets the gloss option or any word of it
+      products: PRODUCTS.filter(catalog.visible).map((p) => publicProduct(finishesMod.forShop(gloss.forShop(catalog.forShop(p), glossOn), finishesOn))), // ed: raised gloss (#306): switched off, no page gets the gloss option or any word of it
     });
   });
 
@@ -1455,7 +1464,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return d.preflight;
     }
     try {
-      let result = await mod.preflight(gloss.withoutGlossSides(d), { // ed: raised gloss (#306): the print-file checks look at printed sides, not at a gloss mask
+      let result = await mod.preflight(gloss.withoutGlossSides({ ...d, sides: (d.sides || []).filter((sd) => !finishesMod.isFinishSide(sd) && sd.ink !== false) }), { // ed: raised gloss (#306): the print-file checks look at printed sides, not at a gloss mask
          readFile: (name) => fs.readFileSync(store.designFile(d.id, name)), product: getProduct(d.productId) });
       if (d.clientChecks && mod.mergeClientChecks) result = mod.mergeClientChecks(result, d.clientChecks);
       d.preflight = { ...result, at: new Date().toISOString() };
@@ -1484,7 +1493,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (d.kind === 'book' || d.kind === 'gangsheet' || d.kind === 'photoset') return;
     for (const sd of d.sides) {
       try {
-        const out = await sharp()(fs.readFileSync(store.designFile(d.id, `${sd.id}-print.png`)), { limitInputPixels: 130e6 })
+        const out = await sharp()(fs.readFileSync(store.designFile(d.id, `${sd.id}-${sd.ink === false ? 'preview' : 'print'}.png`)), { limitInputPixels: 130e6 }) // (#340: the black card's side has its picture only)
           .resize(1400, 1400, { fit: 'inside', withoutEnlargement: true }).png({ compressionLevel: 8 }).toBuffer();
         store.writeDesignFile(d.id, `${sd.id}-proof.png`, out);
       } catch (e) {
@@ -1524,7 +1533,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (An ordered item's method: the shop may have switched it between DTG and DTF. QA 26 Nov.)
       method: d.method || 'print', process: (item && item.process && item.process !== 'embroidery' && d.method !== 'embroidery' ? item.process : null) || d.process || (product && product.process) || null,
       ...(embSideOf(d) ? { embSide: embSideOf(d) } : {}),
-      sides: d.kind === 'book' ? [] : gloss.proofSides(d).map(side), // ed: raised gloss (#306): a gloss layer is no side of the proof (it shows on its printed side)
+      sides: d.kind === 'book' ? [] : gloss.proofSides(d).filter((sd) => !finishesMod.isFinishSide(sd)).map(side), // ed: raised gloss (#306): a gloss layer is no side of the proof (it shows on its printed side)
       ...(gloss.proofSummary(d) ? { gloss: gloss.proofSummary(d, { product, urlOf: (g) => `/files/designs/${d.id}/${g.id}-proof.png?v=${d.version || 1}` }) } : {}), // ed: raised gloss (#306): the summary's gloss and lamination rows, and a side with gloss and no print
       ...(d.kind === 'book' ? { pages: bookFor(d.bookId).pages.map((_, i) => `/api/books/designs/${d.id}/pages/${i}.jpg?v=${d.version || 0}&${pagesQuery(d)}`) } : {}),
       ...(list ? { merge: { count: d.merge.count, columns: list.columns, sample: list.rows.slice(0, 3) } } : {}),
@@ -2374,9 +2383,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!colorDef) throw new HttpError(400, 'unknownColor');
     const sizeDef = product.sizes.find((s) => s.id === size);
     if (!sizeDef) throw new HttpError(400, 'unknownSize');
+    // (#340: the packs of 1,000 and more and the black card exist for the finishes: not offered while switched off.)
+    if (!finishesMod.offered(colorDef, finishesOn)) throw new HttpError(409, 'colorUnavailable', { name: product.name[langOf(req)] || product.name.en });
+    if (!finishesMod.offered(sizeDef, finishesOn)) throw new HttpError(409, 'sizeUnavailable', { name: product.name[langOf(req)] || product.name.en });
     if (!sides || typeof sides !== 'object' || Array.isArray(sides)) throw new HttpError(400, 'sidesRequired');
     // Hidden by the product manager, or this colour / size / side not offered now.
-    const why = catalog.unavailable(product, { colorId: colorDef.id, sizeId: sizeDef.id, sideIds: Object.keys(sides).filter((id) => id !== EMB && !gloss.isGlossId(id)) }); // ed: raised gloss (#306): a gloss layer is no product side
+    const why = catalog.unavailable(product, { colorId: colorDef.id, sizeId: sizeDef.id, sideIds: Object.keys(sides).filter((id) => id !== EMB && !isMaskId(id)) }); // ed: raised gloss (#306): a gloss layer is no product side
     if (why) throw new HttpError(409, why, { name: product.name[langOf(req)] || product.name.en });
 
     // Pages from before embroidery was a layer sent the stitched design as the front itself.
@@ -2386,7 +2398,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     const sideIds = Object.keys(sides);
     if (sideIds.length === 0) throw new HttpError(400, 'designAtLeastOne');
-    const unknown = sideIds.filter((id) => !product.sides.some((s) => s.id === id) && !gloss.isGlossId(id) && !(id === EMB && product.embroidery && (req.body || {}).method === 'embroidery')); // ed: raised gloss (#306): gloss layers are checked against the choice just below
+    const unknown = sideIds.filter((id) => !product.sides.some((s) => s.id === id) && !isMaskId(id) && !(id === EMB && product.embroidery && (req.body || {}).method === 'embroidery')); // ed: raised gloss (#306): gloss layers are checked against the choice just below
     if (unknown.length) throw new HttpError(400, 'unknownSide', { side: unknown.join(', ') });
 
     // Embroidery instead of print on one area (left chest, cap front...), stitched from the print file;
@@ -2400,7 +2412,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const glossIds = gloss.glossSides(product, picked.options).map(gloss.sideIdOf); // ed: raised gloss (#306): the gloss layers this choice allows
     const badGloss = sideIds.filter((id) => gloss.isGlossId(id) && !glossIds.includes(id)); // ed: raised gloss (#306): refused like any unknown side
     if (badGloss.length) throw new HttpError(400, 'unknownSide', { side: badGloss.join(', ') }); // ed: raised gloss (#306): same error as an unknown side
-    if (sideIds.every((id) => gloss.isGlossId(id))) throw new HttpError(400, 'designAtLeastOne'); // ed: raised gloss (#306): a gloss layer alone is no design
+    if (sideIds.every((id) => isMaskId(id))) throw new HttpError(400, 'designAtLeastOne'); // ed: raised gloss (#306): a gloss layer alone is no design
     if (emb && !sideIds.includes(EMB)) throw new HttpError(400, 'embEmpty');
     // Booklets: only the pages this size prints (an 8-page booklet has no page 12).
     if (product.paged) {
@@ -2468,11 +2480,41 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         ...(offset ? { offsetCm: offsetCm(product, side, sizeDef.id, offset) } : {}),
         // A tapered cup: its fan, kept with the design (an order keeps its geometry if the cup is measured again).
         ...(side.fan ? { fan: side.fan } : {}),
+        // (#340, agreed with the «editor» chat: the black card has no print; its side is kept for its picture only, no print file.)
+        ...((sides[side.id] || {}).ink === false ? { ink: false } : {}),
       });
       embHere();
       glossHere(); // ed: raised gloss (#306): collected after the side's print
     }
     storedSides.push(...glossRecs); // ed: raised gloss (#306): page order Print Front, Print Back, Gloss Front, Gloss Back
+    // #340: the finish layers, one per pass per side, after everything printed, in the fixed order of the passes (flat
+    // gloss, raised gloss, raised foil colours, hot foil colours), each a one-colour K100 mask (`fin-<pass>-<side>`).
+    const finRecs = [];
+    for (const id of sideIds.filter(finishesMod.isFinishId)) {
+      const fp = finishesMod.parseLayerId(id);
+      const host = fp && product.sides.find((x) => x.id === fp.on);
+      if (!fp) throw new HttpError(400, /^fin-(raisedfoil|hotfoil)-/.test(id) ? 'foilColour' : 'finishNotHere');
+      if (!host) throw new HttpError(400, 'unknownSide', { side: id });
+      const sent = sides[id] || {};
+      if (sent.editor && typeof sent.editor === 'object' && Array.isArray(sent.editor.objects)) editor[id] = sent.editor;
+      const nm = finishesMod.passName(fp.pass);
+      finRecs.push({
+        id, name: { en: `${nm.en} (${host.name.en})`, ar: `${nm.ar} (${host.name.ar})` }, on: host.id, pass: fp.pass, process: 'finish',
+        parts: Math.max(0, Math.min(999, Math.floor(Number(sent.parts) || 0))),
+        widthIn: printWidthFor(product, host, sizeDef.id), heightIn: round2(printHeightFor(product, host, sizeDef.id)), bleedIn: host.bleedIn || 0,
+      });
+    }
+    finRecs.sort((a, b) => finishesMod.PASSES.indexOf(a.pass) - finishesMod.PASSES.indexOf(b.pass) || product.sides.findIndex((x) => x.id === a.on) - product.sides.findIndex((x) => x.id === b.on));
+    storedSides.push(...finRecs);
+    // #352/#355 (Management, 6 Dec 2026: "words only, and turn off curved text on laser designs"): on a side made from a
+    // vector laser design, the customer adds words only, straight ones: a picture, sticker or shape never reaches the
+    // workshop's rebuilt drawing, and curved words would be cut straight. The editor offers only that; checked here too.
+    for (const ed of Object.values(editor)) {
+      const objs = (ed && Array.isArray(ed.objects)) ? ed.objects : [];
+      if (!objs.some((o) => o && typeof o.vecDesign === 'string')) continue;
+      const ok = (o) => o && (typeof o.vecId === 'string' || (/^(i-text|textbox|text)$/.test(String(o.type)) && !Number(o.curve)));
+      if (!objs.every(ok)) throw new HttpError(400, 'vectorWordsOnly');
+    }
     const editorJson = JSON.stringify(editor);
     if (Buffer.byteLength(editorJson) > MAX_EDITOR_JSON_BYTES) throw new HttpError(413, 'designTooLarge');
     // Name list: one printed copy per row, the {Column} fields filled in per copy.
@@ -2481,6 +2523,22 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const listKey = mergeList ? crypto.randomBytes(18).toString('base64url') : null;
     // One artwork, many pieces: several of the same, or the same artwork in other sizes / colours.
     const lines = mergeList ? mergeList.lines : cleanQuantities(product, (req.body || {}).quantities, colorDef, sizeDef);
+    // #340: the packs and papers that exist for the finishes, in a several-sizes order too; then the finish rules (the item's
+    // total copies, the paper, the lamination, the black card with no ink: every part on it is a finish).
+    if ((lines || []).some((l) => !finishesMod.offered(product.sizes.find((z) => z.id === (l.size && l.size.id)), finishesOn) || !finishesMod.offered(product.colors.find((c) => c.id === (l.color && l.color.id)), finishesOn))) {
+      throw new HttpError(409, 'sizeUnavailable', { name: product.name[langOf(req)] || product.name.en });
+    }
+    {
+      const packCopies = (sizeId) => { const z = product.sizes.find((x) => x.id === sizeId); return (z && z.copies) || 1; };
+      const copies = lines ? lines.reduce((n, l) => n + packCopies(l.size && l.size.id) * (Number(l.qty) || 0), 0) : packCopies(sizeDef.id);
+      // (#340, agreed with the «editor» chat: a side with no print says `ink: false`, on the black card only; a black-card
+      // design that sends a print file is refused with blackInk.)
+      const inkless = storedSides.filter((sd) => sd.ink === false);
+      if (inkless.length && colorDef.id !== finishesMod.BLACK_CARD) throw new HttpError(400, 'badOption');
+      const ink = colorDef.id === finishesMod.BLACK_CARD && storedSides.some((sd) => !isMaskSide(sd) && sd.process !== 'embroidery' && sd.ink !== false);
+      const why = finishesMod.problem(product, { passes: finRecs.map((r) => r.pass), paper: colorDef.id, copies, options: picked.options, ink }, finishesOn);
+      if (why) throw new HttpError(400, why, { n: finishesMod.MIN });
+    }
     // Pictures imported from other sites: the customer must confirm they may print them.
     const imported = [...new Set(Object.values(editor).flatMap((e) => e.objects.map((o) => (o && typeof o.importSource === 'string' && /^https?:\/\/[^\s"'<>]+$/i.test(o.importSource.trim()) ? o.importSource.trim().slice(0, 500) : null)).filter(Boolean)))].slice(0, 10);
     if (imported.length && (req.body || {}).rightsConfirmed !== true) throw new HttpError(400, 'rightsRequired');
@@ -2559,7 +2617,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const unfilled = (tx) => [...tx.matchAll(FIELD_RE)].some((m) => known.has(fieldKey(m[0])));
       if (known.size && Object.values(editor).some((ed) => texts(ed && ed.objects).some(unfilled))) throw new HttpError(400, 'fieldsUnfilled');
     }
-    const files = storedSides.flatMap((sd) => gloss.isGlossSide(sd) ? [`${sd.id}-print.png`] : [`${sd.id}-print.png`, `${sd.id}-preview.png`, `${sd.id}-design.svg`, ...(sd.vector && sd.vector.overlay ? [`${sd.id}-overlay.png`] : [])]); // ed: raised gloss (#306): a gloss layer uploads only its mask (no preview, no svg)
+    const files = storedSides.flatMap((sd) => sd.ink === false ? [`${sd.id}-preview.png`] : isMaskSide(sd) ? [`${sd.id}-print.png`] : [`${sd.id}-print.png`, `${sd.id}-preview.png`, `${sd.id}-design.svg`, ...(sd.vector && sd.vector.overlay ? [`${sd.id}-overlay.png`] : [])]); // ed: raised gloss (#306): a gloss layer uploads only its mask (no preview, no svg)
     if (mergeList) for (const sd of Object.keys(mergeList.sides)) files.push(`${sd}-merge-base.png`, `${sd}-merge.bin`);
     design.expectedFiles = files;
     store.createDesign(design, { 'editor.json': editorJson, ...pdfCopies, ...(mergeList ? { 'merge.json': JSON.stringify({ columns: mergeList.columns, rows: mergeList.rows }) } : {}) });
@@ -2636,15 +2694,22 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       }
       const checked = new Map(); // side -> the print file as checked
       for (const side of design.sides) {
-        for (const name of gloss.isGlossSide(side) ? [`${side.id}-print.png`] : [`${side.id}-print.png`, `${side.id}-preview.png`]) { // ed: raised gloss (#306): a gloss layer has only its mask
+        for (const name of side.ink === false ? [`${side.id}-preview.png`] : isMaskSide(side) ? [`${side.id}-print.png`] : [`${side.id}-print.png`, `${side.id}-preview.png`]) { // ed: raised gloss (#306): a gloss layer has only its mask
           if (!fs.existsSync(store.designFile(design.id, name))) throw new HttpError(400, 'sideEmpty', { side: side.name });
+        }
+        if (side.ink === false) { // (#340: the black card's side: its picture only; nothing printed, so no print checks)
+          const pvf = store.designFile(design.id, `${side.id}-preview.png`);
+          const pb = fs.readFileSync(pvf);
+          if (pb.length < 24 || pb.readUInt32BE(16) > 4000 || pb.readUInt32BE(20) > 4000) throw new HttpError(400, 'imageTooLarge');
+          checked.set(side.id, fileHash(pvf));
+          continue;
         }
         const file = store.designFile(design.id, `${side.id}-print.png`);
         const raw = fs.readFileSync(file);
         // Size straight from the PNG header, so this works even without the image library.
         const info = { width: raw.readUInt32BE(16), height: raw.readUInt32BE(20) };
         // A small file that claims a huge picture would use gigabytes when made into a PDF.
-        const pv = gloss.isGlossSide(side) ? Buffer.alloc(24) : fs.readFileSync(store.designFile(design.id, `${side.id}-preview.png`)); // ed: raised gloss (#306): no preview file for a gloss mask
+        const pv = isMaskSide(side) ? Buffer.alloc(24) : fs.readFileSync(store.designFile(design.id, `${side.id}-preview.png`)); // ed: raised gloss (#306): no preview file for a gloss mask
         const pvW = pv.readUInt32BE(16);
         const pvH = pv.readUInt32BE(20);
         if (!info.width || !info.height || info.width > 20000 || info.height > 20000 || info.width * info.height > 120e6 || pvW > 4000 || pvH > 4000) {
@@ -2655,15 +2720,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         if (dpi < 20 || info.width < 16 || info.height < 16) throw new HttpError(400, 'printTooSmall');
         // A gloss mask must have the print page's shape (its bleed box): one of another shape would be stretched onto the page and the // ed: raised gloss (#306)
         // gloss would miss the print. The editor always sends it so; anything else is a broken or hand-made upload. // ed: raised gloss (#306)
-        if (gloss.isGlossSide(side) && Math.abs(info.width / info.height / ((side.widthIn + 2 * side.bleedIn) / (side.heightIn + 2 * side.bleedIn)) - 1) > 0.01) throw new HttpError(400, 'badImage'); // ed: raised gloss (#306): the mask's shape, within 1%
+        if (isMaskSide(side) && Math.abs(info.width / info.height / ((side.widthIn + 2 * side.bleedIn) / (side.heightIn + 2 * side.bleedIn)) - 1) > 0.01) throw new HttpError(400, 'badImage'); // ed: raised gloss (#306): the mask's shape, within 1%
         try {
-          store.writeDesignFile(design.id, `${side.id}-print.png`, gloss.isGlossSide(side) ? raw : await printfiles.finalizePrintPng(raw, dpi)); // ed: raised gloss (#306): a one-colour mask is kept as sent (no sRGB profile)
+          store.writeDesignFile(design.id, `${side.id}-print.png`, isMaskSide(side) ? raw : await printfiles.finalizePrintPng(raw, dpi)); // ed: raised gloss (#306): a one-colour mask is kept as sent (no sRGB profile)
         } catch (err) {
           // Never block an order over the colour-profile step; the PNG is still print-ready.
           console.error('Could not embed colour profile/DPI:', err.message);
         }
         Object.assign(side, { widthPx: info.width, heightPx: info.height, dpi, hasSvg: fs.existsSync(store.designFile(design.id, `${side.id}-design.svg`)) });
-        if (gloss.isGlossSide(side)) { // ed: raised gloss (#306): the share of the trim the gloss covers, counted from OUR copy of the mask (the return check reads it)
+        if (isMaskSide(side)) { // ed: raised gloss (#306): the share of the trim the gloss covers, counted from OUR copy of the mask (the return check reads it)
           try { side.coveragePct = await printfiles.glossCoverage(raw, side); } catch (err) { throw new HttpError(400, 'printTooSmall'); } // ed: raised gloss (#306): a mask that cannot be read cannot be printed
         } // ed: raised gloss (#306)
         checked.set(side.id, fileHash(file));
@@ -2676,7 +2741,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       });
       // (Another copy of the app may have taken an upload meanwhile: the files must be the ones checked.)
       for (const side of design.sides) {
-        if (checked.get(side.id) !== fileHash(store.designFile(design.id, `${side.id}-print.png`))) throw new HttpError(409, 'designChanged');
+        if (checked.get(side.id) !== fileHash(store.designFile(design.id, `${side.id}-${side.ink === false ? 'preview' : 'print'}.png`))) throw new HttpError(409, 'designChanged');
       }
       design.status = 'ready';
       // The upload key stays the cart's key for this design: with it the cart changes how many (owner, 26 Nov).
@@ -2685,7 +2750,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       store.save();
       // (cartKey: the visitor's anonymous daily key for «التسويق»; it never leaves the server, #175.)
       const { uploadTokenHash, listKeyHash, cartKeyHash, cartKey, ...pub } = design; // eslint-disable-line no-unused-vars
-      res.json({ ...pub, previewUrl: `/files/designs/${design.id}/${(design.sides.find((sd) => !gloss.isGlossSide(sd)) || design.sides[0]).id}-preview.png` }); // ed: raised gloss (#306): the picture is a printed side's
+      res.json({ ...pub, previewUrl: `/files/designs/${design.id}/${(design.sides.find((sd) => !isMaskSide(sd)) || design.sides[0]).id}-preview.png` }); // ed: raised gloss (#306): the picture is a printed side's
     } catch (e) {
       next(e);
     }
@@ -2845,11 +2910,18 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.post('/api/images/heic-to-jpeg', express.raw({ type: ['image/heic', 'image/heif', 'application/octet-stream'], limit: '25mb' }), async (req, res, next) => {
     try {
       const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-      if (!isHeic(buf)) { console.warn('[heic] not a HEIC:', buf.length ? buf.toString('latin1', 4, 12).replace(/[^\x20-\x7e]/g, '?') : 'empty', `(${Math.round(buf.length / 1024)} KB, ${req.get('content-type') || '-'})`); throw new HttpError(400, 'heicBad'); }
+      if (!buf.length) { console.warn('[heic] not a HEIC: empty', `(${req.get('content-type') || '-'})`); throw new HttpError(400, 'heicBad'); }
+      // (#365: every non-empty try counts, a HEIC or not.)
       rateLimit(req, 'heic');
       rateLimit(req, 'heicAll', '*');
+      if (!isHeic(buf)) { console.warn('[heic] not a HEIC:', buf.toString('latin1', 4, 12).replace(/[^\x20-\x7e]/g, '?'), `(${Math.round(buf.length / 1024)} KB, ${req.get('content-type') || '-'})`); throw new HttpError(400, 'heicBad'); }
+      // (#360: a photo far bigger than any iPhone's, 48 MP, is refused before it is decoded.)
+      const size = heicWorker().heicSize(buf);
+      // (#365: up to 50 MP, so every iPhone photo passes, the 48 MP mode too (8064 × 6048); a file declaring more, or no
+      // size at all, is refused before it is decoded: a 58 KB file can declare 16000 × 16000 and cost 1.2 GB.)
+      if (!size || size.w * size.h > 50e6) { console.warn('[heic] refused before decoding:', size ? `${size.w}×${size.h}` : 'no size declared', `(${Math.round(buf.length / 1024)} KB)`); throw new HttpError(400, 'heicBad'); }
       const job = heicChain.then(async () => {
-        const jpeg = await heicConvert({ buffer: buf, format: 'JPEG', quality: 0.92 });
+        const jpeg = await heicWorker().convert(buf, { timeoutMs: 30000 });
         return sharp()(Buffer.from(jpeg)).rotate().resize({ width: 4096, height: 4096, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 92, mozjpeg: true }).toBuffer();
       });
       heicChain = job.catch(() => {});
@@ -3335,7 +3407,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const ar = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : n % 100 >= 3 && n % 100 <= 10 ? `${arN(n)} ${few}` : `${arN(n)} ${many}`);
     return {
       en: `${photos} photo${photos === 1 ? '' : 's'} · ${prints} print${prints === 1 ? '' : 's'}`,
-      ar: `${ar(photos, 'صورة واحدة', 'صورتين', 'صور', 'صورة')} · ${ar(prints, 'نسخة واحدة', 'نسختين', 'نسخ', 'نسخة')}`,
+      ar: `${ar(photos, 'صورة واحدة', 'صورتين', 'صور', 'صورة')}، ${ar(prints, 'نسخة واحدة', 'نسختين', 'نسخ', 'نسخة')}`, // (#363: «، », never a « · » beside a number)
     };
   };
   app.post('/api/photosets', (req, res, next) => {
@@ -4140,6 +4212,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!d || d.kind === 'gangsheet') return null;
     const product = getProduct(d.productId);
     if (!product) return null;
+    // (#340: finishes, a pack of 1,000 and more or the black card while switched off.)
+    const finishOnly = (list, id) => Boolean(id && (list.find((x) => x.id === id) || {}).finishOnly);
+    if (!finishesOn && (finishesMod.finishesOf(d).length || [d.size, ...(d.quantities || []).map((l) => l.size)].some((z) => z && finishOnly(product.sizes, z.id)) || (d.color && finishOnly(product.colors, d.color.id)))) return 'finishOff';
     if (d.kind === 'book') {
       // Its cover (QA 26 Nov): said as a cover, not a size (books have covers. QA 26 Nov, 3 pm).
       const why = catalog.unavailable(product, { sizeId: d.size && d.size.id });
@@ -4248,7 +4323,28 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return `${name} (${parts.join(ar ? '، ' : ' · ')})`;
   };
   /** What a design costs right now (prices the owner changed apply), or null if it can't be ordered. */
+  /**
+   * #340: what a design's finishes add (each pass its own line, for the item's total copies), or 0 without any; null when
+   * one can't be priced (switched off, or under the minimum: never ordered).
+   */
+  const packCopiesOf = (product, d) => {
+    const of = (id) => { const z = product.sizes.find((x) => x.id === id); return (z && z.copies) || 1; };
+    return d.quantities && d.quantities.length ? d.quantities.reduce((n, l) => n + of(l.size && l.size.id) * (Number(l.qty) || 0), 0) : of(d.size && d.size.id);
+  };
+  const finishLines = (d) => {
+    const list = finishesMod.finishesOf(d);
+    if (!list.length) return { lines: [], total: 0 };
+    if (!finishesOn) return { lines: [], total: null };
+    const product = getProduct(d.productId);
+    return product ? finishesMod.priceLines(product.id, list, packCopiesOf(product, d)) : { lines: [], total: null };
+  };
   const designPrice = (d) => {
+    const base = designPriceBase(d);
+    if (base == null || !d || d.kind === 'gangsheet' || d.kind === 'blank' || d.kind === 'photoset') return base;
+    const f = finishLines(d);
+    return f.total == null ? null : round2(base + f.total);
+  };
+  const designPriceBase = (d) => {
     if (!d || (d.status && d.status !== 'ready') || d.orderId) return null;
     if (d.kind === 'gangsheet') return d.price;
     const product = getProduct(d.productId);
@@ -4290,7 +4386,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         groups.set(k, g);
       }
       for (const g of groups.values()) {
-        const packs = product.sizes.filter((x) => isPack(x) && x.family === g.family && !x.off).map((x) => ({ copies: x.copies, price: unit(x.id, g.colorId) }));
+        const packs = product.sizes.filter((x) => isPack(x) && x.family === g.family && !x.off && finishesMod.offered(x, finishesOn)).map((x) => ({ copies: x.copies, price: unit(x.id, g.colorId) }));
         const cover = coverPrice(packs, g.copies);
         total += cover != null && cover < g.sum ? cover : g.sum;
       }
@@ -4709,13 +4805,16 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const ids = Array.isArray((req.body || {}).designIds) ? req.body.designIds.slice(0, MAX_ITEMS_PER_ORDER) : [];
     const items = ids.map((id) => {
       const d = typeof id === 'string' && UUID_RE.test(id) ? store.getDesign(id) : null;
+      // (#340: a design with finishes while they are switched off: said so with «عدّل», not dropped as gone.)
+      if (d && !d.orderId && !finishesOn && finishesMod.finishesOf(d).length) return { designId: String(id).slice(0, 40), price: null, gone: false, unavailable: 'finishOff', unavailableText: format('finishOff', {}, langOf(req)) };
       const price = designPrice(d);
+      const fin = price === null ? null : finishLines(d);
       // Already ordered (e.g. the answer to the order got lost): the cart can take the customer to it.
       const why = price === null ? null : designUnavailable(d);
       const p = why && getProduct(d.productId);
       // The cart's − / + (one artwork in one colour and size): how many now, and in what steps.
       const count = price === null || why ? null : cartCount(d);
-      return { designId: String(id).slice(0, 40), price, gone: price === null, ...(count ? { count } : {}), ...(d && d.orderId ? { ordered: true } : {}), ...(why ? { unavailable: why, unavailableText: format(why, { name: p ? p.name[langOf(req)] || p.name.en : '' }, langOf(req)) } : {}) };
+      return { designId: String(id).slice(0, 40), price, gone: price === null, ...(fin && fin.lines.length ? { finishes: fin.lines } : {}), ...(count ? { count } : {}), ...(d && d.orderId ? { ordered: true } : {}), ...(why ? { unavailable: why, unavailableText: format(why, { name: p ? p.name[langOf(req)] || p.name.en : '' }, langOf(req)) } : {}) };
     });
     // A wrap to be stuck on with no glass of its size among these items: said on the wrap (QA 28 Nov).
     const noGlass = wrapsWithoutGlass(items.filter((i) => !i.gone && !i.unavailable).map((i) => store.getDesign(i.designId)));
@@ -4928,6 +5027,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // Same pieces and options as before: the old and new designs at today's prices (the shop may have
     // changed its prices since the order); the customer keeps the price agreed at checkout.
     const old = store.getDesign(item.designId);
+    // (#340, question 27: an ordered item's finishes may move or grow, none added and none removed; said in its own words.)
+    if (old && finishesMod.paidProblem(finishesMod.finishesOf(old).map((f) => f.pass), finishesMod.finishesOf(d).map((f) => f.pass))) throw new HttpError(409, 'finishPaid');
     const oldToday = old ? designPrice({ ...old, status: 'ready', orderId: null }) : item.price;
     if (oldToday === null || Math.abs(fields.price - oldToday) > 0.009) throw new HttpError(409, 'revisePrice', { was: oldToday ?? item.price, now: fields.price });
     return { d, delta, fields };
@@ -5317,6 +5418,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       ...(d.options ? { options: JSON.parse(JSON.stringify(d.options)) } : {}),
       ...(d.imports ? { imports: d.imports, rightsConfirmedAt: d.rightsConfirmedAt } : {}),
       ...(d.pattern ? { pattern: d.pattern } : {}),
+      // (#340: the finishes as priced at checkout, one line per pass: the cart, the order page, the invoice and the e-mails.)
+      ...(finishesMod.finishesOf(d).length ? { finishes: finishLines(d).lines } : {}),
     };
   }
 
@@ -6102,6 +6205,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   }
   /** A pack's family that can be printed in this colour now (the size itself first). */
   const packFamily = (product, d, size, colour) => [size, ...product.sizes.filter((z) => z !== size && counted(z) && z.family === size.family
+    && finishesMod.offered(z, finishesOn) // (#340: a pack of 1,000 and more only while the finishes are switched on)
     && !catalog.unavailable(product, { colorId: colour.id, sizeId: z.id, sideIds: (d.sides || []).map((sd) => sd.id).filter((id) => id !== EMB) }))];
   /** One pack of each size of the family for this design (its sides, options, embroidery), or null when it can't be had. */
   const packPrices = (d, colour, family) => new Map(family.map((z) => [z.id, designPrice({ ...d, orderId: null, status: 'ready', quantities: [{ color: { id: colour.id }, size: { id: z.id }, qty: 1 }] })]));
@@ -10089,7 +10193,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     };
     const pieces = lines.reduce((n, l) => n + (Number(l.qty) || 0) * packCopies(l.size), 0);
     const atHouse = (store.db.jobCharges || []).some((c) => c.itemId === it.id && !c.void);
-    return { pieces: Math.max(1, pieces), sides: (it.sides || []).filter((sd) => sd && sd.process !== 'embroidery' && !gloss.isGlossSide(sd)).length, atHouse }; // ed: raised gloss (#306): a gloss mask is no printed side (no side charge)
+    return { pieces: Math.max(1, pieces), sides: (it.sides || []).filter((sd) => sd && sd.process !== 'embroidery' && !isMaskSide(sd)).length, atHouse }; // ed: raised gloss (#306): a gloss mask is no printed side (no side charge)
   }
   /** wh: stage 4, the library design an item's ready design was added from, unchanged, for a ready-made piece (W-52). */
   function whReadyOf(o, it) {
@@ -12396,7 +12500,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // A paged product (booklets) prints all its pages, designed or not: the size's pages (32), not the 6 designed
     // ones (QA #154). Other products: the sides with something printed on them.
     const zPaged = getProduct(item.productId) && getProduct(item.productId).paged ? sizeDefOf(item, item.size) : null;
-    const sides = step ? Math.max(1, step.sides.filter((id) => !gloss.isGlossId(id)).length) : zPaged && zPaged.pages ? zPaged.pages : Math.max(1, (item.sides || []).filter((sd) => sd && sd.process !== 'embroidery' && !gloss.isGlossSide(sd)).length); // ed: raised gloss (#306): printed sides only, also in a planned step (its side ids with no gloss layer): the job cost counts printed sides only
+    const sides = step ? Math.max(1, step.sides.filter((id) => !isMaskId(id)).length) : zPaged && zPaged.pages ? zPaged.pages : Math.max(1, (item.sides || []).filter((sd) => sd && sd.process !== 'embroidery' && !isMaskSide(sd)).length); // ed: raised gloss (#306): printed sides only, also in a planned step (its side ids with no gloss layer): the job cost counts printed sides only
     const partLines = job ? plans.partLines(item, plan, job.part, copiesOf(item)) : null;
     // Each size at its own price (12 M at 50 and one 2XL at 80 is 680, not 13 × 50. Review, 29 Nov). A pack counts its
     // copies: 100 booklets at 25 each is 2,500, not 25 (QA #154); a names list of 100 × a pack of 100 cards is 10,000.
@@ -12944,7 +13048,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const arOrd = (k) => (k === 2 ? 'طلبين' : k <= 10 ? `${arNum(k)} طلبات` : `${arNum(k)} طلب`);
       res.locals.summary = sentOrders.length > 1
         ? enAr(`${made.length} pieces of ${sentOrders.length} orders (${sentOrders.map((x) => `#${x}`).join(', ')}) sent to ${house.name}`, `اتبعت ${arPcs(made.length)} من ${arOrd(sentOrders.length)} (${sentOrders.map((x) => `#${x}`).join('، ')}) إلى ${house.name}`)
-        : enAr(`${made.length} pieces of order #${order.number} sent to ${house.name}`, `اتبعت ${made.length} قطع من الطلب #${order.number} إلى ${house.name}`);
+        : enAr(`${made.length} pieces of order #${order.number} sent to ${house.name}`, `اتبعت ${arPcs(made.length)} من الطلب #${order.number} إلى ${house.name}`);
       res.json({
         ...result, sends: records, pieces: made.length, house: { id: house.id, name: house.name }, due,
         items: made.map((m) => adminItem(m.order, m.item, m.order.items.indexOf(m.item))),
@@ -13563,7 +13667,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const both = req.adminWho && req.adminWho.approvalId ? { errorText: { en: format(key, named('en'), 'en'), ar: format(key, named('ar'), 'ar') } } : {};
     // (What the page needs to go on, e.g. the saved designs to pick one from when the list is full: #127.)
     const extra = err instanceof HttpError && err.extra && typeof err.extra === 'object' ? err.extra : {};
-    res.status(status).json({ ...extra, error: message, code: key || undefined, ...field, ...both });
+    // (#362: how many minutes to wait, so a page can say "add them again in 3 minutes" next to the files it could not add.)
+    const wait = status === 429 && err.params && Number(err.params.min) > 0 ? { waitMin: Number(err.params.min) } : {};
+    res.status(status).json({ ...extra, error: message, code: key || undefined, ...field, ...both, ...wait });
   });
 
   return app;

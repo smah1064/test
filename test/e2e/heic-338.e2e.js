@@ -35,6 +35,32 @@ test('photo prints: a .heic is added as a photo, not skipped', async () => {
   await ctx.close();
 });
 
+test('#362 photo prints: iPhone photos past the shop\'s limit (429) are listed as "add again in 3 minutes", not as unreadable', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true, locale: 'ar-EG' });
+  await ctx.addInitScript(() => { try { localStorage.setItem('pod-lang', 'ar'); } catch (e) { /* none */ } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  let n = 0;
+  await page.route('**/api/images/heic-to-jpeg', (route) => (++n > 2
+    ? route.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ error: 'x', code: 'tooManyWait', waitMin: 3 }) })
+    : route.continue()));
+  await page.goto(`${srv.base}/photos`);
+  await page.waitForSelector('#ph-file', { state: 'attached' });
+  const buf = fs.readFileSync(HEIC);
+  await page.setInputFiles('#ph-file', [1, 2, 3, 4].map((i) => ({ name: `IMG_000${i}.HEIC`, mimeType: 'image/heic', buffer: buf })));
+  await page.waitForSelector('#ph-skipped:not([hidden])');
+  await page.waitForFunction(() => document.querySelectorAll('#ph-skipped-list li').length === 2);
+  assert.strictEqual(await page.locator('.ph-card').count(), 2);
+  const tips = await page.textContent('#ph-skipped-tips');
+  assert.match(tips, /اتضاف صورتين/);
+  assert.match(tips, /الباقي \(صورتين\) تاني بعد ٣ دقايق/);
+  assert.doesNotMatch(tips, /الكاميرا|لسه مش بتفتح/, 'no camera-settings tip: nothing is wrong with these photos');
+  assert.match(await page.textContent('#ph-skipped-list'), /ضيفها تاني بعد شوية/);
+  assert.deepStrictEqual(errors, []);
+  await ctx.close();
+});
+
 test('kids book: the photo box takes .heic', async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   const page = await ctx.newPage();
