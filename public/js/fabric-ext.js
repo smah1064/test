@@ -831,26 +831,33 @@
   };
 
   // Embed the fonts a design uses, so the SVG looks the same on any computer.
+  // (#355: the site's fonts, then the ones added by the team (#351, /fonts/custom.css: TTF, OTF, WOFF or WOFF2, their
+  // address in quotes), each with its own format.)
   let fontIndex = null;
+  const readFaces = (css) => {
+    const faces = [];
+    for (const m of String(css || '').matchAll(/@font-face\s*\{([^}]*)\}/g)) {
+      const body = m[1];
+      const get = (k) => (new RegExp(k + ':\\s*([^;]+);').exec(body) || [])[1];
+      faces.push({
+        family: (get('font-family') || '').replace(/['"]/g, '').trim(),
+        weight: Number(get('font-weight')) || 400,
+        url: ((/url\(([^)]+)\)/.exec(body) || [])[1] || '').replace(/['"]/g, '').trim(),
+        format: ((/format\(([^)]+)\)/.exec(body) || [])[1] || 'woff2').replace(/['"]/g, '').trim(),
+        range: get('unicode-range'),
+      });
+    }
+    return faces;
+  };
   async function loadFontIndex() {
     if (!fontIndex) {
-      fontIndex = fetch('/fonts/fonts.css').then((r) => r.text()).then((css) => {
-        const faces = [];
-        for (const m of css.matchAll(/@font-face\s*\{([^}]*)\}/g)) {
-          const body = m[1];
-          const get = (k) => (new RegExp(k + ':\\s*([^;]+);').exec(body) || [])[1];
-          faces.push({
-            family: (get('font-family') || '').replace(/['"]/g, '').trim(),
-            weight: Number(get('font-weight')) || 400,
-            url: (/url\(([^)]+)\)/.exec(body) || [])[1],
-            range: get('unicode-range'),
-          });
-        }
-        return faces;
-      });
+      // (The site's list as before; the team's may be missing (an older server, none added): then only the site's.)
+      const team = fetch('/fonts/custom.css').then((r) => (r.ok ? r.text() : '')).catch(() => '');
+      fontIndex = Promise.all([fetch('/fonts/fonts.css').then((r) => r.text()), team]).then(([site, own]) => [...readFaces(site), ...readFaces(own)]);
     }
     return fontIndex;
   }
+  const FONT_TYPE = { woff2: 'font/woff2', woff: 'font/woff', truetype: 'font/ttf', opentype: 'font/otf' };
   const blobToDataUrl = (blob) => new Promise((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.readAsDataURL(blob); });
   async function fontFaceCss(objects) {
     const used = new Map();
@@ -870,7 +877,7 @@
       if (!matches.length) matches = faces.filter((f) => f.family === family);
       for (const f of matches) {
         const data = await blobToDataUrl(await (await fetch(f.url)).blob());
-        css.push(`@font-face{font-family:'${family}';font-weight:${f.weight};src:url(${data.replace('application/octet-stream', 'font/woff2')}) format('woff2');${f.range ? `unicode-range:${f.range};` : ''}}`);
+        css.push(`@font-face{font-family:'${family}';font-weight:${f.weight};src:url(${data.replace('application/octet-stream', FONT_TYPE[f.format] || 'font/woff2')}) format('${f.format}');${f.range ? `unicode-range:${f.range};` : ''}}`);
       }
     }
     return css.join('');

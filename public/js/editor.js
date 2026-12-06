@@ -22,10 +22,21 @@
   // (Raised gloss, #306: `gloss` = true means this printed text, shape or logo also shines; `glossOnly` = true is a shape that only
   // shines and prints no ink. Both are flags ON THE SAME OBJECT, so editing, moving, resizing, deleting and Undo carry the gloss
   // with it; never a copy. They are saved with the design only when set (never `false`): an old design stays byte for byte the same.)
-  const EXTRA_PROPS = ['name', 'selectable', 'evented', 'curve', 'mask', 'maskBorder', 'maskBorderColor', 'lockRatio', 'bgShape', 'textFx', 'fxBase', 'boosted', 'importSource', 'mergeFit', 'pdfSrc', 'printSrc', 'printPx', 'wordsFill', 'artSrc', 'artDark', 'artLight', 'artRecoloured', 'artColour', 'artTrim', 'fieldSrc', 'fitFrom', 'fitAt', 'photoShare', 'tplPiece', 'logoFile', 'gloss', 'glossOnly'];
+  // (#352 / #355: a laser or CNC design kept as vectors: each piece's library design, its id in the stored drawing, its role
+  // (cut, engrave, score), its centre in mm, and the design's words: the server rebuilds the workshop's file from them.)
+  const EXTRA_PROPS = ['name', 'selectable', 'evented', 'curve', 'mask', 'maskBorder', 'maskBorderColor', 'lockRatio', 'bgShape', 'textFx', 'fxBase', 'boosted', 'importSource', 'mergeFit', 'pdfSrc', 'printSrc', 'printPx', 'wordsFill', 'artSrc', 'artDark', 'artLight', 'artRecoloured', 'artColour', 'artTrim', 'fieldSrc', 'fitFrom', 'fitAt', 'photoShare', 'tplPiece', 'logoFile', 'gloss', 'glossOnly', 'vecDesign', 'vecId', 'vecRole', 'vecBox', 'vecText'];
   const $ = (id) => document.getElementById(id);
   const { esc, money, toast, t, tr } = POD;
   const D = window.POD_DESIGN;
+  /**
+   * #352 / #355: a vector design's cut line is the piece's edge: it stays where the design has it (the server sends it
+   * locked). It is never unlocked, moved or removed from the layers list; its engravings and words can be.
+   */
+  function fixedPiece(o) { return Boolean(o && o.vecId && o.vecRole === 'cut'); }
+  const FIXED = { selectable: false, evented: false, hasControls: false, lockMovementX: true, lockMovementY: true, lockScalingX: true, lockScalingY: true, lockRotation: true };
+  /** A side made from a vector design: its pieces aren't grouped (the server rebuilds the workshop's file from the
+   *  side's own pieces and words; one inside a group would be left out of it). */
+  function vecSide() { return canvas.getObjects().some((o) => o.vecId || o.vecText); }
   const isText = (o) => o && (o.type === 'i-text' || o.type === 'text' || o.type === 'textbox');
   /** The words a text preset starts with, in both languages (the sample a customer is meant to replace). */
   let sampleTexts = null;
@@ -87,9 +98,18 @@
   const DESK = window.matchMedia('(min-width: 1200px)');
 
   // ---------- Load catalog and (optionally) a saved design ----------
+  // Fonts added by the team (#351, #355; Management 5 Dec 2026: "the font joins the editor's font list"): asked for
+  // with the catalogue, and in the font lists before any design opens, so a ready design's words are measured in their
+  // own font. A slow answer never holds the editor up: after 4 s it goes on, and the fonts join the lists when they come
+  // (words already on the product in one of them are measured again: see the end of the boot).
+  const teamFontsAsked = POD.api('/api/fonts/custom').then((r) => D.addTeamFonts((r && r.fonts) || [])).catch(() => []);
+  let teamFontsLate = false;
   let catalog;
   try {
-    catalog = await POD.loadCatalog();
+    const catalogAsked = POD.loadCatalog();
+    catalogAsked.catch(() => {}); // (its failure is handled just below, once the fonts are in)
+    await Promise.race([teamFontsAsked, new Promise((resolve) => setTimeout(() => { teamFontsLate = true; resolve(); }, 4000))]);
+    catalog = await catalogAsked;
   } catch (e) {
     // (#256 fix 1: never a bare frame: what went wrong and a way to try again.)
     const box = document.createElement('div');
@@ -131,6 +151,12 @@
     // words as the photo prints page (photos.heicConverting) and the server's heicBad.
     'ed.heicOpening': ['Opening the iPhone photo…', 'بنفتح صورة الآيفون…'],
     'ed.heicBad': ['This iPhone photo couldn\'t be opened. Try sharing it again as a JPEG.', 'صورة الآيفون دي مفتحتش. جرّب تبعتها تاني كـ JPEG.'],
+    // #355: a laser or CNC design kept as vectors (#352): its pieces' names in the layers list (the roles' words of the
+    // dashboard's «دور كل لون»), and the piece's cut line, which stays where it is.
+    'ed.vecCut': ['Cut line', 'خط القص'],
+    'ed.vecEngrave': ['Engraving', 'حفر'],
+    'ed.vecScore': ['Score line', 'خط التحزيز'],
+    'ed.vecFixed': ['The piece\'s cut line: it stays where it is.', 'خط قص القطعة: ثابت مكانه.'],
     'ed.productRetiredOther': ['{name} is no longer sold, so we opened another product: {other}. You can pick a different one from the list.', 'المنتج «{name}» مبقاش بيتباع، ففتحنالك منتج تاني: {other}. تقدر تختار منتج غيره من القائمة.'],
   };
   const tEd = (k, vals) => (ED_TEXT[k] ? ED_TEXT[k][POD.lang === 'ar' ? 1 : 0].replace(/\{(\w+)\}/g, (m, v) => (vals && vals[v] != null ? vals[v] : m)) : t(k, vals));
@@ -621,6 +647,13 @@
   function measureCut() {
     const L = laser();
     if (!L || L.kind !== 'cut') return;
+    // (#355: a vector design has its own cut lines; what it engraves inside them is not cut, so counting the drawing's
+    // separate parts here would warn of pieces that aren't there. The server checks its cut (src/vector-cut.js).)
+    if (vecSide()) {
+      clearTimeout(cutTimer);
+      if (st.cutPieces) { st.cutPieces = 0; scheduleCheck(); }
+      return;
+    }
     clearTimeout(cutTimer);
     cutTimer = setTimeout(() => {
       try {
@@ -1720,7 +1753,20 @@
     });
   }
 
+  /**
+   * Words saved without `styles` get an empty list, as words made here have (#355: the server's PSD and vector designs,
+   * src/psd-design.js and src/vector-design.js, give none; Fabric 5.3 then leaves `styles` undefined and its toObject()
+   * fails on them, so the editor stopped while opening such a design).
+   */
+  function withStyles(list) {
+    return (list || []).map((o) => {
+      if (!o || typeof o !== 'object') return o;
+      const x = Array.isArray(o.objects) ? { ...o, objects: withStyles(o.objects) } : o;
+      return isText(x) && x.styles == null ? { ...x, styles: [] } : x;
+    });
+  }
   async function loadObjects(objects) {
+    objects = withStyles(objects);
     if (!glossCfg()) objects = glossStrip(objects); // (#306: a design saved with gloss, opened where the product has no gloss option, shows only its print)
     await D.ensureFontsFor(objects || []);
     return new Promise((resolve) => {
@@ -1739,6 +1785,7 @@
   canvas.on('object:added', (e) => {
     if (st.glossLayer) glossLock(e.target); // (an element that arrives while the Gloss layer is shown, e.g. by Undo, is held still like the rest, #306)
     e.target.clipPath = clipRect(currentClip());
+    if (fixedPiece(e.target)) e.target.set(FIXED); // (#355: whatever a saved copy says; the lock* aren't saved)
     laserTone(e.target);
     if (!st.silent) commit();
   });
@@ -2267,15 +2314,58 @@
     }, 200);
   });
   /** Put a template or a ready design (from the Templates panel or the Library) on the product. */
+  /**
+   * #351 / #355 (Management's yes to the pictures, 6 Dec 2026, docs/designs/351-352/): a ready design of separate pieces
+   * with a back (a PSD's two sides, or a front / back pair of files) gives `back: { area, objects }`. Its back's pieces
+   * go on the product's back side (id 'back', as the server picks the products for it), placed from the design's own
+   * back area into that side's print area, as the front's are. Null when there is no back, or the product has none.
+   */
+  const BACK = 'back';
+  function readyBack(full) {
+    const b = full && full.back;
+    if (!b || !Array.isArray(b.objects) || !b.objects.length || !st.product.sides.some((s) => s.id === BACK)) return null;
+    return remap(b.objects, b.area || area(BACK), area(BACK));
+  }
   /** A ready design's own pieces: they replace an earlier template or ready design, as addTemplate does (QA #26). */
   async function addReadyObjects(full) {
+    const back = readyBack(full);
+    // (#355: a two-sided design: its front on the product's first side and its back on the back, each replacing the
+    // earlier ready design's pieces there; the side shown stays, or the front shows when another side was open.)
+    const front = st.product.sides[0].id;
+    if (back && st.side !== front && st.side !== BACK) {
+      cancelCrop();
+      commit();
+      await showSide(front);
+      seedHistory(); // (as a tap on the side's tab does)
+      renderProps();
+      renderOptions();
+    }
+    const here = back && st.side === BACK ? back : remap(full.objects || [], full.area || area(), area());
+    const other = back ? (st.side === BACK ? front : BACK) : null;
+    const otherWas = other ? st.designs[other] || [] : null;
+    const otherNow = other ? [...otherWas.filter((o) => !o.tplPiece), ...(st.side === BACK ? remap(full.objects || [], full.area || area(front), area(front)) : back).map((o) => ({ ...o, tplPiece: true }))] : null;
     const kept = serialize();
     const own = kept.filter((o) => !o.tplPiece);
-    await loadObjects([...own, ...remap(full.objects || [], full.area || area(), area()).map((o) => ({ ...o, tplPiece: true }))]);
+    const h = hist();
+    const stepWas = h.stack[h.i];
+    if (other) st.designs[other] = otherNow;
+    await loadObjects([...own, ...here.map((o) => ({ ...o, tplPiece: true }))]);
     commit();
     closeFlyouts();
-    const hint = MOBILE.matches && (full.objects || []).some((o) => o.type === 'i-text' || o.type === 'textbox' || o.type === 'text') ? t('tpl.tapToEdit') : '';
-    if (own.length < kept.length) toast([t('tpl.replaced'), hint].filter(Boolean).join(' '), undefined, { label: t('tpl.bringBack'), run: serial(() => stepHistory(-1)) });
+    const words = (list) => (list || []).some((o) => o.type === 'i-text' || o.type === 'textbox' || o.type === 'text');
+    const hint = MOBILE.matches && (words(full.objects) || words(full.back && full.back.objects)) ? t('tpl.tapToEdit') : '';
+    // (#355: what really changed: the same pieces put back on a side add no step to its history, so a step back there
+    // would take off the earlier pick too.)
+    const stepped = hist().stack[hist().i] !== stepWas;
+    const otherChanged = Boolean(other) && JSON.stringify(otherWas) !== JSON.stringify(otherNow);
+    const replaced = (stepped && own.length < kept.length) || (otherChanged && otherWas.some((o) => o.tplPiece));
+    // (One step back brings the earlier design back on both sides: the other side's list is put back if it was not
+    // changed since.)
+    const bringBack = async () => {
+      if (stepped) await stepHistory(-1);
+      if (otherChanged && st.designs[other] === otherNow) { st.designs[other] = otherWas; refreshChrome(); }
+    };
+    if (replaced) toast([t('tpl.replaced'), hint].filter(Boolean).join(' '), undefined, { label: t('tpl.bringBack'), run: serial(bringBack) });
     else if (hint) toast(hint);
   }
   async function useTemplateEntry(x) {
@@ -3204,6 +3294,7 @@
     commit();
   }
   function setLocked(o, locked) {
+    if (fixedPiece(o)) return;
     o.set({ selectable: !locked, evented: !locked });
     if (locked && canvas.getActiveObjects().includes(o)) canvas.discardActiveObject();
     canvas.requestRenderAll();
@@ -3336,7 +3427,7 @@
   }
   function groupSelected() {
     const sel = active();
-    if (!sel || sel.type !== 'activeSelection') return;
+    if (!sel || sel.type !== 'activeSelection' || vecSide()) return;
     st.reselecting = true;
     st.silent = true;
     const g = sel.toGroup();
@@ -3587,7 +3678,7 @@
     // (Several things on the design and not all of them picked: «اختار الكل», so a whole block can be resized or moved.)
     const all = pickable();
     if (all.length > 1 && !(multi && canvas.getActiveObjects().length >= all.length)) items.push(['select-all', 'all', 'fb.selectAll', true]);
-    if (multi) items.push(['group', 'group', 'group.make', true]);
+    if (multi && !vecSide()) items.push(['group', 'group', 'group.make', true]); // (#355: not on a vector design)
     if (o.type === 'group' && !isSticker(o)) items.push(['ungroup', 'ungroup', 'group.ungroup', false]);
     // (Phones: forward / backward are in the element's More; the bubble keeps copy and delete.)
     if (!multi) items.push(['duplicate', 'dup', 'props.duplicate', false], ...(MOBILE.matches ? [] : [['up', 'up', 'props.forward', false], ['down', 'down', 'props.backward', false]]));
@@ -3869,7 +3960,7 @@
           <button class="btn btn-sm" data-act="center-h">${esc(t('props.centerH'))}</button>
           <button class="btn btn-sm" data-act="center-v">${esc(t('props.centerV'))}</button>
         </div>
-        <button class="btn btn-sm btn-block" data-act="group" style="margin-top:8px">${esc(t('group.make'))}</button>
+        ${vecSide() ? '' : `<button class="btn btn-sm btn-block" data-act="group" style="margin-top:8px">${esc(t('group.make'))}</button>`}
         <button class="btn btn-sm btn-block btn-danger" data-act="delete" style="margin-top:8px">${esc(t('props.deleteSelected'))}</button>`;
       syncSheetTitle();
       return;
@@ -4697,6 +4788,8 @@
       const sk = SK.STICKERS.find((x) => 'sticker:' + x.id === o.name);
       return sk ? tr(sk.name) : t('tool.stickers');
     }
+    // (#355: a vector design's pieces by what the workshop does with them.)
+    if (o.vecId) return tEd(o.vecRole === 'cut' ? 'ed.vecCut' : o.vecRole === 'score' ? 'ed.vecScore' : 'ed.vecEngrave');
     const def = Object.values(D.SHAPES).find((s) => s.name.en === o.name);
     return def ? tr(def.name) : o.name || t('panel.shape');
   }
@@ -4750,11 +4843,16 @@
     $('layers').innerHTML = objs.length
       ? objs.map((o, i) => {
           const locked = o.selectable === false;
+          // (#355: a vector design's cut line: a lock that can't be opened, and no delete.)
+          const fixed = fixedPiece(o);
+          const ctl = fixed
+            ? `<i class="l-fixed" role="img" title="${esc(tEd('ed.vecFixed'))}" aria-label="${esc(tEd('ed.vecFixed'))}">${LOCK_ICON}</i>`
+            : `<button data-lock class="${locked ? 'on' : ''}" title="${esc(t(locked ? 'layers.unlock' : 'layers.lock'))}" aria-label="${esc(t(locked ? 'layers.unlock' : 'layers.lock'))}">${locked ? LOCK_ICON : UNLOCK_ICON}</button>
+            <button data-del title="${esc(t('layers.delete'))}" aria-label="${esc(t('layers.delete'))}">✕</button>`;
           return `<li data-i="${objs.length - 1 - i}" class="${sel.includes(o) ? 'active' : ''} ${locked ? 'locked' : ''}">
             <span class="grip" data-grip title="${esc(t('layers.drag'))}" aria-label="${esc(t('layers.drag'))}">⋮⋮</span>
             ${glossLayerTag(o) ? `<span class="l-name"><span dir="auto" class="lname">${esc(layerName(o))}</span>${glossLayerTag(o)}</span>` : `<span dir="auto" class="lname">${esc(layerName(o))}</span>`}
-            <button data-lock class="${locked ? 'on' : ''}" title="${esc(t(locked ? 'layers.unlock' : 'layers.lock'))}" aria-label="${esc(t(locked ? 'layers.unlock' : 'layers.lock'))}">${locked ? LOCK_ICON : UNLOCK_ICON}</button>
-            <button data-del title="${esc(t('layers.delete'))}" aria-label="${esc(t('layers.delete'))}">✕</button>
+            ${ctl}
           </li>`;
         }).join('')
       : `<li style="cursor:default" class="muted"><span>${esc(t('layers.empty'))}</span></li>`;
@@ -4807,6 +4905,7 @@
     const o = canvas.getObjects()[Number(li.dataset.i)];
     if (!o) return;
     const locked = o.selectable === false;
+    if (fixedPiece(o)) return; // (#355: nothing to do with the piece's edge here)
     if (e.target.closest('[data-lock]')) return setLocked(o, !locked);
     if (e.target.closest('[data-del]')) {
       st.silent = true;
@@ -10250,6 +10349,12 @@
       } else {
         await loadObjects(remap(libraryDesign.objects || [], libraryDesign.area || area(), area()));
         commit();
+        // (#355: a two-sided design's back on the product's back side; it opens on the front, «الوش ⇄ الضهر».)
+        const back = readyBack(libraryDesign);
+        if (back && st.side !== BACK) {
+          st.designs[BACK] = back;
+          refreshChrome();
+        }
       }
     } finally {
       markDesignReady();
@@ -10272,5 +10377,19 @@
   if (untouched) untouched = { colorId: st.colorId, sizeId: st.sizeId, method: st.method }; // (as opened)
   if (heldDraft) heldChoice();
   schedulePatternPreview(0);
+  // (#355: the team's fonts came after the editor opened: they are in the lists now; words on the product in one of
+  // them are measured again in it, as ensureFont does for any font.)
+  if (teamFontsLate) {
+    teamFontsAsked.then((added) => {
+      if (!added.length) return;
+      renderProps();
+      const used = canvas.getObjects().filter((o) => isText(o) && added.includes(o.fontFamily));
+      if (!used.length) return;
+      D.ensureFontsFor(used).then(() => {
+        used.forEach((o) => { o.initDimensions(); o.setCoords(); });
+        canvas.requestRenderAll();
+      });
+    });
+  }
   window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy, useTemplateEntry, glossCfg, glossSidesNow, glossKindOf, glossObjects, setGlossLayer, toggleGloss, glossCoverage, glossZones, glossIssues, exportGlossMask, renderGlossMeter, glossMarkPoint, sideDef, area }; // (raised gloss, #306: the twelve before sideDef are the hooks for the tests; area: #361's) // handy for debugging in the console
 })();

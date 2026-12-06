@@ -107,7 +107,11 @@ and text backgrounds: `fabric-ext.js`.
 **Text and Arabic.** `fixArabic` (1843); the caret in mixed RTL/LTR text: `bidi-caret.js`. Curved text is edited
 straight and re-curved (1690). Text presets (1952–2034), sample words on first typing (2047), one-tap styles (3915),
 colour or bold single words `wordColour` / `boldRange` (3960–4094). Arabic and Persian digits are read in number
-boxes (4299). Fonts, shapes, presets and templates: `templates.js`.
+boxes (4299). Fonts, shapes, presets and templates: `templates.js`. The team's fonts (#351, #355): `editor.html` links
+`/fonts/custom.css`, the boot asks `GET /api/fonts/custom` with the catalogue (4 s at most) and
+`POD_DESIGN.addTeamFonts` puts them in `FONTS` / `BUNDLED` / `TEAM`; the print SVG embeds them too
+(`POD_FX.fontFaceCss` reads `/fonts/custom.css`). Words saved without `styles` get `[]` in `loadObjects` (`withStyles`):
+Fabric 5.3 fails on them otherwise. Note: `docs/editor/layered-designs.md`.
 
 **Images and uploads.** `addImageFile` (2350); big files are downscaled (2261); an iPhone photo (`.heic`) is turned
 into a JPEG first by the server (`POD.heicToJpeg` → `/api/images/heic-to-jpeg`, #338, `docs/editor/iphone-photos.md`); print resolution `dpiLimits` /
@@ -120,7 +124,10 @@ logo layouts through `/api/ai/*` (`src/ai.js`); there is no AI image generation 
 
 **Sides, layers, print areas.** Layers panel with drag to reorder `renderLayers` (4582–4720). Side tabs
 `renderSideTabs` / `showSide` (5398–5470; Page Up/Down on booklets). A movable print area on garments and bags
-(`st.offsets`, `moveArea` / `renderPlacement`, 1168–1325; the cm label must match what is saved, #117). Print areas
+(`st.offsets`, `moveArea` / `renderPlacement`, 1168–1325; the cm label must match what is saved, #117). A ready design
+with a back (#351, #355: `back: { area, objects }` from `/api/library/:id`) puts it on the side `back`: `readyBack`, used by
+the boot's `libraryDesign` branch and by `addReadyObjects` (the Templates panel: front on the first side, back on `back`,
+«رجّع اللي قبله» on both, only where something changed). Print areas
 per size `areaFor` (497–525). The other layer of a side shown under the artwork `refreshGhost` (1593). Mock-up
 backgrounds `applyMockup` / `photoMockup` (1522) with `photo-mockups.js`.
 
@@ -139,7 +146,10 @@ with `/api/art-similar`, `/api/art-thumb` (never on licensed art).
 **Print methods.** Each product's `process` in `src/products.js` (paper, uv, engrave, dtf, sublimation, cnc, dtg,
 textile, lasercut, canvas). Embroidery is a layer of its own (`EMB`, 455–495; server `src/embroidery.js`: digitise,
 DST, stitch preview). Laser and CNC: material tone `laserTone` / `retoneAll` / `measureCut` (567–647; server
-`src/laser.js`, outlines `src/trace.js`). Product tools (`tools` in products.js, e.g. lanterns: 573; the plaque check
+`src/laser.js`, outlines `src/trace.js`). Laser and CNC designs kept as vectors (#352, #355): their pieces carry
+`vecDesign`, `vecId`, `vecRole`, `vecBox`, `vecText` (`EXTRA_PROPS`; the server rebuilds the workshop's files from them,
+`vectorJob`); the cut line is fixed (`fixedPiece`, `FIXED` on every add, a fixed lock `.l-fixed` in `renderLayers`); no
+grouping on such a side (`vecSide`); `measureCut` skips it. Product tools (`tools` in products.js, e.g. lanterns: 573; the plaque check
 `nameplate`, 8256). Fabric patterns (7350), full-area fill (5393). Round drinkware: `src/drinkware.js`,
 `src/fan-files.js`, `drinkware-geom.js`.
 

@@ -11,6 +11,27 @@
     english: ['Montserrat', 'Bebas Neue', 'Oswald', 'Playfair Display', 'Roboto Slab', 'Pacifico', 'Lobster', 'Permanent Marker', 'Anton', 'Righteous', 'Dancing Script', 'Bungee', 'Abril Fatface', 'Caveat', 'Great Vibes', 'Cookie', 'Irish Grover', 'Julee', 'Lilita One', 'Chewy', 'Caprasimo', 'Kalam', 'Yesteryear', 'League Gothic', 'Smokum', 'Ultra', 'Six Caps'],
   };
   const BUNDLED = new Set([...FONTS.arabic, ...FONTS.english]);
+  /**
+   * Fonts added by the team (#351, #355; Management 5 Dec 2026: "the font joins the editor's font list"): the approved
+   * ones from GET /api/fonts/custom ({ family, arabic, latin, … }), their @font-face rules in /fonts/custom.css (a link
+   * in editor.html). Each family joins the end of its list (one with Arabic letters goes in the Arabic list) and
+   * BUNDLED, so ensureFont loads it before the canvas measures words in it. A family the site already has is left as it
+   * is. Gives the families added. TEAM keeps them (the print file's fonts, POD_FX.fontFaceCss, read /fonts/custom.css).
+   */
+  const TEAM = new Set();
+  function addTeamFonts(list) {
+    const added = [];
+    for (const f of Array.isArray(list) ? list : []) {
+      const family = f && typeof f.family === 'string' ? f.family.trim() : '';
+      // (The server allows Latin letters, digits, spaces and "-" only: anything else is not put in a style or a list.)
+      if (!/^[A-Za-z0-9][A-Za-z0-9 -]{0,39}$/.test(family) || BUNDLED.has(family)) continue;
+      (f.arabic ? FONTS.arabic : FONTS.english).push(family);
+      BUNDLED.add(family);
+      TEAM.add(family);
+      added.push(family);
+    }
+    return added;
+  }
   const ARABIC_RE = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/;
   const ACCENT = '#ff5a36';
   const GOLD = '#e0a526';
@@ -940,5 +961,5 @@
     return changed ? { ...design, items } : design;
   }
 
-  window.POD_DESIGN = { withSamples, sampledTemplate, FIELD_SAMPLE_TEXTS, FONTS, BUNDLED, ARABIC_RE, ARABIC_FOR, wordFill, lightInk, artImage: makeImage, ACCENT, SHAPES, TEXT_PRESETS, TEMPLATES, ensureFont, ensureFontsFor, buildTemplate, readyArea, templateThumb, usePrintSources, inlineSvgImages, NAME_ROLES, sampleNames, cleanName, withNames, wordsTexts, ensureWordsFonts };
+  window.POD_DESIGN = { withSamples, sampledTemplate, FIELD_SAMPLE_TEXTS, FONTS, BUNDLED, TEAM, addTeamFonts, ARABIC_RE, ARABIC_FOR, wordFill, lightInk, artImage: makeImage, ACCENT, SHAPES, TEXT_PRESETS, TEMPLATES, ensureFont, ensureFontsFor, buildTemplate, readyArea, templateThumb, usePrintSources, inlineSvgImages, NAME_ROLES, sampleNames, cleanName, withNames, wordsTexts, ensureWordsFonts };
 })();
