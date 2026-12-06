@@ -13,7 +13,8 @@ other parts rely on) is the «editor» chat's brief: `docs/handoff/editor.md`.
 
 | Feature | Note | Issue | State |
 |---|---|---|---|
-| 3D raised gloss («لمعة بارزة 3D») | [raised-gloss.md](raised-gloss.md) | #306 (design), #307 (build request) | Built switched off for customers |
+| 3D raised gloss («لمعة بارزة 3D») | [raised-gloss.md](raised-gloss.md) | #306 (design), #307 (build request) | Replaced by the finishes (#340); its engine is theirs |
+| Finishes on letterheads and folders (spot UV, raised gloss, raised foil, hot foil) and the black folder | [finishes.md](finishes.md) | #340 (design), #339 (decision) | Being built (F1 done, F2 in its tests, of F1–F9), switched off (the main chat's `FINISHES`) |
 | iPhone photos (.heic) in the photo box | [iphone-photos.md](iphone-photos.md) | #338 | Built (fix, no picture needed); to be checked on a real iPhone once live |
 | The photo's DPI badge kept off the size label (fix) | [dpi-badge.md](dpi-badge.md) | #361 | Built (fix, no picture needed) |
 | Ready designs in pieces (two sides), the team's fonts, laser designs kept as vectors (the editor's part of #351 and #352) | [layered-designs.md](layered-designs.md) | #355 (#351, #352) | Built; the live cut warning waits for the main chat's endpoint (with Management's OK) |

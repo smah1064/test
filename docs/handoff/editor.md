@@ -50,7 +50,7 @@ So:
 - The editor's client helpers: `fit-design.js`, `more-products.js`, `templates.js`, `stickers.js`, `fabric-ext.js`,
   `bidi-caret.js`, `photo-mockups.js`, `logo-check.js`, `preview.js`, `preview3d.js`, `preview3d-cap.js`,
   `preview3d-lathe.js`, `size-guide.js` (client), `i18n-more-products.js`, `i18n-size-guide.js`, and
-  `public/css/more-products.css`. New with raised gloss (#306): `gloss-rules.js` (shared with the server: its numbers
+  `public/css/more-products.css`. New with raised gloss (#306), now the finishes' (#340): `gloss-rules.js` (shared with the server: its numbers
   are the printer's rules), `i18n-gloss.js`, `gloss-proof.js` (the gloss on the proof, loaded by `proof.html` and
   `cart.html`) and `gloss-draw.js` (the gloss drawing shared by the proof and the preview, loaded by `editor.html`,
   `proof.html` and `cart.html`). New with «شوفه في مكانك» (#323): `view-room.js`, `room-draw.js`, `i18n-room.js`,
@@ -154,43 +154,44 @@ server `vectorWordsOnly`): `vecWordOk`, `vecRefuse`, `straightWord`, `straighten
 `nameplate`, 8256). Fabric patterns (7350), full-area fill (5393). Round drinkware: `src/drinkware.js`,
 `src/fan-files.js`, `drinkware-geom.js`.
 
-**Raised gloss («لمعة بارزة 3D», #306; built switched off: `RAISED_GLOSS=on` / `createApp({ raisedGloss: true })`).**
-Full note: `docs/editor/raised-gloss.md`. Off, the served products have no `gloss` option and nothing of it exists in
-the editor (`glossCfg()` is null everywhere). **Since the owner's finishes rule (5 Dec 2026, #339) no product offers it:**
-`gloss-rules.js` `PRODUCTS` is empty and business and folded cards are `TEST_PRODUCTS`, seen only after
-`useTestProducts(true)`: by the server for a test app (`raisedGloss: true`, in `src/gloss.js` `enabled()`), by the editor
-for a product served with `glossTest: true` (`forShop()`, `glossCfg()`). Customers never get gloss on them, even with
-`RAISED_GLOSS=on` (`test/gloss-finishes-339.test.js`). Letterheads and folders come with the finishes (#340). Every number and per-product rule: `public/js/gloss-rules.js`
-(`window.POD_GLOSS`, shared with the server's `src/gloss.js`); words: `public/js/i18n-gloss.js`. In `editor.js`,
-section "Raised gloss (#306)" (~4760–5400): the option row `glossRowHtml` and `glossChoose` (matte paper and
-lamination, toast with Undo, `glossToastLift` on phones); greyed lamination and papers `glossLaminationHtml` /
-`glossPaperMarks`; the Print | Gloss halves `renderGlossSwitch` (the pill and `#method-field`, moved before the
-quantity box on a gloss product in `renderOptions`); the Gloss layer `setGlossLayer` (view state `st.glossLayer`,
-never saved; print faded 50% at render time; printed elements locked by `glossLock`); tap or tick row
-`toggleGloss` / `glossTickHtml`; `glossKindOf` (a photo never shines; a picture with a transparent edge is a logo);
-the Shapes tool adds `glossOnly` shapes on the Gloss layer (~2098); the tint `glossPaint` / `glossSilhouette` inside
-the `canvas._renderObjects` override (main canvas only, never while `st.exporting`); layers tags `glossLayerTag`.
-Saved: only `gloss: true` / `glossOnly: true` on the objects (`EXTRA_PROPS`) and `options.gloss`. Hooks on
-`window.__editor`: `glossCfg`, `glossSidesNow`, `glossKindOf`, `glossObjects`, `setGlossLayer`, `toggleGloss`.
-The proof (D1, outside the editor): `public/js/gloss-proof.js` (`window.PODGlossProof`) draws the three views per
-glossed side («التصميم», «اللمعة بس», «اللمعة فوق التصميم», the editor's tint numbers), the two summary rows and the
-/proof page's second tick; `proof-ui.js`, `proof-page.js`, `proof.css`, `proof.html` and `cart.html` only call it
-(`// ed:`). The cart keeps one tick (a second one there isn't drawn).
-Stage B2, same section: the meter `renderGlossMeter` / `glossCoverage` (the union at 4 px/mm; phone: stage foot or check
-sheet, `GLOSS_METER_ROOM` in `pillRoom`; computer: pinned at the top of `#sec-product`), the bands `glossZones` /
-`glossPaintBands` (under the artwork) and their labels (`after:render`), the checks `glossIssues` (joined in
-`checkIssues`; a stop is `level: 'error'` plus `stop: true`), "Add to cart" `glossCollect` / `glossJump` (stops block, the
-accepted warnings go in `clientChecks` as `glossText`, `glossGap`, `glossBig`, `glossCover`: `src/preflight.js` keeps
-them, `pf.gloss*` words them), the mask `exportGlossMask` / `glossAddSide`, and loading skips the `gloss-*` sides.
-Stage D2, the preview: `glossPreviewData` (editor.js, next to `glossAddSide`) gives each glossed side `gloss: { mask }`
-at the preview's `POD_PREVIEW.open` call; `public/js/gloss-draw.js` (`window.POD_GLOSS_DRAW`) holds every gloss drawing
-(the tint's `LOOK`, the shine's `SHINE`, the canvas helpers the proof used to keep, `overView` / `onlyView` / `shine`);
-`preview.js` section "Raised gloss (#306 stage D2)" draws the «اللمعة» tab (`#pv-gviews`, the three views) and bakes the
-shine into Realistic (`realisticFor(side, plain)`; the print-colours tab asks for `plain`); `preview3d.js` section
-"Raised gloss" bakes rim and shadow into a face (`glossParts`) and adds the moving band (`glossOverlay`, a shader mesh
-in front of the face; `mount` sets its opening view; `dispose` frees shader textures). A side with gloss and no print is
-not a proof side: the server lists it in `proof.gloss.bare` (`src/gloss.js` `bareSides`), and the proof draws it
-after the printed sides with a blank «التصميم» (`gloss-proof.js` `bareSides`, `proof-ui.js` `// ed:`).
+**Finishes on letterheads and folders (#340; spot UV, raised gloss, raised foil, hot foil, the black folder; built in
+stages F1–F9, switched off: the main chat's `FINISHES=on` / `createApp({ finishes: true })`).** Full note:
+`docs/editor/finishes.md` (the engine's history: `docs/editor/raised-gloss.md`, #306). The ONE switch, the 13 passes, the
+products' `finishes` data, the prices and what the server refuses are the main chat's `src/finishes.js`; ours are
+`src/gloss.js` (the finish LAYERS' server side: `isGlossId` / `isGlossSide` mean `fin-…` layers, `withoutGlossSides`,
+`proofSides` / `proofSide` → `{ finishes: [...] }`, `fileTag`, `jobText`, and `finishCheck`, a stub returning null until
+F6) and `public/js/gloss-rules.js` (`window.POD_GLOSS`, shared with the server: `PRODUCTS` letterhead / folders with the
+folder's spine, `zones`, `passKind`, `passColour`, `passPrice` (the server's price rule), `lamIncluded`, the numbers);
+words: `public/js/i18n-gloss.js` (the `gloss.*` keys for now). Off, the served products have no `finishes` and nothing
+of it exists in the editor (`glossCfg()` is null everywhere; a design's `finish` parts are stripped by `glossStrip`).
+In `editor.js`, section "Finishes (#340; the engine was built for #306's raised gloss)" (~5000–6030; the names keep
+#306's `gloss…` until a later stage renames them): `finCopies` (the item's copies, all quantity lines together),
+`glossCfg` → `{ fin, rules, lamOpt, sides, on }` (`on` from 1,000 copies; `glossSidesNow` is empty below that, so no pill
+and no layer), `finPassesOn` / `finPassesUsed` (pass → top-level parts; a group is one; photos never), `finishTotal` (each
+pass once per item; `refreshPrice` adds it, `optionsPrice` leaves the matte lamination out while `lamIncluded`);
+`glossRefresh` redraws the options when the copies cross the minimum. The Print | Gloss halves `renderGlossSwitch` (the
+pill and `#method-field`, before the quantity box on a product with finishes: `glossParkChips`); the layer `setGlossLayer`
+(view state `st.glossLayer`, never saved; print faded 50% at render time; printed parts locked by `glossLock`); tap or
+tick row `toggleGloss` / `glossTickHtml` (sets `finish: 'spotuv'` until F5's cards); `glossKindOf` (a photo never takes a
+finish; a picture with a transparent edge is a logo); the Shapes tool adds `finishOnly` + `finish: 'spotuv'` shapes on
+the layer (~2273); the tint `glossPaint` / `glossSilhouette` inside the `canvas._renderObjects` override (main canvas
+only, never while `st.exporting`); layers tags `glossLayerTag`; the meter `renderGlossMeter` / `glossCoverage`
+(`GLOSS_METER_ROOM` in `pillRoom`); the bands `glossZones` / `glossPaintBands` (the edge hatch; the folder's spine as a
+middle band between its two dash-dot fold lines); the checks `glossIssues` (joined in `checkIssues`; a stop is
+`level: 'error'` plus `stop: true`), "Add to cart" `glossCollect` / `glossJump`, and the save `glossAddSide`: per pass used
+on a side, in `finishes.passes` order, `sides['fin-<pass>-<side>'] = { parts }` and the K100 mask
+`fin-<pass>-<side>-print.png` (`withPassOnly(pass, …)`, `exportFinishMask(side, pass)`); loading skips `fin-…` sides.
+Saved on the parts only: `finish: '<pass>'`, `finishOnly: true` (`EXTRA_PROPS`, never false or empty; `finishKept` and
+`blackHidden` are listed for F6/F7). Hooks on `window.__editor`: `glossCfg`, `glossSidesNow`, `glossKindOf`,
+`glossObjects`, `setGlossLayer`, `toggleGloss`, `glossCoverage`, `glossZones`, `glossIssues`, `exportFinishMask`,
+`renderGlossMeter`, `glossMarkPoint`, `finState` (`{ copies, passes: [{ pass, parts, price }], total }`), `setFinish`.
+The preview: `glossPreviewData` gives each side `gloss: { mask }` (the union of its passes) at `POD_PREVIEW.open`;
+`public/js/gloss-draw.js` (`window.POD_GLOSS_DRAW`) holds the drawing (`LOOK`, `SHINE`, `overView` / `onlyView` / `shine`);
+`preview.js` section "Raised gloss (#306 stage D2)" draws the «اللمعة» tab (`#pv-gviews`) and the shine in Realistic;
+`preview3d.js` section "Raised gloss" the rim, shadow and moving band (F8 replaces them with the true shine per kind).
+The proof: `public/js/gloss-proof.js` (`window.PODGlossProof`) reads each side's `finishes[]` and draws the three views
+from the union of their masks, plus the /proof page's second tick when a side has finishes; `proof-ui.js`,
+`proof-page.js`, `proof.css`, `proof.html` and `cart.html` only call it (`// ed:`). F9 redraws it per finish.
 
 **Name lists (from Excel).** 6763–7300: `uploadMergeFile` → `/api/merge/parse` (`src/merge-data.js`
 `parseTable`; dates must stay dates, #113); fields `addFieldText` (each new field must not land on the one before,
@@ -255,10 +256,10 @@ scrolling with the keyboard open (8525; the design must stay visible while typin
 Add to cart (~8158–8420) does, for each side: `sides[side] = { editor: { version, objects, offset?, pattern?, area } }`
 and the files `<side>-print.png` (transparent, ~300 DPI, with bleed), `<side>-preview.png`, `<side>-design.svg`
 (sanitised on the server), `<side>-overlay.png` (PDF booklet pages), and for name lists `<side>-merge-base.png` and
-`<side>-merge.bin`. With raised gloss (#306), each glossed side also sends `sides['gloss-<side>'] = { editor: {
-objects } }` (its glossed and gloss-only objects) and, when the server lists it, the mask `gloss-<side>-print.png`
-(600 ppi, the print page's bleed-box size, black where the gloss goes, transparent elsewhere, nothing in the bleed);
-the server stores it as a side `{ id: 'gloss-<side>', on, process: 'spot-uv', … }` after every printed side.
+`<side>-merge.bin`. With finishes (#340, switch on, 1,000 copies and more), each side also sends, per finish
+used there, `sides['fin-<pass>-<side>'] = { parts }` and its mask `fin-<pass>-<side>-print.png` (600 ppi or lower to fit
+16 Mpx, the print page's bleed-box size, black K100 where that finish goes, transparent elsewhere, nothing in the bleed);
+the server stores it as a side `{ id: 'fin-<pass>-<side>', on, pass, process: 'finish', parts, … }` (src/finishes.js).
 Then:
 
 1. `POST /api/designs` (productId, color, size, sides, clientChecks, checksAccepted, rightsConfirmed, method,
@@ -272,7 +273,7 @@ The cart entry is written with `POD.setCart` (localStorage) and the page goes to
 **What reads this** (change the format and these break): the cart (`cart.html`, `proof-ui.js`,
 `saved-designs.js`, `more-products.js`), orders (`POST /api/orders`, `order.html`), reorder and gifts
 (`copyDesign`), the account page, the dashboard (job card files `printFiles` / `FORMATS_BY_METHOD` in `admin.js`,
-`adminItem` file flags, the send panel and `src/dispatch.js` (a `spot-uv` side is a gloss mask, never a printed side), `designTexts` reading `editor.json`), the print files
+`adminItem` file flags, the send panel and `src/dispatch.js` (a `finish` side is a finish layer's mask, never a printed side; #340), `designTexts` reading `editor.json`), the print files
 every printer and workshop receives (`FORMATS` / `makeFile` in app.js with `printfiles`, `cut-lines`, `laser`,
 `fan-files`, `fold-sheets`, `calendar-grid`, `merge`, `embroidery`, `lantern-pack`), and `design-render.js` (ready
 designs make the same files). **Never change the design format without a version step and a test that an old saved
@@ -364,7 +365,8 @@ A `[MERGE]` without its documentation goes back to you, the same as one without 
    fixes are set aside on the branch (`a9ee4463`; reverting it brings them back for the finishes build). That removal
    step went live at `807c4c89` ([MERGE] #341, with the main chat's own removal at `07f9a20e`). Next: the
    finishes on letterheads and folders and the black folder, after the UI/UX account's pictures (#340) and the owner's
-   yes.
+   yes. *Status (6 Dec 2026):* the pictures are approved ("Yes and do recommended for all"); the build is under way in
+   stages F1–F9 (`docs/editor/finishes.md`), switched off.
 4. **New editor features the owner plans:** each one starts as a `[DESIGN] Editor: …` issue for the UI/UX account.
    Write in it what the feature must do and what you found in the code (where it fits, what it touches), so the
    picture can be drawn against the real editor.
