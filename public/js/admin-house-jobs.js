@@ -33,7 +33,8 @@
  * Words: Management's (30 Nov): a printing house or workshop is «المطبعة / الورشة» (one in general: «المطبعة أو
  * الورشة»; a given one by its own name), never «المورد» / "supplier" (sellers of blanks and materials only).
  *
- * admin.js calls init({ api, ask, toast, can, access, go, refresh }) once, show({ auto }) when the tab opens and every
+ * admin.js calls init({ api, ask, toast, can, access, go, refresh, remakeParts }) once (remakeParts: #337 Part B's pieces field,
+ * «على حساب مين؟» and the charge line for «فيها مشكلة»), show({ auto }) when the tab opens and every
  * 15 s while it is open (count() while another screen is open: the badge), onLang(isOpen) on a language switch and
  * reset() on signing out. The server side: src/app.js («عند المطابع والورش»): GET /api/admin/house-jobs and the
  * /api/admin/items/:itemId/house-* routes (test/house-jobs.test.js). The pure helpers at the top need no page; the
@@ -844,15 +845,28 @@ window.AdminHouseJobs = (() => {
   async function checkBad(j) {
     if (!j || !work() || !isBack(j) || busy || asking) return;
     const planned = isPlanned(j);
+    // (#337 Part B, dialog A: which pieces go back (more than one piece or pack), «على حساب مين؟» with this job's own
+    // printer or workshop, and Management's charge line. A plan's part: its own lines, no hint under the legend.)
+    const parts = o.remakeParts ? o.remakeParts({
+      lines: j.pieceLines || null, remade: Boolean(j.pieceRemade), hint: !planned, house: (j.house && j.house.houseName) || '', noBlank: j.blanksOurs === false,
+      cost: (pieces) => send(`/api/admin/items/${enc(j.itemId)}/remake-cost`, { pieces, ...(planned ? { jobId: j.jobId } : {}) }),
+    }) : null;
+    const withPieces = Boolean(parts && parts.use);
+    const note = t(planned ? (withPieces ? 'hj.bad.notePlanPieces' : 'hj.bad.notePlan') : withPieces ? 'hj.bad.notePieces' : 'hj.bad.note');
     asking = true;
     let got;
     try {
-      got = await o.ask({ title: t('hj.bad.title'), note: t(planned ? 'hj.bad.notePlan' : 'hj.bad.note'), fields: [{ key: 'why', label: t('hj.bad.label'), type: 'textarea', maxlength: 300 }], ok: t(planned ? 'hj.bad.okPlan' : 'hj.bad.ok'), check: (v) => (String(v.why || '').trim() ? '' : t('hj.bad.empty')) });
+      got = await o.ask({
+        title: t('hj.bad.title'), note, fields: [{ key: 'why', label: t('hj.bad.label'), type: 'textarea', maxlength: 300 }, ...(parts ? parts.fields : [])], ok: t(planned ? 'hj.bad.okPlan' : 'hj.bad.ok'),
+        ...(parts ? { ready: parts.ready } : {}),
+        check: (v) => { const r = String(v.why || '').trim() ? '' : t('hj.bad.empty'); return parts ? parts.check(v, r) : r; },
+      });
     } finally { asking = false; }
     if (!got) return;
     const why = String(got.why).trim().slice(0, 300);
-    if (planned) return act(() => send(checkUrl(j), { ok: false, reason: why }), 'hj.done.jobRedo', { id: keyOf(j) });
-    await act(() => o.api(`/api/admin/items/${enc(j.itemId)}`, { method: 'PATCH', headers: JSONH(), body: JSON.stringify({ status: 'queued', redoReason: why }) }), 'hj.done.redo', { id: keyOf(j) });
+    const extra = { ...(parts ? { redoPays: got.pays === 'us' ? 'us' : 'house' } : {}), ...((pk) => (pk ? { redoPieces: pk } : {}))(parts && parts.pick(got)) };
+    if (planned) return act(() => send(checkUrl(j), { ok: false, reason: why, ...extra }), 'hj.done.jobRedo', { id: keyOf(j) });
+    await act(() => o.api(`/api/admin/items/${enc(j.itemId)}`, { method: 'PATCH', headers: JSONH(), body: JSON.stringify({ status: 'queued', redoReason: why, ...extra }) }), 'hj.done.redo', { id: keyOf(j) });
   }
   /** The ask dialog's day field as the phone's own date picker (the dashboard's dialog has text fields only). */
   function dressDueDialog(value) {

@@ -197,6 +197,9 @@ Object.assign(window.POD_STRINGS, {
   'hj.note.empty': ['Write the note first.', 'اكتب الملاحظة الأول.'],
   'hj.bad.title': ['What is the problem?', 'إيه المشكلة؟'],
   'hj.bad.note': ['The job goes back to Production to be made again, with this reason.', 'الشغلانة هترجع للإنتاج تتعمل تاني، والسبب ده هيتسجل.'],
+  // (#337 Part B, forced (Management, 5 Dec 2026): only with the pieces field; one piece keeps the notes above.)
+  'hj.bad.notePieces': ['The pieces you choose go back to Production to be made again, with this reason. The rest count as fine.', 'القطع اللي هتختارها هترجع للإنتاج تتعمل تاني، والسبب ده هيتسجل. الباقي يتحسب سليم.'],
+  'hj.bad.notePlanPieces': ['The pieces you choose from this part go back to the work plan to be sent again, with this reason. The rest of this part counts as fine; the rest of the plan stays as it is.', 'القطع اللي هتختارها من الدفعة دي هترجع لخطة الشغل عشان تتبعت تاني، والسبب ده هيتسجل. باقي الدفعة يتحسب سليم، وباقي الخطة زي ما هو.'],
   'hj.bad.label': ['The problem', 'المشكلة'],
   'hj.bad.ok': ['Back to Production', 'رجّعها للإنتاج'],
   'hj.bad.empty': ['Write the problem first.', 'اكتب المشكلة الأول.'],

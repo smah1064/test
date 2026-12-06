@@ -80,7 +80,58 @@ const finishesMod = require('./finishes');
 // #337: «اعملها تاني» by piece (the customer's pick, Management's, the check's).
 const remakePieces = require('./remake-pieces');
 /** The button a remake refusal names: the one of the screen the request came from. */
-const REMAKE_BUTTON = { problems: { en: 'Make it again', ar: 'اعملها تاني' }, check: { en: 'Problem: redo it', ar: 'فيه مشكلة: يتعاد' } };
+const REMAKE_BUTTON = { problems: { en: 'Make it again', ar: 'اعملها تاني' }, check: { en: 'Problem: redo it', ar: 'فيه مشكلة: يتعاد' }, houseJobs: { en: 'Has a problem', ar: 'فيها مشكلة' }, plan: { en: 'Problem', ar: 'فيها مشكلة' } };
+/**
+ * #337 Part B (Management, 5 Dec 2026): a work plan's job checked with a problem says which of its part's pieces go back
+ * (`pieces` on its last redo, `src: 'check'`). Until the job is checked fine, its next send, charge and hand-over slip are
+ * those pieces only. (A customer's remake of a planned item keeps sending each job whole, as before.)
+ */
+function jobPick(job) {
+  const r = job && !job.done ? (job.redos || []).slice(-1)[0] : null;
+  return r && r.src === 'check' && Array.isArray(r.pieces) && r.pieces.length ? r.pieces : null;
+}
+/** A job's lines with their keys: its part's (key, qty), or the pieces being made again. */
+function jobKeyLines(item, plan, job) {
+  const part = ((plan && plan.parts) || []).find((p) => p.id === job.part);
+  const all = part ? part.lines.filter((l) => l.qty > 0).map((l) => ({ key: l.key, qty: l.qty })) : [];
+  const pick = jobPick(job);
+  if (!pick) return all;
+  const got = new Map(pick.map((p) => [Number(p.key), Number(p.qty)]));
+  return all.filter((l) => got.has(l.key)).map((l) => ({ key: l.key, qty: Math.min(l.qty, got.get(l.key)) }));
+}
+/** plans.partLines for a job: the part's lines, cut to the pieces being made again (#337 Part B). */
+function jobLines(item, plan, job, copies) {
+  const all = plans.partLines(item, plan, job.part, copies);
+  if (!jobPick(job)) return all;
+  const part = plan.parts.find((p) => p.id === job.part);
+  const keys = part.lines.filter((l) => l.qty > 0).map((l) => l.key);
+  const got = new Map(jobKeyLines(item, plan, job).map((l) => [l.key, l.qty]));
+  return all.map((l, i) => (got.has(keys[i]) ? { ...l, qty: got.get(keys[i]) } : null)).filter(Boolean);
+}
+/** Does this job's check ask which pieces: more than one piece or pack, and not a names list, a photo set or a book. */
+const jobTakesPieces = (item, plan, job) => remakePieces.takesPieces(item) && jobKeyLines(item, plan, job).reduce((n, l) => n + l.qty, 0) > 1;
+/** The pieces field's rows for a job: [{ key, qty, of (the part's or remade count), color, size, pack }], or null. */
+function jobPieceLines(item, plan, job) {
+  if (!jobTakesPieces(item, plan, job)) return null;
+  const lim = jobKeyLines(item, plan, job);
+  const v = remakePieces.view(item, lim) || [];
+  return v.map((l) => ({ ...l, of: l.qty }));
+}
+/** The pieces field's rows at an item's check (no plan): all its lines, or a remake's own pieces; null for one piece. */
+function itemCheckLines(item) {
+  if (!remakePieces.takesPieces(item)) return null;
+  const pick = item.redo && item.redo.pieces && item.house && item.house.state === 'back' ? item.redo.pieces : null;
+  if (pick && remakePieces.count(pick) < 2) return null;
+  return (remakePieces.view(item, pick || remakePieces.lines(item).map((l) => ({ key: l.key, qty: l.qty }))) || []).map((l) => ({ ...l, of: l.qty }));
+}
+/** A job's pieces being made again, with their words and the part's count (`of`), for its cell and row. */
+function jobRedoView(item, plan, job) {
+  const pick = jobPick(job);
+  if (!pick) return null;
+  const part = plan.parts.find((p) => p.id === job.part);
+  const partOf = new Map((part ? part.lines : []).map((l) => [l.key, l.qty]));
+  return { pieces: (remakePieces.view(item, pick) || []).map((l) => ({ ...l, of: partOf.get(l.key) || l.of })), count: remakePieces.count(pick), of: part ? part.lines.reduce((n, l) => n + l.qty, 0) : 0 };
+}
 /** A stored side that is a mask (a #306 gloss layer or a #340 finish layer): no printed side, no picture of its own. */
 const isMaskSide = (sd) => gloss.isGlossSide(sd) || finishesMod.isFinishSide(sd);
 /** The id of a mask layer ('gloss-front', 'fin-hotfoil-gold-front')? */
@@ -733,7 +784,8 @@ function planView(item) {
       const packText = dispatch.packCount({ productId: item.productId, size: item.size, quantities: item.quantities && item.quantities.length ? show : null, copies: show.reduce((n, l) => n + l.qty, 0) });
       return { ...pt, pieces: plans.partPieces(item, plan, pt.id, copies), show, ...(packText ? { packText } : {}), ...(item.merge && plans.partRows(plan, pt.id) ? { rows: plans.partRows(plan, pt.id) } : {}) };
     }),
-    jobs: plan.jobs.map((j) => ({ ...j, canSend: plans.canSend(plan, j) })),
+    // (#337 Part B: a job's pieces field, and the pieces being made again.)
+    jobs: plan.jobs.map((j) => ({ ...j, canSend: plans.canSend(plan, j), pieceLines: jobPieceLines(item, plan, j), redoPieces: jobRedoView(item, plan, j) })),
     done: plans.allDone(plan),
   };
 }
@@ -6909,7 +6961,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   // A job of a plan back with us, checked: fine (done; the next step of that part can go), or a problem (why; it goes to
   // be sent again). When every job is done the page marks the item finished, as for any job.
-  app.post('/api/admin/items/:itemId/jobs/:jobId/check', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
+  // (#337 Part B: 8 kb, as her report's: `redoPieces` for many lines and a 300-character Arabic reason.)
+  app.post('/api/admin/items/:itemId/jobs/:jobId/check', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '8kb' }), (req, res) => {
     const b = req.body || {};
     const ok = b.ok === true;
     const why = String(b.reason || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
@@ -6926,6 +6979,20 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (!job) throw new HttpError(404, 'planJob');
       if (!job.house || job.house.state !== 'back') throw new HttpError(409, 'jobMoved');
       if (whRoutes.countWait(store.db, cur.item.id, job.id)) throw new HttpError(409, 'waitsCount'); // wh: count first (W-103)
+      // #337 Part B: which of the part's pieces go back (`redoPieces` [{ key, qty }]), checked whatever the screen sent:
+      // lines of this part, at most its counts (or, for a remake, its remade counts). None sent: what came back (a remake's
+      // own pieces), or the whole part (a tab from before the release).
+      let pick = null;
+      if (!ok) {
+        const prev = jobPick(job);
+        if (b.redoPieces != null && jobTakesPieces(cur.item, cur.item.plan, job)) {
+          const c = remakePieces.clean(cur.item, b.redoPieces, { within: jobKeyLines(cur.item, cur.item.plan, job) });
+          if (c.error) throw new HttpError(409, 'remakePieces', { button: REMAKE_BUTTON[b.from === 'plan' ? 'plan' : 'houseJobs'][langOf(req) === 'ar' ? 'ar' : 'en'] });
+          const part = cur.item.plan.parts.find((p) => p.id === job.part);
+          const wholePart = part && part.lines.filter((l) => l.qty > 0).every((l) => (c.pieces.find((p) => p.key === l.key) || {}).qty === l.qty);
+          pick = wholePart ? null : c.pieces;
+        } else pick = prev;
+      }
       const at = new Date().toISOString();
       const trip = { ...job.house, state: ok ? 'done' : 'redo', checkedAt: at, checkedBy: whoName(req), ...(ok ? {} : { reason: why }) };
       houseLog(trip, req, { kind: ok ? 'checkedOk' : 'checkedRedo', ...(ok ? {} : { text: why }) });
@@ -6935,7 +7002,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         job.done = true;
         job.doneAt = at;
       } else {
-        job.redos = [...(job.redos || []), { at, by: whoName(req), houseId: trip.houseId, houseName: trip.houseName, reason: why, pays }].slice(-10);
+        job.redos = [...(job.redos || []), { at, by: whoName(req), houseId: trip.houseId, houseName: trip.houseName, reason: why, pays, ...(pick ? { pieces: pick, src: 'check' } : {}) }].slice(-10);
       }
     });
     res.json(adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)));
@@ -6991,7 +7058,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           const late = h.state === 'away' && h.step !== 'ready' && h.due && h.due < today ? daysBetween(h.due, today) : 0;
           const charge = charges.filter((c) => c.itemId === item.id && c.houseId === h.houseId && !c.void && (c.jobId || null) === (job ? job.id : null)).slice(-1)[0];
           const step = job ? plan.steps.find((x) => x.id === job.step) : null;
-          const lines = job ? plans.partLines(item, plan, job.part, copiesOf(item)) : null;
+          const lines = job ? jobLines(item, plan, job, copiesOf(item)) : null;
           jobs.push({
             itemId: item.id, orderId: order.id, orderNumber: order.number, customer: (view.customer || {}).name || '',
             productName: item.productName, color: item.color || null, size: item.size || null,
@@ -7002,6 +7069,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             // (Packs: «٣ باكوهات (٣٠٠ نسخة)», the same words as the work plan's, #118.)
             ...((pk) => (pk ? { packText: pk } : {}))(dispatch.packCount({ productId: item.productId, size: item.size, quantities: lines ? (item.quantities && item.quantities.length ? lines : null) : item.quantities, copies: lines ? lines.reduce((n, l) => n + l.qty, 0) : copiesOf(item) })),
             deliverBy: (order.delivery && order.delivery.by) || null, house: h, late, waitsSample: sampleWaits(h),
+            // (#337 Part B: «فيها مشكلة» asks which pieces: the job's part's lines, or the remade ones; and whether we gave
+            // the blanks, for «على حساب مين؟».)
+            ...((pl) => (pl ? { pieceLines: pl } : {}))(job ? jobPieceLines(item, plan, job) : itemCheckLines(item)),
+            ...((job ? jobPick(job) : item.redo && item.redo.pieces) ? { pieceRemade: true } : {}),
+            blanksOurs: Boolean(view.blanksOurs),
             ...(order.cancelled ? { cancelled: true } : {}),
             // (One job of a plan: which step of how many, its method, and its part.)
             ...(job ? { jobId: job.id, stage: { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, process: step.process, name: dispatch.METHOD_NAMES[step.process] || null, part: job.part, parts: plan.parts.length } } : {}),
@@ -10243,7 +10315,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   function whJobArgs(o, it, jobId) {
     const job = it.plan ? plans.jobOf(it.plan, String(jobId || '')) : null;
     if (!job) return null;
-    const lines = plans.partLines(it, it.plan, job.part, copiesOf(it));
+    const lines = jobLines(it, it.plan, job, copiesOf(it)); // (#337 Part B: a remake's pieces only)
     const part = { ...it, quantities: lines.map((l) => ({ qty: l.qty, size: l.size, color: l.color })) };
     return { job, item: part, args: whUseArgs(o, part) };
   }
@@ -10742,7 +10814,20 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const found = store.findItem(req.params.itemId);
     if (!found) throw new HttpError(404, 'itemNotFound');
     const { item } = found;
-    const c = remakePieces.takesPieces(item) ? remakePieces.clean(item, (req.body || {}).pieces) : { pieces: null };
+    // (#337 Part B: a work plan's job at its check: its part's pieces, priced at that job's printer or workshop, for its step.)
+    const job = (req.body || {}).jobId && item.plan ? plans.jobOf(item.plan, String((req.body || {}).jobId)) : null;
+    if ((req.body || {}).jobId && !job) throw new HttpError(404, 'planJob');
+    if (job) {
+      const c = jobTakesPieces(item, item.plan, job) ? remakePieces.clean(item, (req.body || {}).pieces, { within: jobKeyLines(item, item.plan, job) }) : { pieces: null };
+      if (c.error) throw new HttpError(409, 'remakePieces', { button: REMAKE_BUTTON.plan[langOf(req) === 'ar' ? 'ar' : 'en'] });
+      const h = job.house || (job.trips || []).filter((x) => x && x.houseId).slice(-1)[0] || null;
+      const as = c.pieces ? { ...job, done: false, redos: [...(job.redos || []), { src: 'check', pieces: c.pieces }] } : job;
+      const cost = h && h.houseId ? jobListCost(item, h.houseId, item.plan, as, item.plan.steps.find((x) => x.id === job.step)) : null;
+      const count = jobKeyLines(item, item.plan, as).reduce((n, l) => n + l.qty, 0);
+      const priced = Boolean(cost && cost.priced);
+      return res.json({ count, amount: priced ? cost.amount : null, price: priced ? round2(cost.amount / Math.max(1, count)) : null, noPrice: !priced, houseName: h ? h.houseName || null : null });
+    }
+    const c = remakePieces.takesPieces(item) ? remakePieces.clean(item, (req.body || {}).pieces, { within: item.house && item.house.state === 'back' && item.redo && item.redo.pieces ? item.redo.pieces : null }) : { pieces: null };
     if (c.error) throw new HttpError(409, 'remakePieces', { button: REMAKE_BUTTON.problems[langOf(req) === 'ar' ? 'ar' : 'en'] });
     const maker = lastMaker(item);
     const cut = c.pieces ? remakePieces.cutItem(item, c.pieces) : item;
@@ -12594,7 +12679,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // ones (QA #154). Other products: the sides with something printed on them.
     const zPaged = getProduct(item.productId) && getProduct(item.productId).paged ? sizeDefOf(item, item.size) : null;
     const sides = step ? Math.max(1, step.sides.filter((id) => !isMaskId(id)).length) : zPaged && zPaged.pages ? zPaged.pages : Math.max(1, (item.sides || []).filter((sd) => sd && sd.process !== 'embroidery' && !isMaskSide(sd)).length); // ed: raised gloss (#306): printed sides only, also in a planned step (its side ids with no gloss layer): the job cost counts printed sides only
-    const partLines = job ? plans.partLines(item, plan, job.part, copiesOf(item)) : null;
+    const partLines = job ? jobLines(item, plan, job, copiesOf(item)) : null; // (#337 Part B: a remake's pieces only)
     // Each size at its own price (12 M at 50 and one 2XL at 80 is 680, not 13 × 50. Review, 29 Nov). A pack counts its
     // copies: 100 booklets at 25 each is 2,500, not 25 (QA #154); a names list of 100 × a pack of 100 cards is 10,000.
     const lines = (partLines ? partLines.map((l) => ({ qty: l.qty, size: l.size || item.size }))
@@ -12950,7 +13035,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     let stage = null;
     if (job) {
       // The message says the job only: its method, its sides, its part's pieces, and which step of how many.
-      const lines = plans.partLines(item, plan, job.part, copiesOf(item));
+      const lines = jobLines(item, plan, job, copiesOf(item)); // (#337 Part B: a remake's pieces only)
       view = { ...view, process: step.process, method: null, quantities: item.quantities && item.quantities.length ? lines : null, copies: lines.reduce((n, l) => n + l.qty, 0) };
       // (Its own lines' product codes, #136.)
       if (item.quantities && item.quantities.length) { delete view.skuLines; Object.assign(view, partSkus(item, lines)); }
@@ -12962,6 +13047,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const nameOf = (r) => ((list && list.rows[r]) || []).filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' ');
         stage.names = { from: rows.from + 1, to: rows.to, of: design.merge.count, list: Array.from({ length: Math.min(10, rows.to - rows.from) }, (_, i) => nameOf(rows.from + i)).filter(Boolean), more: Math.max(0, rows.to - rows.from - 10) };
       }
+      // (#337 Part B: a job's pieces made again after its check: said as a remake, with why and who pays.)
+      const jr = jobPick(job) ? (job.redos || []).slice(-1)[0] : null;
+      if (jr) view.remake = { list: true, why: jr.reason || null, pays: jr.pays === 'us' ? 'us' : 'house', houseId: jr.houseId || null, houseName: jr.houseName || null };
     }
     return { ...c, files, expires, view, msgDesign, stage };
   }

@@ -2733,7 +2733,10 @@
       state = `<span class="pill">${esc(t('plan.waitStep', { n: POD.num(n) }))}</span>`;
       cls = ' wait';
     }
-    const redo = !job.done && !h && (job.redos || []).length ? `<div class="muted small">${esc(t('plan.redoneFor', { why: redoWhy(job.redos[job.redos.length - 1]) }))}</div>` : '';
+    // (#337 Part B: the pieces going back, and the part's good ones, with the queue row's words.)
+    const rp = !job.done && job.redoPieces && window.AskPieces ? job.redoPieces : null;
+    const rpLine = rp ? `<div class="muted small" data-plan-redo-pieces>${esc(t('remake.row', { list: AskPieces.listText(rp.pieces), of: POD.num(rp.of) }))}${rp.of > rp.count ? `${SEP()}${esc(t('remake.rest', { done: POD.num(rp.of - rp.count), all: POD.num(rp.of) }))}` : ''}</div>` : '';
+    const redo = !job.done && !h && (job.redos || []).length ? `<div class="muted small">${esc(t('plan.redoneFor', { why: redoWhy(job.redos[job.redos.length - 1]) }))}</div>${rpLine}` : rpLine;
     // (#123 3.1 / #118: the box says its part and step, for a phone where the grid stacks.)
     const pt = plan.parts.find((x) => x.id === job.part);
     const sn = plan.steps.findIndex((x) => x.id === job.step) + 1;
@@ -2890,9 +2893,15 @@
       else if (ok) r = await call(`/api/admin/items/${encodeURIComponent(item.id)}/jobs/${encodeURIComponent(ok.dataset.job)}/check`, { ok: true });
       else {
         const job = ((item.plan && item.plan.jobs) || []).find((j) => j.id === redo.dataset.job);
-        const got = await askForm({ title: t('plan.redo'), note: t('plan.redoAsk'), fields: [{ key: 'reason', label: t('plan.redoLabel'), type: 'text' }, paysField((job && job.house && job.house.houseName) || '')], ok: t('plan.redo'), check: (v) => (String(v.reason || '').trim() ? '' : t('plan.redoAsk')) });
+        // (#337 Part B, dialog B: which of the part's pieces go back, who pays, and Management's charge.)
+        const parts = remakeCheckParts({
+          lines: job && job.pieceLines, remade: Boolean(job && job.redoPieces), house: (job && job.house && job.house.houseName) || '', noBlank: item.blanksOurs === false,
+          cost: (pieces) => call(`/api/admin/items/${encodeURIComponent(item.id)}/remake-cost`, { jobId: redo.dataset.job, pieces }),
+        });
+        const got = await askForm({ title: t('plan.redo'), note: t('plan.redoAsk'), fields: [{ key: 'reason', label: t('plan.redoLabel'), type: 'text' }, ...parts.fields], ok: t('plan.redo'), ready: parts.ready, check: (v) => parts.check(v, String(v.reason || '').trim() ? '' : t('plan.redoAsk')) });
         if (!got) { b.disabled = false; return; }
-        r = await call(`/api/admin/items/${encodeURIComponent(item.id)}/jobs/${encodeURIComponent(redo.dataset.job)}/check`, { ok: false, reason: got.reason, redoPays: got.pays === 'us' ? 'us' : 'house' });
+        const chosen = parts.pick(got);
+        r = await call(`/api/admin/items/${encodeURIComponent(item.id)}/jobs/${encodeURIComponent(redo.dataset.job)}/check`, { ok: false, reason: got.reason, redoPays: got.pays === 'us' ? 'us' : 'house', from: 'plan', ...(chosen ? { redoPieces: chosen } : {}) });
       }
       Object.assign(item, { plan: r.plan, planSuggest: r.planSuggest, house: r.house });
       rerenderQueue();
@@ -3285,6 +3294,76 @@
     if (role === 'owner') options.push({ value: 'us', label: t('house.paysUs') });
     // (#321: choices whose words wrap, read in full on a phone; a closed list cut them mid-name.)
     return { key: 'pays', label: t('house.paysWho'), type: 'radio', value: 'house', options };
+  }
+  /**
+   * #337 Part B (Management, 5 Dec 2026): a check's «فيها مشكلة» asks which pieces go back. The parts the two dialogs
+   * share (A in «عند المطابع والورش», B in a work plan's part): the pieces field (nothing chosen at first), «على حساب مين؟»
+   * with that job's own printer or workshop, and Management's charge line (only with the pieces field). Returns
+   * { fields, ready, pick(v), check(v, reasonText) }: `fields` go after the dialog's reason; `check` says the reason's
+   * sentence first, then remake.pickOne, and puts the focus on the first field that fails.
+   *   lines: the job's pieceLines (null: one piece or one pack); remade: limited to a remake's pieces; hint: remake.whichHint;
+   *   house, noBlank: for paysField; cost(pieces, pays): the server's { amount, price, count, noPrice } (POST …/remake-cost).
+   */
+  function remakeCheckParts({ lines = null, remade = false, hint = true, house = '', noBlank = false, cost = null } = {}) {
+    const P2 = window.AskPieces;
+    const use = Boolean(Array.isArray(lines) && lines.length && P2);
+    const packs = use && lines.every((l) => l.pack);
+    const fields = [];
+    if (use) {
+      fields.push({
+        key: 'pieces', type: 'pieces',
+        opts: {
+          lines, counts: {}, head: true,
+          legend: t(packs ? 'remake.whichPacks' : 'remake.which'), hints: hint ? [t(packs ? 'remake.packsOnly' : 'remake.whichHint')] : [],
+          total: (k, all) => (k ? t(remade ? 'remake.totalRemade' : 'remake.total', { pieces: P2.count(k, packs), of: POD.num(all) }) : t('remake.none', { of: packs ? POD.num(all) : P2.count(all, false) })),
+        },
+      });
+    }
+    fields.push(paysField(house, { noBlank }));
+    if (use && role === 'owner' && cost) fields.push({ key: 'cost', type: 'line', cls: 'na-note', text: '', hidden: true });
+    let dlgNow = null;
+    let timer = null;
+    let seq = 0;
+    const ready = (dlg, w) => {
+      dlgNow = dlg;
+      const pw = w.pieces;
+      const costEl = dlg.querySelector('[data-ask-line="cost"]');
+      if (!pw || !costEl) return;
+      const paint = () => {
+        const k = pw.total();
+        const payUs = (dlg.querySelector('[name="pays"]:checked') || {}).value === 'us';
+        if (!k) { costEl.hidden = true; return; }
+        costEl.hidden = false;
+        if (!payUs) { costEl.textContent = t(`remake.cost.house.${P2.form(k)}`, { house: house || t('house.paysHouseAny') }); return; }
+        costEl.textContent = t('remake.costing');
+        clearTimeout(timer);
+        const mine = ++seq;
+        timer = setTimeout(async () => {
+          try {
+            const r = await cost(pw.pieces());
+            if (mine !== seq) return;
+            costEl.textContent = r.noPrice ? t('remake.cost.noPrice', { house: house || t('house.paysHouseAny') }) : t('remake.cost.us', { amount: money(r.amount), n: POD.num(r.count), price: money(r.price) });
+          } catch (e) { if (mine === seq) costEl.hidden = true; }
+        }, 250);
+      };
+      dlg.addEventListener('ap-change', paint);
+      dlg.addEventListener('change', paint);
+      paint();
+    };
+    const check = (v, reasonBad) => {
+      const none = use && !(v.pieces && v.pieces.length);
+      const said = [reasonBad || '', none ? t('remake.pickOne') : ''].filter(Boolean).join(' ');
+      if (said && dlgNow) {
+        // (The focus on the first field that fails: the reason, else the first «+».)
+        const first = reasonBad ? dlgNow.querySelector('textarea, input[type="text"]') : dlgNow.querySelector('[data-ap-more]:not(:disabled)');
+        if (first) setTimeout(() => first.focus(), 0);
+        const ap = dlgNow.querySelector('.ask-pieces');
+        if (ap) ap.classList.toggle('has-error', none);
+      }
+      return said;
+    };
+    const pick = (v) => (use && v.pieces && v.pieces.length ? v.pieces : null);
+    return { fields, ready, check, pick, use };
   }
   /**
    * (#337: two more field types: `pieces`, the stepper field «أنهي قطع؟» (public/js/ask-pieces.js; `f.opts` its options; its
@@ -5493,7 +5572,7 @@
     });
   }
   // Customers' problem reports (Get help): its own file, the same dialogs and toasts.
-  if (window.AdminHouseJobs) AdminHouseJobs.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), refresh: () => refresh() });
+  if (window.AdminHouseJobs) AdminHouseJobs.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), refresh: () => refresh(), remakeParts: remakeCheckParts }); // (#337 Part B)
   if (window.AdminStats) AdminStats.init({ api: adminApi, toast, can, go: (g) => goTo(g) });
   // acct: «الدفاتر», the second row of tabs inside «الحسابات» (Management's plan, 1 Dec 2026, #142).
   if (window.AdminBooks) AdminBooks.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(g), sentForApproval }); // acct:
