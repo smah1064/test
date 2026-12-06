@@ -24,7 +24,7 @@ const TOPICS = {
     designs: ['wedding'],
     fonts: ['Great Vibes', 'Playfair Display', 'Aref Ruqaa', 'El Messiri', 'Amiri', 'Dancing Script'],
     clipart: [
-      'fluent-emoji-flat:ring', 'mdi:ring', 'fluent-emoji-flat:gem-stone', 'fluent-emoji-flat:wedding', 'fluent-emoji-flat:bouquet',
+      'fluent-emoji-flat:ring', 'mdi:ring', 'fluent-emoji-flat:gem-stone', 'fluent-emoji-flat:bouquet',
       'fluent-emoji-flat:rose', 'lucide:rose', 'fluent-emoji-flat:white-flower', 'fluent-emoji-flat:tulip', 'ph:flower-tulip',
       'fluent-emoji-flat:blossom', 'fluent-emoji-flat:cherry-blossom', 'fluent-emoji-flat:hibiscus', 'tabler:flower', 'ph:flower',
       'fluent-emoji-flat:dove', 'fluent-emoji-flat:butterfly', 'fluent-emoji-flat:red-heart', 'fluent-emoji-flat:white-heart',
