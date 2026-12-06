@@ -91,3 +91,14 @@ with the sheet.
 - **Question 54** is worded for the 52 products as a whole: they take only their own designs, so they are offered
   to no ordinary design and to no licensed one.
 - The 13 build-note items go into the spec's build points (UX designer); the 4 notes stand.
+
+## Ruling 6 (6 Dec 2026, 05:59 Cairo time): the blocked item in the cart, after the UX designer read today's code
+
+Ruling 5 said two things at once ("never ticked" and "as today's unavailable item"). Today's cart already has one way
+for an item that cannot be ordered: it keeps its tick and its place in «مختار n من n», it is out of the subtotal,
+the delivery and the total, and pressing the order button with it ticked sends nothing: the page goes to the item and
+says why. **That stays, unchanged**: one way for every blocked item, and no change to the cart's sums. This feature
+adds only the reason line («التصميم ده مبقاش معروض على المنتج ده.») and the button «غيّر المنتج» in place of
+«تعديل التصميم»; «احفظه لبعدين» and «حذف» stay as today. The UX designer corrects rule 25 and S13c; lot `db-`
+draws a cart of two items as the real page shows it.
+Also: S9b's result line counts designs (`da.sum.resultD` stays); the tag «هيظهر على ٢٢ تصميم» stays as drawn.
