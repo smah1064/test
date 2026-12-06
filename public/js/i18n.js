@@ -916,6 +916,62 @@ window.POD_STRINGS = {
   'finish.fxOff': ['Text styles don\'t show under foil. The style comes back if you remove the foil.', 'شكل النص مش بيبان تحت الفويل. هيرجع لو شلت الفويل.'], // ed:
   'finish.only': ['Finish only, no print', 'تشطيب بس، من غير طباعة'], // ed:
   'finish.only.short': ['Finish only', 'تشطيب بس'], // ed:
+  'finish.layer': ['Finishes', 'تشطيبات'], // ed:
+  'finish.layerName': ['{side} finishes', 'تشطيبات {side}'], // ed:
+  'finish.layerNote': ['Tap any word, shape or logo to give it a finish. Your print stays visible underneath.', 'دوس على أي كلمة أو شكل أو لوجو عشان تدّيه تشطيب. الطباعة بتفضل ظاهرة تحته.'], // ed:
+  'finish.printNote': ['Tap Finishes to give a part of your design gloss or foil.', 'دوس تشطيبات عشان تدّي جزء من تصميمك لمعة أو فويل.'], // ed:
+  'finish.empty': ['No finishes yet. Tap any word, shape or logo.', 'لسه مفيش تشطيبات. دوس على أي كلمة أو شكل أو لوجو.'], // ed:
+  'finish.follows': ['A finish follows its part if you change or move it.', 'التشطيب بيمشي مع الجزء لو غيّرته أو حرّكته.'], // ed:
+  'finish.chip': ['{count} · +{price}', '{count}، +{price}'], // ed:
+  'finish.count.one': ['1 finish', 'تشطيب واحد'], // ed:
+  'finish.count.two': ['2 finishes', 'تشطيبين'], // ed:
+  'finish.count.few': ['{n} finishes', '{n} تشطيبات'], // ed:
+  'finish.count.many': ['{n} finishes', '{n} تشطيب'], // ed:
+  'finish.from': ['From {n}', 'من {n}'], // ed:
+  'finish.from.sheets': ['From {n} sheets', 'من {n} ورقة'], // ed:
+  'finish.from.folders': ['From {n} folders', 'من {n} فولدر'], // ed:
+  'finish.go': ['Choose where on the design', 'اختار الأماكن على التصميم'], // ed:
+  'finish.inDesign': ['In your design: {what}', 'في تصميمك: {what}'], // ed:
+  'finish.kept': ['The finishes you placed earlier are kept ({count}).', 'التشطيبات اللي حطّيتها قبل كده محفوظة ({count}).'], // ed:
+  'finish.kept.back': ['Bring them back +{price}', 'رجّعها +{price}'], // ed:
+  'finish.kept.backDone': ['Your finishes are back.', 'تشطيباتك رجعت.'], // ed:
+  'finish.kept.drop': ['Delete them', 'امسحها'], // ed:
+  'finish.kept.dropDone': ['The kept finishes are deleted.', 'التشطيبات المحفوظة اتمسحت.'], // ed:
+  'finish.less.body.folders': ['Finishes are made from {n} folders up. With {have}, your design is made without finishes. We keep where you put them in case you go back to {n}.', 'التشطيبات بتتعمل من {n} فولدر وطالع. بـ {have} تصميمك هيتعمل من غير تشطيبات. هنفتكر أماكنها لو رجعت لـ {n}.'], // ed:
+  'finish.less.body.sheets': ['Finishes are made from {n} sheets up. With {have}, your design is made without finishes. We keep where you put them in case you go back to {n}.', 'التشطيبات بتتعمل من {n} ورقة وطالع. بـ {have} تصميمك هيتعمل من غير تشطيبات. هنفتكر أماكنها لو رجعت لـ {n}.'], // ed:
+  'finish.less.done': ['The finishes are off your order. We keep them if you go back to {n}.', 'التشطيبات اتشالت من الطلب. هنفتكرها لو رجعت لـ {n}.'], // ed:
+  'finish.less.no.folders': ['Keep {n} folders', 'خلّيها {n} فولدر'], // ed:
+  'finish.less.no.sheets': ['Keep {n} sheets', 'خلّيها {n} ورقة'], // ed:
+  'finish.less.only.few': ['{n} parts are a finish only, so they will not show.', '{n} أجزاء تشطيب بس، فمش هيبانوا.'], // ed:
+  'finish.less.only.many': ['{n} parts are a finish only, so they will not show.', '{n} جزء تشطيب بس، فمش هيبانوا.'], // ed:
+  'finish.less.only.one': ['1 part is a finish only, so it will not show.', 'جزء واحد تشطيب بس، فمش هيبان.'], // ed:
+  'finish.less.only.two': ['2 parts are a finish only, so they will not show.', 'جزئين تشطيب بس، فمش هيبانوا.'], // ed:
+  'finish.less.title': ['Go under {n}?', 'تقلّل العدد عن {n}؟'], // ed:
+  'finish.less.yes': ['Go on without finishes', 'كمّل من غير تشطيبات'], // ed:
+  'finish.minAsk.no': ['Not now', 'مش دلوقتي'], // ed:
+  'finish.minAsk.title.folders': ['Make it {n} folders?', 'تخلّيها {n} فولدر؟'], // ed:
+  'finish.minAsk.title.sheets': ['Make it {n} sheets?', 'تخلّيها {n} ورقة؟'], // ed:
+  'finish.minDone.folders': ['Now {n} folders. Finishes are open.', 'بقت {n} فولدر. التشطيبات اتفتحت.'], // ed:
+  'finish.minDone.sheets': ['Now {n} sheets. Finishes are open.', 'بقت {n} ورقة. التشطيبات اتفتحت.'], // ed:
+  'finish.minGo.folders': ['Make it {n} folders for {price}', 'خلّيها {n} فولدر بـ {price}'], // ed:
+  'finish.minGo.sheets': ['Make it {n} sheets for {price}', 'خلّيها {n} ورقة بـ {price}'], // ed:
+  'finish.minWhy.folders': ['Finishes are made from {n} folders up.', 'التشطيبات بتتعمل من {n} فولدر وطالع.'], // ed:
+  'finish.minWhy.sheets': ['Finishes are made from {n} sheets up.', 'التشطيبات بتتعمل من {n} ورقة وطالع.'], // ed:
+  'finish.noPrice': ['Not available for this quantity', 'مش متاح للعدد ده'], // ed:
+  'finish.paid': ['This order is paid with these finishes. You can move or resize them, not add or remove one.', 'الطلب ده مدفوع بالتشطيبات دي. تقدر تحرّكها أو تكبّرها، بس مش هينفع تزوّد أو تشيل تشطيب.'], // ed:
+  'finish.parts.one': ['1 part', 'جزء واحد'], // ed:
+  'finish.parts.two': ['2 parts', 'جزئين'], // ed:
+  'finish.parts.few': ['{n} parts', '{n} أجزاء'], // ed:
+  'finish.parts.many': ['{n} parts', '{n} جزء'], // ed:
+  'finish.perColour': ['+{price} per colour', '+{price} للّون'], // ed:
+  'finish.rowHelp': ['Make parts of your design shine or stand out: gloss or foil, only where you choose. Each finish you use has its own price.', 'خلّي أجزاء من تصميمك تلمع أو تبرز: لمعة أو فويل، على الأجزاء اللي تختارها بس. كل تشطيب تستخدمه له سعره.'], // ed:
+  'finish.sum': ['Finishes ({count}): +{price}', 'التشطيبات ({count}): +{price}'], // ed:
+  'finish.side.back': ['back', 'ضهر الفولدر'], // ed:
+  'finish.side.front': ['front', 'وش الفولدر'], // ed:
+  'finish.side.outside': ['outside', 'الفولدر من بره'], // ed:
+  'finish.side.sheet': ['sheet', 'الورقة'], // ed:
+  'finish.words': ['Finishes', 'التشطيبات'], // ed:
+  'panel.packs': ['Quantity', 'الكمية'], // ed: #340 F4: the label over the packs of a product sold in packs (it said «المقاس» / "Size")
   'words.title': ['Colour single words', 'تلوين كلمة بمفردها'],
   'words.hint': ['Tap a word, then pick its colour.', 'اضغط على كلمة، وبعدين اختار لونها.'],
   'words.colour': ['Word colour', 'لون الكلمة'],

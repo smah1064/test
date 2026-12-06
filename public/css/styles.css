@@ -577,7 +577,7 @@ html[dir="rtl"] details.pgroup:not([open]) > summary::after { transform: rotate(
   .pv-foot { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
   .pv-head { padding: 10px 12px; }
   .pv-proof { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
-  .check-chip span { display: none; }
+  button.check-chip span { display: none; } /* ed: #340 fact 3: only the editor's own chip (a button) loses its words here; the dashboard's tick chips are labels and keep theirs. Not #check-chip: an id would beat the phone rule at 1681 and hide the words on phones too */
   #sec-check { display: none; }
   body.sheet-product #sec-check { display: block; }
 }
