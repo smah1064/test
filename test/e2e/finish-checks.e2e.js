@@ -452,7 +452,7 @@ for (const [lang, phone] of [['en', false], ['ar', true]]) {
       // The dashboard: order it, then the item's review (a warned design waits for the shop's review) shows the same three, in the dashboard's words.
       const json = (url, method, body, headers = {}) => fetch(srv.base + url, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
       const q = await (await json('/api/cart/quote', 'POST', { designIds: [entry.designId] })).json();
-      const placed = await json('/api/orders', 'POST', { customer: { name: 'Laila Samir', phone: '01055556666', governorate: 'cairo', city: 'Maadi', address: '3 Street 9' }, designIds: [entry.designId], expectedTotal: q.total, approvals: { [entry.designId]: { proofHash: proof.proofHash } } });
+      const placed = await json('/api/orders', 'POST', { customer: { name: 'Laila Samir', phone: '01055556666', governorate: 'cairo', city: 'Maadi', address: '3 Street 9' }, designIds: [entry.designId], expectedTotal: q.total, approvals: { [entry.designId]: { proofHash: proof.proofHash, finishes: true } } });
       assert.strictEqual(placed.status, 201, await placed.clone().text());
       const order = await placed.json();
       const itemId = order.items[0].id;

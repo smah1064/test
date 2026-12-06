@@ -78,7 +78,7 @@ for (const [lang, phone] of [['ar', false], ['en', true]]) {
       const proof = await (await fetch(`${srv.base}/api/designs/${entry.designId}/proof`)).json();
       assert.deepStrictEqual(proof.sides.map((s) => s.id), ['front'], 'the finish layer is no printed side');
       assert.deepStrictEqual(proof.sides[0].finishes.map((f) => f.pass), ['spotuv'], 'it is on the printed side, as its finishes');
-      const o = await post('/api/orders', { customer: { name: 'Mona Adel', phone: '01011112222', governorate: 'cairo', city: 'Nasr City', address: '3 Street 9' }, designIds: [entry.designId], expectedTotal: q.total, approvals: { [entry.designId]: { proofHash: proof.proofHash } } });
+      const o = await post('/api/orders', { customer: { name: 'Mona Adel', phone: '01011112222', governorate: 'cairo', city: 'Nasr City', address: '3 Street 9' }, designIds: [entry.designId], expectedTotal: q.total, approvals: { [entry.designId]: { proofHash: proof.proofHash, finishes: true } } });
       assert.strictEqual(o.status, 201, await o.clone().text());
 
       // The team: the job panel.
