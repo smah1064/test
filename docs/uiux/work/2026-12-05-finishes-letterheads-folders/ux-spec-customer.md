@@ -569,6 +569,8 @@ The names themselves (`finish.*`, `foil.*`, `paper.blackcard*`, `finish.from*`) 
 | `finish.sum` | Finishes ({count}): +{price} | التشطيبات ({count}): +{price} |
 | `finish.minWhy.sheets` | Finishes are made from {n} sheets up. | التشطيبات بتتعمل من {n} ورقة وطالع. |
 | `finish.minWhy.folders` | Finishes are made from {n} folders up. | التشطيبات بتتعمل من {n} فولدر وطالع. |
+| `finish.for.sheets` | for {n} sheets | لـ {n} ورقة |
+| `finish.for.folders` | for {n} folders | لـ {n} فولدر |
 | `finish.minGo.sheets` | Make it {n} sheets for {price} | خلّيها {n} ورقة بـ {price} |
 | `finish.minGo.folders` | Make it {n} folders for {price} | خلّيها {n} فولدر بـ {price} |
 | `finish.minAsk.title.sheets` (the dialog from the pill's greyed half) | Make it {n} sheets? | تخلّيها {n} ورقة؟ |
@@ -659,8 +661,8 @@ sheets”, «٢٥٠ فولدر» / “250 folders”), never `qty.copies.*` («�
 
 In `foil.title`, `{finish}` is the foil's own name without a colour («فويل بارز: +١٬١٠٠ ج.م. للّون» / “Raised foil:
 +EGP 1,100 per colour”); in `foil.title.one` it is the pass name with its colour.
-`{for}` in `finish.added` is `qty.copiesFor.*` («لـ ١٬٠٠٠ نسخة» / “for 1,000 copies”). Example: «فويل بارز ذهبي:
-+١٬١٠٠ ج.م. لـ ١٬٠٠٠ نسخة.» / “Raised foil, gold: +EGP 1,100 for 1,000 copies.”
+`{for}` in `finish.added` is `finish.for.sheets` or `finish.for.folders`, in the product's own unit as its pack chip reads («لـ ١٬٠٠٠ ورقة» / “for 1,000 sheets”; never «نسخة»). Example: «فويل بارز ذهبي:
++١٬١٠٠ ج.م. لـ ١٬٠٠٠ ورقة.» / “Raised foil, gold: +EGP 1,100 for 1,000 sheets.”
 
 ### 8.5 The list, the chip, the meter, the legend
 

@@ -265,6 +265,7 @@
         let pct, side = D.t(design().side, lang);
         if (art.panels) { const fr = of('front'), bk = of('back'); pct = Math.max(fr, bk); side = D.t(design().panels[fr >= bk ? 'front' : 'back'], lang); } else pct = of();
         const m = D.letterhead.meter;
+        if (!art.panels && D.letterhead.meter.band[f] != null) pct = D.letterhead.meter.band[f]; // one figure for the letterhead's band (finish-data.js), whatever its place in the frame
         return { finish: f, pass: passes[0], pct, side, level: pct <= 0 ? 'none' : pct > m.stopPct ? 'stop' : pct > m.warnPct ? 'warn' : 'ok' };
       });
     },

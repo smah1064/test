@@ -95,7 +95,7 @@
       under: { qty: 500, pack: 850, goTo: 1000, goPrice: 1500 }
     },
     // meter samples (percent of the sheet); warning 30, stop 50 for every finish: placeholders, the printer's numbers
-    meter: { warnPct: 30, stopPct: 50, main: { raisedgloss: 4 }, warnFrame: { spotuv: 34 } } // (the other rows are counted from the drawing in each frame, never typed)
+    meter: { warnPct: 30, stopPct: 50, main: { raisedgloss: 4 }, warnFrame: { spotuv: 34 }, band: { spotuv: 4 } } // (band: the letterhead's band is 4% of the sheet in every frame, whatever its place; the other rows are counted from the drawing in each frame, never typed)
   };
 
   // ---------- the folder (ux-spec-customer 9.2) ----------

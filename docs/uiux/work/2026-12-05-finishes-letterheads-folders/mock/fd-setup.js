@@ -52,12 +52,31 @@ const SETS = [
       const file = await L.artFile(browser, `${design}-${caseId}-${set.lang}-still`, { design, caseId, lang: set.lang, view: 'still', w, k });
       await L.openEditor(page, product, set.lang);
       await L.giveDesign(page, file);
+      // the black folder's thumbnail is made with the black card's colour (the pocket under the front is the card's colour, as the editor
+      // draws it): the editor makes the picture while it holds black, then goes back to the product's own colour and the saved design
+      // keeps that colour; only the cart picture (front-preview.png) is the dark one.
+      if (product === 'folders') {
+        const dark = await page.evaluate(async (hex) => {
+          const st = window.__editor.st, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          if (!st.product.colors.some((c) => c.id === 'black')) st.product.colors.push({ id: 'black', name: { en: 'Black card', ar: 'كارت أسود' }, hex });
+          const tap = async (id) => { const b = document.querySelector('#swatches [data-color="' + id + '"]'); b.classList.remove('gloss-off'); b.click(); await wait(900); };
+          const first = st.colorId, other = st.product.colors.find((c) => c.id !== first && c.id !== 'black').id;
+          await tap(other); await tap(first); await tap('black');
+          const blob = await window.__editor.exportPreview();
+          const url = await new Promise((done) => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(blob); });
+          await tap(first);
+          return url;
+        }, '#1d1d1d');
+        const buf = Buffer.from(dark.split(',')[1], 'base64');
+        await page.route('**/api/designs/*/files/front-preview.png', (r) => r.continue({ postData: buf }));
+      }
       await page.click('#add-to-cart');
       await page.waitForTimeout(2500);
       // warnings only (a picture's resolution): today's "please check" dialog, accepted
       const add = await page.$('#check-ask:not([hidden]) #check-ask-add, #check-ask:not([hidden]) [data-check-add]');
       if (add) await add.click();
       else await page.evaluate(() => { const d = document.querySelector('#check-ask:not([hidden])'); if (d) { const b = [...d.querySelectorAll('button')].find((x) => /برضه|anyway/i.test(x.textContent)); if (b) b.click(); } });
+      await page.screenshot({ path: path.join(L.SCRATCH, 'dbg-' + product + '.png') });
       await page.waitForURL(/\/cart/, { timeout: 30000 });
       await page.waitForTimeout(1500);
       const cart = await page.evaluate(() => JSON.parse(localStorage.getItem('pod-cart-v2') || '[]'));

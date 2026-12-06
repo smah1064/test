@@ -73,6 +73,23 @@
   /** Once per page: the product's black card and big packs, the real unseen objects, the painter. */
   async function init(o) {
     S.lang = o.lang;
+    // ds row 6 of the final review: the editor draws the label of the print area (its words are today's) in the colour for a dark product,
+    // but on the black card it sits on the light stage: here (this page only) it is drawn in the dark grey, and slid inside the canvas
+    // when it would be cut by the canvas's edge. Words and size are today's.
+    if (!CanvasRenderingContext2D.prototype.__fcLabel) {
+      const orig = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.__fcLabel = true;
+      CanvasRenderingContext2D.prototype.fillText = function (txt, x, y, mw) {
+        if (typeof txt === 'string' && /[٤4]{2}\s*[×x]\s*[٣3][١1]/.test(txt)) {
+          this.fillStyle = '#4a4f58';
+          const m = this.getTransform(), w = this.measureText(txt).width, left = -m.e / m.a + 3, right = (this.canvas.width - m.e) / m.a - 3;
+          if (w > right - left) { const f = /(\d+(?:\.\d+)?)px/.exec(this.font); if (f) this.font = this.font.replace(f[0], (f[1] * (right - left) / w).toFixed(2) + 'px'); } // wider than the canvas itself: a little smaller, whole
+          const w2 = this.measureText(txt).width, rtl = this.textAlign === 'right', x0 = rtl ? x - w2 : x;
+          if (x0 < left) { this.textAlign = 'left'; x = left; } else if (x0 + w2 > right) { this.textAlign = 'right'; x = right; }
+        }
+        return orig.call(this, txt, x, y, mw);
+      };
+    }
     document.body.classList.add('fc-page', 'gloss-page'); // (gloss-page: today's phone toast rules for a product with a finishes layer)
     // the product, in this page's memory only (never saved, never sent)
     const p = st.product;

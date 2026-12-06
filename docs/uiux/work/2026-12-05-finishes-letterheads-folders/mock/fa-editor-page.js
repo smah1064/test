@@ -386,8 +386,8 @@
 
   /** Today's toast with «تراجع». */
   function toast(text) { window.POD.toast(text, undefined, { label: t('cp.undo'), run: function () {} }); }
-  /** “Raised foil, gold: +EGP 1,100 for 1,000 copies.” (finish.added). */
-  const addedText = (pass, price, qty) => t('finish.added', { finish: D.passName(pass, S.lang), price: D.money(price, S.lang), for: t('qty.copiesFor.many', { n: D.num(qty, S.lang) }) });
+  /** “Raised foil, gold: +EGP 1,100 for 1,000 sheets.” (finish.added). */
+  const addedText = (pass, price, qty) => t('finish.added', { finish: D.passName(pass, S.lang), price: D.money(price, S.lang), for: t('finish.for.sheets', { n: D.num(qty, S.lang) }) });
 
   /** What the last render drew: each finished part's tier and shorter side, and the sheet's box. */
   const report = () => { const o = {}; Object.keys(S.res || {}).forEach((id) => { if (S.res[id]) o[id] = S.res[id].tier + ' ' + Math.round(S.res[id].short * 10) / 10; }); return { fit: S.fit, zoom: S.zoom, close: S.close, corner: S.corner, issues: S.seen, sheet: S.sheet, tiers: o, wide: document.documentElement.scrollWidth - window.innerWidth }; };

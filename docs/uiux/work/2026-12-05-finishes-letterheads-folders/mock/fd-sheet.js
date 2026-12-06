@@ -10,19 +10,20 @@
   const q = new URLSearchParams(location.search);
   const SAMPLE = ['Sample numbers, not a quote: every price and every pack of 1,000 and more is a sample until a printer or workshop quotes.',
     'أرقام للتوضيح، مش عرض سعر: كل سعر وكل كمية من ١٬٠٠٠ وطالع مثال لحد ما المطبعة / الورشة تسعّر.'];
-  const DRAWN = ['The frame, tabs, buttons and scene are today\'s real preview. The finishes are drawn by the shared look for the preview (still(), not approved yet).',
-    'الإطار والتبويبات والأزرار والمشهد هي المعاينة الحقيقية بتاعة النهارده. التشطيبات مرسومة بالشكل المشترك للمعاينة (still()، لسه متوافقش عليه).'];
+  const DRAWN = ['The frame, tabs, buttons and scene are today\'s real preview. The finishes are a drawing: in the built preview the light moves as the page turns, and it is tested on real phones before it goes live.',
+    'الإطار والتبويبات والأزرار والمشهد هي المعاينة الحقيقية بتاعة النهارده. التشطيبات رسمة: في المعاينة اللي هتتبني النور بيتحرك مع لفّ الورقة، وبتتجرّب على موبايلات حقيقية قبل ما تنزل.'];
 
   const SHEETS = {
     f18: {
       lang: 'ar', title: ['f18 · Preview, 3D: the letterhead at three angles, and the close-ups from the chips', 'f18 · المعاينة، ثلاثي الأبعاد: الليترهيد من ٣ زوايا، والتقريب من الشرايح'], note: [DRAWN],
       strip: [
-        { img: 'f18-ar-360-1.png', w: 360, b: ['1 · The band of light crosses', '١: شريط النور بيعدّي'], cap: ['The light is on the company name (3D raised gloss) and the silver line: a bright streak across them.', 'النور على اسم الشركة (لمعة بارزة 3D) وعلى الخط الفضي: لمعة فاتحة بتعدّي عليهم.'] },
+        { img: 'f18-ar-360-1.png', w: 360, b: ['1 · The band of light crosses', '١: شريط النور بيعدّي'], cap: ['The whole sheet with its four finishes in place, the light near the foot. This is all a whole A4 can show on a phone: the close-ups beside it show each finish.', 'الورقة كلها بالتشطيبات الأربعة في مكانها والنور قريب من آخرها. ده أكتر حاجة تقدر ورقة A4 كاملة تورّيها على موبايل: والتقريب في الصور اللي جنبها بيورّي كل تشطيب.'] },
         { img: 'f18-ar-360-2.png', w: 360, b: ['2 · The foil catches the light', '٢: الفويل بيلمع في النور'], cap: ['Turned a little: the light is on the logo, and the gold foil is brighter where it falls.', 'الورقة لفّت شوية: النور على اللوجو، والفويل الذهبي أفتح في مكان النور.'] },
         { img: 'f18-ar-360-3.png', w: 360, b: ['3 · Raised parts keep their edge', '٣: الأجزاء البارزة ليها حرف وضل'], cap: ['The light has moved off the head: the raised foil and the raised gloss keep a light edge and a small shadow; the flat gloss band at the foot now has the light.', 'النور بعد عن رأس الورقة: الفويل البارز واللمعة البارزة ليهم حرف فاتح وضل صغير؛ والنور دلوقتي على شريط اللمعة المسطّحة تحت.'] },
-        { img: 'f18-ar-360-4-close-name.png', w: 360, b: ['4 · Chip: raised gloss', '٤: الشريحة: لمعة بارزة'], cap: ['The view comes close on the company name and the piece rocks slowly, so the light crosses it again and again. (Drawn by scaling the scene: the build needs a sharper picture.)', 'العرض بيقرّب على اسم الشركة والورقة بتتهز ببطء، فالنور بيعدّي عليها مرة بعد مرة. (مرسومة بتكبير المشهد: التنفيذ محتاج صورة أحَدّ.)'] },
+        { img: 'f18-ar-360-4-close-name.png', w: 360, b: ['4 · Chip: raised gloss', '٤: الشريحة: لمعة بارزة'], cap: ['The view comes close on the company name and the piece rocks slowly, so the light crosses it again and again. ', 'العرض بيقرّب على اسم الشركة والورقة بتتهز ببطء، فالنور بيعدّي عليها مرة بعد مرة.'] },
         { img: 'f18-ar-360-5-close-logo.png', w: 360, b: ['5 · Chip: raised gold foil', '٥: الشريحة: فويل بارز ذهبي'], cap: ['The same, close on the logo.', 'نفس الحاجة، قريب على اللوجو.'] },
         { img: 'f18-ar-360-6-close-band.png', w: 360, b: ['6 · Chip: flat gloss', '٦: الشريحة: لمعة مسطّحة'], cap: ['Close on the band at the foot.', 'قريب على الشريط اللي في آخر الصفحة.'] },
+        { img: 'f18-ar-360-7-close-line.png', w: 360, b: ['7 · Chip: silver hot foil', '٧: الشريحة: بصمة فويل فضي'], cap: ['Close on the line under the name.', 'قريب على الخط اللي تحت الاسم.'] },
       ]
     },
     f19: {

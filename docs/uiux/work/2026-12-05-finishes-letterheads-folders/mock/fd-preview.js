@@ -99,6 +99,17 @@ async function one(browser, o, after) {
   await L.openEditor(page, o.product, o.lang);
   await L.giveDesign(page, file);
   await L.inject(page);
+  // the black folder in Realistic: the pocket under the front is the black card's colour, as the editor draws it (f34 to f38): the editor
+  // holds the black card (this page's memory only) while the preview draws its mock-up
+  if (dark && o.tab === 'real') {
+    await page.evaluate(async (hex) => {
+      const st = window.__editor.st, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      if (!st.product.colors.some((c) => c.id === 'black')) st.product.colors.push({ id: 'black', name: { en: 'Black card', ar: 'كارت أسود' }, hex });
+      const tap = async (id) => { const b = document.querySelector('#swatches [data-color="' + id + '"]'); b.classList.remove('gloss-off'); b.click(); await wait(900); };
+      const first = st.colorId, other = st.product.colors.find((c) => c.id !== first && c.id !== 'black').id;
+      await tap(other); await tap(first); await tap('black');
+    }, '#1d1d1d');
+  }
   const base = { design: o.design, caseId: o.caseId };
   // 1. the chrome as it will be, so the picture's room is known; then the piece's width on the screen
   await pvOpen(page);
@@ -126,7 +137,9 @@ async function one(browser, o, after) {
     await page.evaluate((c) => {
       const el = document.getElementById('pv-3d'), W = el.clientWidth, H = el.clientHeight;
       el.style.inset = 'auto'; el.style.width = W * c.s + 'px'; el.style.height = H * c.s + 'px';
-      el.style.left = (c.x / 100) * W * (1 - c.s) + 'px'; el.style.top = (c.y / 100) * H * (1 - c.s) + 'px';
+      // c.at = [x %, y %]: where the point is put on the screen (default: where it already is; the band's and the line's close-ups put it in the middle)
+      const ax = c.at ? c.at[0] : c.x, ay = c.at ? c.at[1] : c.y;
+      el.style.left = (ax / 100) * W - (c.x / 100) * W * c.s + 'px'; el.style.top = (ay / 100) * H - (c.y / 100) * H * c.s + 'px';
     }, o.close);
     await page.waitForTimeout(1200);
   }
@@ -162,7 +175,7 @@ exports.frames = {
     for (const s of LETTER) await one(browser, { name: 'f18-ar-360-' + i++, product: 'letterhead', design: 'letterhead', caseId: 'main', lang: 'ar', width: 360, tab: '3d', light: s.light, turn: s.turn, zoom: s.zoom, piece: 270, hintKeys: ['finish.pv.closer', 'pv.drag'] });
     // ux 16.5: a finish's chip brings the view close on that finish (the second angle; where each finish is on the 360 screen)
     const mid = LETTER[1];
-    const closes = [['4-close-name', 'raisedgloss', { x: 60, y: 19, s: 1.9 }], ['5-close-logo', 'raisedfoil-gold', { x: 84, y: 24, s: 2.6 }], ['6-close-band', 'spotuv', { x: 44, y: 76, s: 2.2 }]];
+    const closes = [['4-close-name', 'raisedgloss', { x: 60, y: 19, s: 1.9 }], ['5-close-logo', 'raisedfoil-gold', { x: 84, y: 24, s: 2.6 }], ['6-close-band', 'spotuv', { x: 44, y: 76, s: 2.2, at: [50, 50] }], ['7-close-line', 'hotfoil-silver', { x: 46, y: 26, s: 2, at: [50, 50] }]];
     for (const c of closes) await one(browser, { name: 'f18-ar-360-' + c[0], product: 'letterhead', design: 'letterhead', caseId: 'main', lang: 'ar', width: 360, tab: '3d', light: mid.light, turn: mid.turn, zoom: mid.zoom, piece: 270, chosen: c[1], close: c[2], hintKeys: ['finish.pv.turn.sheet', 'pv.drag'] });
   },
   // f19: Preview, 3D, the biggest case (five finishes, with holographic), English, computer: three stills
