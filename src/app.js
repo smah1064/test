@@ -6196,6 +6196,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   }
   /** A pack's family that can be printed in this colour now (the size itself first). */
   const packFamily = (product, d, size, colour) => [size, ...product.sizes.filter((z) => z !== size && counted(z) && z.family === size.family
+    && finishesMod.offered(z, finishesOn) // (#340: a pack of 1,000 and more only while the finishes are switched on)
     && !catalog.unavailable(product, { colorId: colour.id, sizeId: z.id, sideIds: (d.sides || []).map((sd) => sd.id).filter((id) => id !== EMB) }))];
   /** One pack of each size of the family for this design (its sides, options, embroidery), or null when it can't be had. */
   const packPrices = (d, colour, family) => new Map(family.map((z) => [z.id, designPrice({ ...d, orderId: null, status: 'ready', quantities: [{ color: { id: colour.id }, size: { id: z.id }, qty: 1 }] })]));

@@ -81,7 +81,9 @@ test('every size has a price, and bigger packs cost more', () => {
     for (const o of p.options || []) {
       if (o.choices.every((c) => c.price === 0)) continue; // a free choice, like which side a booklet opens from
       for (const c of o.choices.slice(1)) {
-        for (const z of p.sizes) assert.ok((typeof c.price === 'number' ? c.price : c.price[z.id]) > 0, `${id} ${o.id}/${c.id} priced for ${z.id}`);
+        // (#340: the folder's packs of 1,000 and more exist for the finishes; their lamination is inside the finish's price,
+        // left without a price of its own until the printer's quote, the build file's part 2.)
+        for (const z of p.sizes.filter((x) => !x.finishOnly)) assert.ok((typeof c.price === 'number' ? c.price : c.price[z.id]) > 0, `${id} ${o.id}/${c.id} priced for ${z.id}`);
       }
     }
   }
@@ -143,7 +145,7 @@ async function makeDesign(p, size, extra = {}, only = null) {
 test('a design can be made and completed on every new product, at its biggest size', async () => {
   for (const id of IDS) {
     const p = byId(id);
-    const size = p.sizes[p.sizes.length - 1];
+    const size = p.sizes.filter((z) => !z.finishOnly).pop(); // (#340: the packs of 1,000 and more are switched off here)
     const d = await makeDesign(p, size);
     assert.strictEqual(d.status, 'ready', id);
     assert.strictEqual(d.sides.length, p.sides.length, id);
