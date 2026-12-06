@@ -83,3 +83,5 @@
   #tab-housejobs .hj-act:has(.hj-wa) .hj-wa { flex: 1 1 auto; white-space: nowrap; display: flex; align-items: center; justify-content: center; }
   #tab-housejobs .hj-act:has(.hj-wa) .btn:not(.hj-wa) { flex: 0 0 auto; padding-inline: 14px; }
 }
+
+.wb-facts dd.wb-wide { grid-column: 1 / -1; }

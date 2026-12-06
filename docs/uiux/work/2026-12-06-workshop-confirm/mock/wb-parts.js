@@ -192,7 +192,8 @@ window.WB = (() => {
       [t('hj.d.order'), `${order(j)}${SEP}${esc(pTxt(j))}${SEP}${esc(qty(j))}`],
       [t('hj.d.due'), esc(dayOf(j.house.due))]
     ];
-    facts.push([t('hj.d.customer'), `${esc(dayOf(j.deliverBy))}${s.customer ? `<div style="margin-top:6px">${tag('red', 'alert', w('hj.red.customer'))}</div>` : ''}`]);
+    facts.push([t('hj.d.customer'), esc(dayOf(j.deliverBy))]);
+    if (s.customer) facts.push(['', tag('red', 'alert', w('hj.red.customer')), 'wide']);
     const why = s.reason === 'cant' ? `<p class="wb-line" data-d><b>${esc(w('hj.alert.reason', { reason: w('wk.cant.r4') }))}</b><br>${esc(w('hj.alert.theirDay', { day: dayOf(s.theirDay) }))}</p>` : '';
     const sugg = (SUGS[id] || []).map((k, i) => sugCard(SUG[k], j, i === 0)).join('');
     const hasWa = !!j.house.houseId && D.HOUSES.find((x) => x.id === j.house.houseId).whatsapp;
@@ -200,7 +201,7 @@ window.WB = (() => {
     return `<section class="na-card wb-alert" data-d data-wb="alert-${id}">
       <div class="wb-top">${tag('red', 'alert', w('hj.alert.needsYou'))}</div>
       <h2>${wh(titleKey, { house: h, order: j.orderNumber })}</h2>
-      <dl class="wb-facts">${facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>${why}
+      <dl class="wb-facts">${facts.map(([k, v, wide]) => (wide ? `<dd class="wb-wide">${v}</dd>` : `<dt>${esc(k)}</dt><dd>${v}</dd>`)).join('')}</dl>${why}
       <div><p class="wb-subh" style="font-weight:700">${esc(w('hj.alert.suggest'))}</p><div class="wb-sc-list">${sugg}</div></div>
       <p class="na-note" data-d role="note">${esc(w('hj.alert.moveNote'))}</p>
       <div class="wb-btns"><button type="button" class="btn">${esc(w('hj.alert.keep', { house: h }))}</button>${talk}</div></section>`;

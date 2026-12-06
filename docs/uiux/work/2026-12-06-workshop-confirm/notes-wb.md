@@ -73,3 +73,11 @@ Not done / to know: J6's real row is today's blue sample pill, not one of the ne
 - w14: J5's one e-mail, both causes, `mail.alert.days`, `mail.alert.once`.
 - Averages: a fraction takes the singular everywhere («متوسط ٢٫١ / ٢٫٨ / ٣٫٢ يوم»).
 - New script check: no word or order number breaks across lines. All pictures pass. Context7 was not reachable.
+
+## Round 4 (ruling 7)
+- (a) The tile «لسه ما أكدوش الاستلام» shows 5 (J10, J2, J8, J9, J1: every job with no confirmation, whatever its colour) on w13 and behind w08 at 1366; the chip «مستني تأكيد (١)» stays grey only.
+- (b) Words rebuilt before w10 and w12 (166 keys); the spec already had `hj.alert.theirOwn.noAnswer / .cant`: البدر shows «مش هيلحقوا شغلانة تانية (عطل في الماكينة)», الشروق shows «مردّوش على شغلانة تانية».
+- (c) w10: «معاد العميل في خطر» is on its own full line under the customer's day. Other pills in the lot checked: they sit on full-width lines or wrap-free flex rows.
+- (d) w13 at 360: «ابعت تذكير على واتساب» on one line with a narrow «افتح» beside it.
+- (e) w08: «مش هنلحق» is one mark; the day they gave and «الإدارة اتبلّغت» are lines under it.
+- (f) accepted as drawn.
