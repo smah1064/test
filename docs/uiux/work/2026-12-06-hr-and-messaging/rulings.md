@@ -100,3 +100,18 @@ is a quiet note line; leave tags as approvals today; two-letter weekday names on
 device's own date fields). The four spec problems it found are settled so: the ID sample shows the first two and the
 last two digits only («٢٩ •••• ٤٥»); screen A12 follows rule 34 (the address shows only «العنوان متسجل»); the chips
 on A1 are one scrolling strip at 360; where the spec and `ds-a.md` differ on a part, `ds-a.md` wins.
+
+## Ruling 7 (18:32 Cairo, 6 Dec 2026): part B, the design-system pass
+
+`ds-b.md` is accepted (new parts N1 to N8; meaning carried by icon, words and a 4 px bar, never by tint alone).
+Its open points:
+1. «مشاكل العملاء» is not touched by this design: it is approved and outside #384. The team lines work on their own.
+2. The composer has one `+` button (photo or file, order) and the send button, at every width.
+3. A thread opens as a layer over the order or job panel; Back returns to the panel at its scroll (as ruling 2).
+4. A person hides their own message by tapping it (on a computer also ⋯ on hover and focus); the chat's details
+   say «اضغط على رسالتك عشان تخفيها» / "Tap your message to hide it".
+5. The bubble N1: whichever of #386 and #384 is built first builds it; the other reuses it.
+6. The two modifiers shared with part A are built once, with the first part built.
+7. Dimmed text is a colour, never opacity.
+The two gaps it found in today's dashboard (36 px icon buttons, a faint field border) go to the build file as notes;
+the new parts use 44 px and do not copy them.
