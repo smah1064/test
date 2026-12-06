@@ -66,3 +66,7 @@ Measurements after the re-shoot: all 12 pages ok; scrollWidth 360/360 (1366 on S
 - Word notes: the colours row is the name plus the number part of `da.d.colours` («٤ من ٧»), since the spec's row example is «تيشيرت كلاسيك: ٤ من ٧»; the section order is mine (the spec lists added, removed, colours, categories, warnings; `-b` put categories first, left as it was). `da.sum.result` is written in the spec with «من {a}» only on the first form; the words script now puts «من {a}» on every form (so `-b` also reads «من ٢٦ لـ٣٢ منتج» as before).
 - Build notes done: a product row's tags are now part of its accessible description (`aria-describedby` on the row's meta block, which holds the tags and reason lines, also when there is no reason); the amber dot's name is the full `da.g.dot` sentence («اتغيّر في المجموعة دي: …» + the `da.chg` form). No visual change.
 - Measurements: all 13 pages ok; scrollWidth 360/360 (1366 on S14), min font 12, min target 44x44, no console errors.
+
+### Ruling 5 corrections to `-c`
+- «بانر فليكس بحلقات» (turned on in spite of its warning) is listed under «اتضاف (٣)» (three names) and also under «تحذيرات» with its ⚠ reason. The «الأقسام» section is removed from `-c` (in `-b` adding «تحفيز» brings six products, which would contradict the result). Four sections: اتضاف (٣), اتشال (١), الألوان, تحذيرات, then «من ٢٦ لـ٢٨ منتج»: 26 + 3 − 1 = 28.
+- **Build note, section order:** «الأقسام», «اتضاف», «اتشال», «الألوان», «تحذيرات», then the result; a section with nothing in it is left out.
