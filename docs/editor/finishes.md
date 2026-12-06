@@ -716,6 +716,89 @@ Part 1's states, pictures `f35`, `f36`, `f34`, `f38`. No picture exists of the p
 - **Limits:** on a phone the Text tool opens the properties sheet while she types, so a waiting word's finish row shows once the sheet closes; the main Undo
   does not give back other papers' rows removed by the move to black (the toast's «تراجع» does).
 
+## F8a, part 9: the preview in 2D, each finish's look, the chips, the «التشطيبات» tab (done)
+
+Management's approval (6 Dec 2026, on the #340 pictures): "Yes and do recommended for all"; his test of 5 Dec: spot UV, raised
+gloss and raised foil "must show well in editor and in preview". The spec: the build file's Part 9 (chips, views, hints, states),
+Part 14's words, the UX spec's 8.1 (what Realistic's `still()` does, every number) and 9 (the close-up's crisp raised gloss), and
+the pictures `f18-ar-360` (the frame, the chips) and `f42-ar-360` (the black folder). F8 is split: **F8a is the 2D side and the
+data (this section); F8b is the 3D scene** (the light, the lamp, the true shine per finish in three.js, the camera's close-up
+and rock). `preview3d.js` is NOT changed: the 3D is still #306's band until F8b, and it reads `entry.gloss.mask` as before.
+
+- **The data** (`editor.js`, `glossPreviewData(sd)`): `{ mask, passes: [{ pass, mask, x, y }], paper, black, closeUp }`. `mask` is
+  the union (today's 3D reads it). `passes` holds one mask per pass used on the side, in the product's passes order. *Memory:* a
+  pass mask is only the trim box of the mockup at 3x, `x` / `y` its offset in the union's pixels (floor / ceil to whole pixels:
+  the box `preview.js glossBox()` reads), not another whole-mockup canvas (five whole-box masks were 54 MB on a letterhead).
+  `paper` is the paper's id as the looks know it (`finPaper()`), `black` is `finBlackCard()`, `closeUp(box, scale)` is
+  `finCloseUp(sd, box, scale)`: for one side and a box in that side's mockup units, `{ design, passes, scale }` drawn at `scale`
+  (lowered under `MAX_PRINT_PIXELS`), through the same export gates as the preview's layers (`withArtworkOnly`, `withPassOnly`,
+  clipped to the trim); the side is shown first and the shown one comes back, as the preview loop does. A side with nothing
+  finished keeps `{ mask }` alone: no new keys, and a design made before F8a opens and previews unchanged.
+- **The look** (`gloss-draw.js`): `still(ctx, ink, pass, o)` beside `paintFinish` (exported in `POD_GLOSS_DRAW`), with the `ST`
+  table of 8.1's and 9's numbers next to `SHINE` (the three lamps at `light` and at ±0.42 of the width at 0.6, the wide sweep and the
+  narrow streak leaning 30°, the wet film and the sheen of a clear gloss on light papers, the body brighter toward the light on black,
+  raised = shadow on the far side + lit rim + bevel from 20 px, flat = no edge, hot foil = flat metal pressed in on the light's side,
+  metals with dark flanks, holographic's five tints (`ST.holoShine`, the same as the token `--foil-holo-shine` in finish.css),
+  glitter grains, white flat, kraft's outline). `lightSide(light)` gives the side the light comes from (changes at 0.34 / 0.66);
+  `shade(ctx, o)` is the sheet's soft grey under the light, so a highlight has something to be brighter than (never lighter than the
+  plain paper, never below 0.74 of the plain pixel); `capAlpha(cv, max)` holds a clear gloss on the black card to `bandAlpha` 0.7
+  of white. A piece drawn 400 px wide or more gets the close-up's crisp raised gloss (section 9). Realistic is always drawn with
+  the light at rest (`SHINE.bandAt`), never none. Dark ink stays dark under a gloss (the film is a veil, never a lightening). The
+  drawing is from the reference's numbers, not its code.
+- **Realistic** (`preview.js`): `realisticFor` draws a finished side with `stillLayer(entry, k)` (every pass in its `still()` look
+  over the design, on the paper, on black on the black card) in place of #306's `shine` of the union; a side with only the old gloss
+  data keeps `glossDesign(entry, 'shine')`. `legendLayer(entry, look, k, only)` draws the «التشطيبات» tab's two views in the
+  legend look.
+- **The chips** (`paintChips(tab, sideId)`, `#pv-fwrap` > `#pv-fchips`, between the picture and the foot so the foot does not
+  jump; `chipEntry(tab, sideId)` says whether a tab and side have them, `FIN_TABS` = real, 3d, gloss): «الكل» and one chip per pass
+  used on the side shown (the mark from `POD_FINISH_MARK` and the full name), toggle buttons with `aria-pressed` in a group named
+  `finish.words`. At most two lines: the rest goes behind a `finish.more.*` chip that opens it (inside a 148 px scroll, never a
+  sideways scroll). Chips are 44 px high, padding `0 10px`, gap 6 px, mark 16 px, text 14 px (f18): at 360 in Arabic the first line
+  holds «الكل» (51 px), «لمعة مسطّحة» (130 px) and «لمعة بارزة 3D» (126 px), the second the foils; a second tap on the chosen chip
+  gives «الكل» back, and «الكل» is also back after a tab or side change (`show()` resets `state.fin` when `state.finKey` changes). Not under the print colours
+  tab (it shows ink only: `finish.pv.inkOnly`). In 3D a chip calls `focusFinish` and changes the hint; with no WebGL the 3D tab says
+  `pv.no3d`, the hint `finish.pv.no3d`, and the Realistic chips still work. `finishHint` gives each tab's hint, `refreshFinishUi`
+  repaints chips, hint and the way to 3D (`finish.pv.to3d`, Realistic only).
+- **The close-up per chip** (`closeFor(entry, look, pass)`, `closePicture(sideId, look, pass)`, `cropFor(pbox, trim, aspect)`,
+  `passBox(entry, pass)`, `partOf(entry, p)`): a chip frames that pass's parts (`passBox`: the box of its mask, found per pass),
+  cropped to the body's aspect (`cropFor`), and is drawn at its OWN size by `entry.gloss.closeUp(crop, scale)`, not the 1,000 px
+  picture scaled: at most 2,400 px wide (1,800 on touch, and under 5.5 million pixels). `closeUp` lives per side inside `gloss`; a
+  photo mockup's close-up is the flat piece. The box of the chosen parts is 66 to 67% of the picture's width (measured: raised
+  gloss word 66.9%, gold logo 66.3%, flat band 66.2%). «حفظ الصورة» saves the close-up shown.
+- **The «التشطيبات» tab** (`data-pv-tab="gloss"` is kept as the key; the label is `finish.pv.tab`, in `editor.html`): three views
+  (`gloss.view.art`, `finish.view.only`, `finish.view.over`), hint `finish.pv.note`; the chips are its legend and a chip shows that
+  finish alone, close on its parts.
+- **Memory** (5-finish letterhead, Arabic phone): 21.6 MB before F8a, 36.2 MB after (the pass masks cropped to the trim box are
+  14.6 MB), 50.9 MB with a close-up open.
+- **Words** (`i18n-gloss.js`, 15, copied from Part 14): `finish.view.all`, `.view.only`, `.view.over`, `finish.pv.tab`, `.pv.note`,
+  `.pv.inkOnly`, `.pv.closer`, `.pv.turn.sheet`, `.pv.turn.folder`, `.pv.to3d`, `.pv.no3d`, `finish.more.one/two/few/many`. Already
+  there: `finish.words`, `black.pv.note`, `pv.drag`, `pv.no3d`, `gloss.view.art`.
+- **Styles** (`finish.css`, one block at the end): `--foil-holo-shine`, `.finish-pv`, `.finish-pv-chips`, `.finish-pvchip`
+  (and `-more`), `.finish-to3d`, and `.pv-body.finish-chips-on .pv-zoom-btn { display: none }` (a chip is the way to come close).
+- **Tests:** `test/finish-still.test.js` (unit, 7: the `ST` numbers, `lightSide` at 0.2 / 0.5 / 0.8 and the rest); browser, each run
+  alone: `finish-preview` 23, `finish-closeup` 7, `finish-look` 10, `finish-black` 18, `finish-proof` 6, `preview3d-layered` 14,
+  `preview3d-realsize` 15, `admin-preview-s5` 6, `editor-qa` 3; `npm test` 2783 / 0. **Asserts changed** in `finish-preview.e2e.js`
+  (behaviour the build file changes; none weakened): the tab's hint `gloss.pv.note` → `finish.pv.note`; its label and the view names
+  → the new words; Realistic's "every changed pixel is in or round a glossed shape" → away from the parts only the smooth sheet
+  shade (never lighter, never below 0.74 of the plain pixel) plus "near the parts the look adds more than the shade"; "only a small
+  share changes" counts strong changes (>120); the 3D hint `gloss.pv.turn` → `finish.pv.closer` then `pv.drag`; the band overlay 1 on
+  the folder and 0 on the letterhead (its 3D model has none today: F8b); the gold test stricter (R>170, G>140, B<120, R−G<70); the
+  black cap compared with a plain black folder (a clear gloss adds at most 0.7 of white, +6; the gold foil's box left out); the
+  close-up's box 55 to 80% of the width. **Mutations, each caught by `finish-preview`:** chips from the first pass only (12 fail);
+  the close-up scaled from the 1,000 px picture (5 fail); Realistic without `still()` (4 fail); «الكل» not reset on a tab change (4 fail).
+- *Review (6 Dec, against f18 and f42):* two fixes. **The chips' names on a phone:** the two clear glosses take their short names
+  («لمعة بارزة», `FM.name(pass, lang, { short: true })` in `chipHtml`, at the editor's phone width, `max-width: 820px`): names.md keeps
+  short forms "only where a full name cannot fit (… a 360 px chip)", the pictures draw them so and the mock's `chipName` does the same; a
+  foil keeps its full name (its colour is the point); a computer shows every full name. With «لمعة بارزة 3D» the black folder's gold chip
+  fell to the second line, unlike f42. (A reading: Part 9's text says "mark + full name"; the approved pictures, names.md and the mock that
+  drew them give the short gloss name in a 360 px chip, so the phone follows the pictures and the computer the text.) **The tabs on one line:** on the black card the third tab is the site's made twin «الألوان النهائية»
+  (`pv.proof.make`, Part 14: "the site's «made» twins on a black folder"), longer than «ألوان الطباعة», and the row broke in two at 360;
+  in `finish.css`, on a phone with «التشطيبات» showing, the tabs share the row's width with 8 px side padding (a narrower phone still wraps,
+  styles.css's rule of 26 Nov). Tests: the chips' names (phone: short gloss, full foil, never «لمعة بارزة 3D»; computer: full) and the
+  black folder's four tabs on one line with «الألوان النهائية» (both in `finish-preview`). Not changed, as designed: a silver foil goes near
+  white under a lamp on a light sheet (ruling 29, the mock's `metalBase` / `metalFlank`), so part of a silver word can fade at that spot.
+- **The 3D is still #306's band until F8b.**
+
 ## Known limits
 
 - **The masks' resolution** (above): 407 ppi on letterheads, 271 ppi on folders, because the mask is drawn in the

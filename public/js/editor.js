@@ -7578,8 +7578,46 @@
    */
   function glossPreviewData(sd) {
     if (!glossCfg() || !glossHere(sd.id)) return null;
-    const mask = withPassOnly(null, () => canvas.toCanvasElement(3, { left: 0, top: 0, width: W, height: H }), rects(sd.id).trim);
-    return { mask };
+    const clip = rects(sd.id).trim;
+    const mask = withPassOnly(null, () => canvas.toCanvasElement(3, { left: 0, top: 0, width: W, height: H }), clip);
+    // #340 F8a (Management, 6 Dec 2026, "Yes and do recommended for all"): each finish its own look in the preview, so one mask per pass used on
+    // this side, in the product's passes order, in the very box and scale of the union (what the printer's masks are made of); the paper's name
+    // as the looks know it; whether it is the black card; and `closeUp(box, scale)` for a chip's close-up. A side with nothing finished keeps
+    // `{ mask }` alone, as before.
+    const used = finPassesOn(sd.id);
+    // (Memory: a pass mask is only the trim box of the mockup at 3x, `x`, `y` its offset in the union's pixels, not another whole-mockup canvas: five
+    // passes of the whole box were 54 MB on a letterhead. The box is the one preview.js glossBox() reads from the union: floor / ceil to whole pixels.)
+    const bx = Math.max(0, Math.floor(clip.x * 3));
+    const by = Math.max(0, Math.floor(clip.y * 3));
+    const bw = Math.max(1, Math.min(W * 3 - bx, Math.ceil((clip.x + clip.w) * 3) - bx));
+    const bh = Math.max(1, Math.min(H * 3 - by, Math.ceil((clip.y + clip.h) * 3) - by));
+    const passes = glossCfg().fin.passes.filter((pass) => used.has(pass)).map((pass) => ({ pass, x: bx, y: by, mask: withPassOnly(pass, () => canvas.toCanvasElement(3, { left: bx / 3, top: by / 3, width: bw / 3, height: bh / 3 }), clip) }));
+    if (!passes.length) return { mask };
+    return { mask, passes, paper: finPaper(), black: finBlackCard(), closeUp: (box, scale) => finCloseUp(sd, box, scale) };
+  }
+  /**
+   * The close-up's pictures for the preview's chips (#340 F8a, build file part 9: a chip comes close, drawn at its own size, not the 1,000 px
+   * picture scaled): for ONE side and a box in that side's mockup units, `{ design, passes, scale }`: the design layer of that box alone and one mask
+   * per pass, all drawn at `scale` pixels per unit (lowered when the picture would pass MAX_PRINT_PIXELS), through the same export gates as the
+   * preview's own layers (withArtworkOnly / withPassOnly, clipped to the trim). The side is shown first and the one that was shown comes back,
+   * as the preview loop does (async; the preview window is modal, so nothing else touches the editor meanwhile). Takes the side definition, the
+   * box { x, y, w, h } and the scale; returns a Promise.
+   */
+  async function finCloseUp(sd, box, scale) {
+    const original = st.side;
+    if (sd.id !== original) await showSide(sd.id);
+    try {
+      const clip = rects(sd.id).trim;
+      const sc = Math.min(scale, Math.sqrt(MAX_PRINT_PIXELS / (box.w * box.h)));
+      const crop = { left: box.x, top: box.y, width: box.w, height: box.h };
+      const design = withArtworkOnly(() => canvas.toCanvasElement(sc, crop), clip);
+      const used = finPassesOn(sd.id);
+      const passes = glossCfg().fin.passes.filter((pass) => used.has(pass)).map((pass) => ({ pass, mask: withPassOnly(pass, () => canvas.toCanvasElement(sc, crop), clip) }));
+      return { design, passes, scale: sc };
+    } finally {
+      if (st.side !== original) await showSide(original);
+      canvas.requestRenderAll();
+    }
   }
   /**
    * Adds a side's finish layers to what "Add to cart" sends (#340): for each pass used on the side, in the product's passes order,

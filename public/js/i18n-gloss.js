@@ -128,5 +128,22 @@
     'pf.finishCover': ['A lot of {finish} ({percent}% of the {panel}). Use less so it comes out well.', '{finish} كتير ({percent}٪ من {panel}). قلّل عشان يطلع مظبوط.'],
     'pf.finishWhite': ['“{name}” is white foil on a white or cream paper: it will hardly show.', '«{name}» فويل أبيض على ورق أبيض أو كريمي: مش هيبان تقريبًا.'],
     'pf.blackPhotos': ['Photos are not made on the black card: {n} hidden.', 'الصور مش بتتعمل على الكارت الأسود: {n} متخبّي.'],
+    // #340 F8a (Management, 6 Dec 2026, "Yes and do recommended for all"; build file part 14, copied): the preview's chips, the «التشطيبات» tab, the hints.
+    // (`finish.words`, `black.pv.note`, `pv.no3d`, `pv.drag` and `gloss.view.art` are already in i18n.js / above.)
+    'finish.view.all': ['All', 'الكل'],
+    'finish.view.only': ['Finishes only', 'التشطيبات بس'],
+    'finish.view.over': ['Finishes over the artwork', 'التشطيبات فوق التصميم'],
+    'finish.pv.tab': ['Finishes', 'التشطيبات'],
+    'finish.pv.note': ['The preview is a guide, not an exact replica. Fine details, small text and how strong the shine is may look different.', 'المعاينة للتوضيح، مش نسخة طبق الأصل. التفاصيل الصغيرة والكلام الصغير وقوة اللمعة ممكن يبانوا مختلفين.'],
+    'finish.pv.inkOnly': ['This view shows the print colours only, without the finishes.', 'المعاينة دي بتورّي ألوان الطباعة بس، من غير التشطيبات.'],
+    'finish.pv.closer': ['Tap a finish to see it up close.', 'دوس على تشطيب عشان تشوفه عن قرب.'],
+    'finish.pv.turn.sheet': ['Turn the sheet to see the finishes catch the light.', 'لفّ الورقة عشان تشوف التشطيبات في النور.'],
+    'finish.pv.turn.folder': ['Turn the folder to see the finishes catch the light.', 'لفّ الفولدر عشان تشوف التشطيبات في النور.'],
+    'finish.pv.to3d': ['See it move in 3D', 'شوفها بتتحرك في ثلاثي الأبعاد'],
+    'finish.pv.no3d': ['The Realistic view shows your finishes.', 'المعاينة الواقعية بتورّيك التشطيبات.'],
+    'finish.more.one': ['and 1 more', 'وواحد كمان'],
+    'finish.more.two': ['and 2 more', 'واتنين كمان'],
+    'finish.more.few': ['and {n} more', 'و{n} كمان'],
+    'finish.more.many': ['and {n} more', 'و{n} كمان'],
   });
 })();

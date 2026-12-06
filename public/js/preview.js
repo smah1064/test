@@ -785,18 +785,24 @@
   }
 
   /**
-   * The realistic picture of a side, cached. Takes the side id and `plain` (true = without the raised-gloss shine, #306 D2).
-   * Returns a promise of the canvas. Why: a glossed side's Realistic shows the shine (rim, shadow and band baked into its design
-   * layer: build file point 11); the «ألوان الطباعة» proof and the gloss tab's «التصميم» view want the plain picture, so they ask
-   * for `plain`. A side without gloss data is drawn exactly as before (same entry, same cache).
+   * The realistic picture of a side, cached. Takes the side id and `mode`: false (the picture as the customer sees it: on a side with finishes
+   * every finish in its look in the light, #340 F8a), true (`plain`: the print only, without any finish), or 'old' (the #306 union shine,
+   * which the 3D scene still bakes until F8b). Returns a promise of the canvas. Why: the «ألوان الطباعة» proof and the finishes tab's «التصميم»
+   * view want the plain picture; a side without finish data is drawn exactly as before (same entry, same cache).
    */
-  async function realisticFor(sideId, plain = false) {
+  async function realisticFor(sideId, mode = false) {
     const entry = state.sides.find((s) => s.side.id === sideId);
-    if (plain && !glossHas(entry)) return realisticFor(sideId);
-    const cache = plain ? (state.realPlain = state.realPlain || {}) : state.real;
+    const plain = mode === true;
+    if ((plain || mode === 'old') && !glossHas(entry)) return realisticFor(sideId);
+    const cache = plain ? (state.realPlain = state.realPlain || {}) : mode === 'old' ? (state.realOld = state.realOld || {}) : state.real;
     if (!cache[sideId]) {
       const cfg = photoFor(state.product, sideId);
-      const shown = !plain && glossHas(entry) ? withDesign(entry, glossDesign(entry, 'shine', shownK(entry))) : plain ? withDesign(entry, entry.design) : entry;
+      let layer = entry.design;
+      if (plain) layer = entry.design;
+      else if (mode === 'old') layer = glossDesign(entry, 'shine', shownK(entry));
+      else if (finishy(entry)) layer = stillLayer(entry, shownK(entry));
+      else if (glossHas(entry)) layer = glossDesign(entry, 'shine', shownK(entry));
+      const shown = layer === entry.design ? entry : withDesign(entry, layer);
       // Real photo when there is one; the drawn mockup otherwise (or if the photo fails to load).
       cache[sideId] = cfg
         ? renderPhoto(state.product, shown, cfg, state.color.hex).catch(() => renderRealistic(state.product, shown))
@@ -866,20 +872,272 @@
       return blank;
     }
     const box = glossBox(entry);
+    if (finishy(entry) && (look === 'only' || look === 'over')) return legendLayer(entry, look, k, null); // (#340 F8a: each pass in its own legend look)
     if (look === 'only') return D.onlyView(entry.gloss.mask, box, k);
     if (look === 'over') return D.overView(entry.design, entry.gloss.mask, box, k);
     if (look === 'shine') return D.shine(entry.design, entry.gloss.mask, box, k, D.SHINE.bandAt);
     return entry.design;
   }
 
+  // ---------- Finishes (#340 stage F8a): every finish's look in Realistic, the chips, the close-up, the «التشطيبات» tab ----------
+  // Management (6 Dec 2026, "Yes and do recommended for all"; his test of 5 Dec: "must show well in editor and in preview"). The side's data
+  // (public/js/editor.js glossPreviewData) carries one mask per pass; public/js/gloss-draw.js `still` draws a pass's look in the light and
+  // `paintFinish` its legend look. A side WITHOUT `gloss.passes` (an older caller, a page that passes only `mask`) keeps the #306 code above, and
+  // a page without any gloss data never gets here: nothing below runs for it.
+
+  /** Does this side carry per-pass finish data the drawing modules can use? Takes an entry. Returns true or false. Why: the one test every F8a path starts with. */
+  const finishy = (entry) => Boolean(glossy(entry) && entry.gloss.passes && entry.gloss.passes.length && window.POD_FINISH_MARK && glossHas(entry));
+  const FIN_TABS = ['real', '3d', 'gloss']; // the tabs the chips show under (not the print colours tab, not a model, not a booklet)
+
+  /** One pass's layer, drawn into a scratch canvas of the card's box. Takes the entry, k, and a function (scratch, box, w, h, ink-maker) that draws. Returns the full-size canvas (the design's size) with that layer at the box. */
+  function layerOver(base, entry, k, draw) {
+    const D = window.POD_GLOSS_DRAW;
+    const box = glossBox(entry);
+    const w = box.w / k;
+    const h = box.h / k;
+    const layer = D.scratch(w, h, k);
+    draw(layer.cx, w, h, (p) => D.shape(partOf(entry, p), D.ZERO, w, h, k));
+    base.getContext('2d').drawImage(layer.cv, box.x, box.y);
+    return base;
+  }
+
+  /**
+   * The Realistic layer of a side with finishes: the design with the sheet's soft shade over it (light papers) and every pass in its look in the
+   * light at rest (never none), in the product's passes order. Takes the entry and k (layer pixels per screen pixel). Returns a new canvas the size
+   * of the design layer. Why: ds-check-customer 8.1 and 9; build file part 9 ("Realistic and 3D show every finish in its look").
+   */
+  function stillLayer(entry, k) {
+    const D = window.POD_GLOSS_DRAW;
+    const paper = entry.gloss.paper || 'white';
+    return layerOver(D.copy(entry.design), entry, k, (cx, w, h, ink) => {
+      if (paper !== 'black') D.shade(cx, { light: D.SHINE.bandAt, card: { x: 0, y: 0, w, h } });
+      entry.gloss.passes.forEach((p) => D.still(cx, ink(p), p.pass, { w, h, k, paper, light: D.SHINE.bandAt, card: { x: 0, y: 0, w, h } }));
+    });
+  }
+
+  /**
+   * The finishes tab's «فوق التصميم» / «بس» layer: each pass (or only `only`) in its legend look, the editor's (`paintFinish`: the violet hatch of a
+   * clear gloss, solid metal for a foil, the lift edge for a raised one), over the design or alone. Takes the entry, the look, k and a pass id or null.
+   * Returns a new canvas the size of the design layer.
+   */
+  function legendLayer(entry, look, k, only) {
+    const D = window.POD_GLOSS_DRAW;
+    const paper = entry.gloss.paper || 'white';
+    let base;
+    if (look === 'only') {
+      base = document.createElement('canvas');
+      base.width = entry.design.width;
+      base.height = entry.design.height;
+    } else base = D.copy(entry.design);
+    return layerOver(base, entry, k, (cx, w, h, ink) => {
+      entry.gloss.passes.filter((p) => !only || p.pass === only).forEach((p) => D.paintFinish(cx, ink(p), p.pass, { w, h, k, paper }));
+    });
+  }
+
+  /**
+   * A pass's mask over the card's box, as a canvas of the box's size. Takes the entry and the pass { mask, x, y }. Returns the canvas. Why: the editor sends a
+   * pass mask as the trim box only, with its offset in the union's pixels (memory); an older shape (a whole-mockup mask, no x) is cut to the box here.
+   */
+  function partOf(entry, p) {
+    const D = window.POD_GLOSS_DRAW;
+    const box = glossBox(entry);
+    if (p.x === undefined) return D.part(p.mask, box);
+    if (p.x === box.x && p.y === box.y && p.mask.width === box.w && p.mask.height === box.h) return p.mask;
+    const out = document.createElement('canvas');
+    out.width = box.w;
+    out.height = box.h;
+    out.getContext('2d').drawImage(p.mask, p.x - box.x, p.y - box.y);
+    return out;
+  }
+
+  /** The box (mockup units) of one pass's parts on the card, or null. Takes the entry and the pass id. Why: the close-up frames it. Worked out once. */
+  function passBox(entry, pass) {
+    const p = entry.gloss.passes.find((q) => q.pass === pass);
+    if (!p) return null;
+    if (p.box === undefined) {
+      const box = glossBox(entry);
+      const d = partOf(entry, p).getContext('2d', { willReadFrequently: true }).getImageData(0, 0, box.w, box.h).data;
+      let x0 = box.w; let y0 = box.h; let x1 = -1; let y1 = -1;
+      for (let y = 0, i = 3; y < box.h; y++) for (let x = 0; x < box.w; x++, i += 4) if (d[i] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const sc = entry.designScale || 3;
+      p.box = x1 < 0 ? null : { x: (box.x + x0) / sc, y: (box.y + y0) / sc, w: (x1 - x0 + 1) / sc, h: (y1 - y0 + 1) / sc };
+    }
+    return p.box;
+  }
+
+  /**
+   * The frame of a chip's close-up, in the side's mockup units. Takes the parts' box, the card's trim rectangle and the picture box's aspect (w / h).
+   * Returns { x, y, w, h }: the picture comes close until the parts fill about two thirds of its width (as close as holds them all when they are far
+   * apart), never nearer than 15% of the card's width and never past the card's edge. Why: build file part 9 ("until they fill about two thirds of the width").
+   */
+  function cropFor(pbox, trim, aspect) {
+    const need = Math.max(pbox.w / FIN_FILL, (pbox.h / FIN_FILL) * aspect);
+    const w = Math.min(Math.max(need, trim.w * 0.15), trim.w, trim.h * aspect);
+    const h = w / aspect;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    return { x: clamp(pbox.x + pbox.w / 2 - w / 2, trim.x, trim.x + trim.w - w), y: clamp(pbox.y + pbox.h / 2 - h / 2, trim.y, trim.y + trim.h - h), w, h };
+  }
+  const FIN_FILL = 2 / 3;
+
+  /**
+   * A chip's close-up picture: the FLAT piece (the paper, the design and the finishes; not the product's mockup or photo, which cannot be redrawn
+   * at a size of its own) cropped to one pass's parts, DRAWN at its own size through the editor's close-up export (up to 2400 px wide; 1800 on a
+   * touch screen), not the 1,000 px picture scaled. Takes the entry, the look ('still' = every finish in its look in the light; 'over' / 'only' = the
+   * finishes tab's, that pass alone; 'art' = the print alone) and the pass id. Returns a promise of the canvas. Cached by the caller.
+   */
+  async function closeFor(entry, look, pass) {
+    const D = window.POD_GLOSS_DRAW;
+    const pbox = passBox(entry, pass);
+    if (!pbox || !entry.gloss.closeUp) return null;
+    const body = $('pv-body');
+    const bw = (body && body.clientWidth) || 330;
+    const bh = (body && body.clientHeight) || 400;
+    const trim = entry.rects.trim;
+    const crop = cropFor(pbox, trim, Math.max(0.5, Math.min(2.5, bw / Math.max(60, bh))));
+    const LW = window.matchMedia('(pointer: coarse)').matches ? 1800 : 2400;
+    const data = await entry.gloss.closeUp(crop, Math.min(LW / crop.w, Math.sqrt(5.5e6 / (crop.w * crop.h))));
+    const W0 = data.design.width;
+    const H0 = data.design.height;
+    const cssW = Math.max(60, bw); // the size it is SHOWN at: LOOK's numbers are screen pixels (a part drawn bigger than that is a close-up)
+    const k = W0 / cssW;
+    const cssH = H0 / k;
+    const pu = data.scale / k; // screen px per mockup unit in this picture
+    const card = { x: (trim.x - crop.x) * pu, y: (trim.y - crop.y) * pu, w: trim.w * pu, h: trim.h * pu };
+    const paper = entry.gloss.paper || 'white';
+    const out = document.createElement('canvas');
+    out.width = W0;
+    out.height = H0;
+    const ox = out.getContext('2d');
+    ox.fillStyle = state.color.hex;
+    ox.fillRect(0, 0, W0, H0);
+    if (look !== 'only') ox.drawImage(data.design, 0, 0);
+    const layer = D.scratch(cssW, cssH, k);
+    const inkOf = (mask) => D.shape(mask, D.ZERO, cssW, cssH, k);
+    const has = (mask) => D.inked(mask, { x: 0, y: 0, w: mask.width, h: mask.height });
+    if (look === 'still') {
+      if (paper !== 'black') D.shade(layer.cx, { light: D.SHINE.bandAt, card });
+      data.passes.filter((p) => has(p.mask)).forEach((p) => D.still(layer.cx, inkOf(p.mask), p.pass, { w: cssW, h: cssH, k, paper, light: D.SHINE.bandAt, card }));
+    } else if (look === 'over' || look === 'only') {
+      data.passes.filter((p) => p.pass === pass && has(p.mask)).forEach((p) => D.paintFinish(layer.cx, inkOf(p.mask), p.pass, { w: cssW, h: cssH, k, paper }));
+    }
+    ox.drawImage(layer.cv, 0, 0);
+    return out;
+  }
+
+  /** The picture of a chip's close-up for the tab now shown, cached per look, side, pass and picture size. Returns a promise of a canvas or null. */
+  function closePicture(sideId, look, pass) {
+    const entry = state.sides.find((s) => s.side.id === sideId);
+    const body = $('pv-body');
+    const key = `${sideId}:${look}:${pass}:${(body && body.clientWidth) || 0}x${(body && body.clientHeight) || 0}`;
+    const cache = (state.closePics = state.closePics || {});
+    if (!cache[key]) cache[key] = closeFor(entry, look, pass).catch((e) => { delete cache[key]; throw e; });
+    return cache[key];
+  }
+
+  /** The side whose chips show under a tab, or null. Takes the tab and the side shown. Returns the entry: the side shown if it has finishes; in 3D (no side is shown) the first side that does. */
+  function chipEntry(tab, sideId) {
+    if (!FIN_TABS.includes(tab)) return null;
+    const own = state.sides.find((s) => s.side.id === sideId);
+    if (finishy(own)) return own;
+    return tab === '3d' ? state.sides.find(finishy) || null : null;
+  }
+
+  /**
+   * Name and mark of a pass for a chip. On a phone the two clear glosses take their short names («لمعة بارزة», not «لمعة بارزة 3D»): names.md
+   * keeps short forms "only where a full name cannot fit (… a 360 px chip)", and the approved pictures f18 and f42 draw them so (the mock's
+   * chipName does the same); a foil keeps its full name, its colour being the point. On a computer every chip has the pass's full name.
+   * (#340 F8a review: with the full name the black folder's gold chip fell to the second line, unlike f42.)
+   */
+  const chipHtml = (pass) => {
+    const FM = window.POD_FINISH_MARK;
+    const short = !pass.includes('-') && window.matchMedia('(max-width: 820px)').matches; // (the editor's phone width, as the tabs' rule in styles.css)
+    return `${FM.html(pass, POD.lang).replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true"')}<span class="finish-pvchip-n">${esc(FM.name(pass, POD.lang, { short }))}</span>`;
+  };
+
+  /**
+   * The chips under the picture (`#pv-fchips`, f18): «الكل» and one per pass used on the side, toggle buttons in a group named «التشطيبات», at most
+   * two lines (then a `finish.more.*` chip that opens the rest), 44 px high, never a sideways scroll. Made once, put between the picture and the foot,
+   * drawn at once by show() (before the picture loads, so the foot does not jump). Takes the tab and the side shown. Returns nothing.
+   */
+  function paintChips(tab, sideId) {
+    const entry = chipEntry(tab, sideId);
+    let wrap = $('pv-fwrap');
+    if (!wrap && !entry) return;
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'pv-fwrap';
+      wrap.className = 'finish-pv';
+      wrap.hidden = true;
+      wrap.innerHTML = `<div class="finish-pv-chips" id="pv-fchips" role="group"></div><button type="button" class="finish-to3d" id="pv-to3d" hidden></button>`;
+      $('pv-body').after(wrap);
+    }
+    $('pv-body').classList.toggle('finish-chips-on', Boolean(entry)); // (the «كبّر على التصميم» button is not shown while the chips are)
+    wrap.hidden = !entry;
+    const box = $('pv-fchips');
+    const to3d = $('pv-to3d');
+    if (!entry) { box.innerHTML = ''; to3d.hidden = true; return; }
+    box.setAttribute('aria-label', t('finish.words'));
+    const list = entry.gloss.passes.map((p) => p.pass);
+    const chip = (v, inner, extra = '') => `<button type="button" class="finish-pvchip" ${extra} data-fpv="${v}" aria-pressed="${(v === 'all' ? !state.fin : state.fin === v) ? 'true' : 'false'}">${inner}</button>`;
+    box.classList.toggle('is-open', Boolean(state.finOpen));
+    box.innerHTML = chip('all', `<span class="finish-pvchip-n">${esc(t('finish.view.all'))}</span>`) + list.map((pass) => chip(pass, chipHtml(pass))).join('');
+    // The rest goes behind a «و٣ كمان» chip when the chips would take more than two lines.
+    const rows = () => new Set([...box.querySelectorAll('.finish-pvchip:not([hidden])')].map((c) => c.offsetTop)).size;
+    if (!state.finOpen && box.offsetWidth > 0 && rows() > 2) {
+      const chips = [...box.querySelectorAll('[data-fpv]')];
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'finish-pvchip finish-pvchip-more';
+      more.dataset.fpvMore = '1';
+      more.setAttribute('aria-expanded', 'false');
+      box.appendChild(more);
+      let keep = chips.length;
+      for (; keep > 1; keep--) {
+        chips.forEach((c, i) => { c.hidden = i >= keep && c.dataset.fpv !== state.fin; });
+        more.textContent = POD.plural('finish.more', chips.filter((c) => c.hidden).length);
+        if (rows() <= 2) break;
+      }
+    }
+    // Realistic: the way to 3D (not on a product or a device without it).
+    to3d.hidden = !(tab === 'real' && !state.no3d && !document.querySelector('[data-pv-tab="3d"]').hidden);
+    to3d.textContent = t('finish.pv.to3d');
+  }
+
+  /** The hint line for a tab (build file part 9, "Hints"); null when this page and side have no finishes, so show() keeps today's lines. Takes tab, side, the zoom hint. */
+  function finishHint(tab, sideId, zoomHint) {
+    const own = state.sides.find((s) => s.side.id === sideId);
+    const entry = chipEntry(tab, sideId) || (tab === 'proof' && finishy(own) ? own : null);
+    if (!entry) return null;
+    const black = entry.gloss.black ? ` ${t('black.pv.note')}` : '';
+    const closer = t('finish.pv.closer');
+    if (tab === 'proof') return `${t('pv.proofNote')} ${t('finish.pv.inkOnly')}`;
+    if (tab === 'gloss') return t('finish.pv.note');
+    if (tab === 'real') return `${state.fin ? zoomHint : closer}${black}`;
+    const turn = t(state.product.id === 'letterhead' ? 'finish.pv.turn.sheet' : 'finish.pv.turn.folder');
+    return `${state.fin ? turn : closer}${black} ${t('pv.drag')}`;
+  }
+
+  /** Redraws the chips and the hint without redrawing the picture (a chip in 3D, a language change). */
+  function refreshFinishUi() {
+    if (!state || !state.sides) return;
+    paintChips(state.tab, state.sideId);
+    const zoomHint = t(window.matchMedia('(hover: hover)').matches ? 'pv.zoomHover' : 'pv.zoomTap');
+    const h = finishHint(state.tab, state.sideId, zoomHint);
+    if (h != null) $('pv-hint').textContent = h;
+  }
+
   /**
    * The picture the gloss tab shows. Takes the side id and the view ('art' | 'only' | 'over'). Returns a promise of the
    * realistic canvas made from that view's layer, cached per side, view and size like state.real. Why: point 11 («التصميم» is
-   * the design as it is, so it is the plain Realistic picture).
+   * the design as it is, so it is the plain Realistic picture). #340 F8a: with a chip chosen the picture is that finish's close-up.
    */
   async function glossViewFor(sideId, view) {
-    if (view === 'art') return realisticFor(sideId, true);
     const entry = state.sides.find((s) => s.side.id === sideId);
+    if (state.fin && finishy(entry)) {
+      const cv = await closePicture(sideId, view === 'art' ? 'art' : view, state.fin);
+      if (cv) return cv;
+    }
+    if (view === 'art') return realisticFor(sideId, true);
     const k = shownK(entry);
     const key = `${sideId}:${view}:${Math.round(k * 10)}`;
     const cache = (state.glossPics = state.glossPics || {});
@@ -1104,6 +1362,9 @@
     const sides = tab === 'model' ? state.sides.filter((s) => modelsFor(state.product, s.side.id).length) : tab === 'gloss' ? state.sides.filter(glossy) : state.sides; // (#306: the gloss tab lists the glossed sides only)
     if (!sides.find((s) => s.side.id === state.sideId)) state.sideId = (sides.find((s) => s.hasDesign) || sides[0]).side.id;
     const { sideId } = state;
+    // #340 F8a: «الكل» is chosen when the preview opens and on every change of tab or side; a chip's own tap redraws on the same tab and side.
+    const finKey = `${tab}:${sideId}`;
+    if (state.finKey !== finKey) { state.finKey = finKey; state.fin = null; state.finOpen = false; }
     const multi = (sides.length > 1 || (tab === 'gloss' && state.sides.length > 1)) && tab !== '3d' && tab !== 'flip'; // (#306: the gloss tab names its one side when the product has more, so a glossed front alone is not mistaken for the whole card)
     $('pv-sides').hidden = !multi;
     $('pv-sides').innerHTML = sides.map((s) => `<button class="side-tab ${s.side.id === sideId ? 'active' : ''}" data-pv-side="${s.side.id}">${esc(tr(s.side.name))}</button>`).join('');
@@ -1116,7 +1377,7 @@
     // Raised gloss (#306 D2): under the side tabs, the three views; only in the «اللمعة» tab.
     if ($('pv-gviews')) {
       $('pv-gviews').hidden = tab !== 'gloss';
-      $('pv-gviews').innerHTML = tab === 'gloss' ? GLOSS_VIEWS.map((v) => `<button class="side-tab ${v === state.glossView ? 'active' : ''}" data-pv-gview="${v}">${esc(t('gloss.view.' + v))}</button>`).join('') : '';
+      $('pv-gviews').innerHTML = tab === 'gloss' ? GLOSS_VIEWS.map((v) => `<button class="side-tab ${v === state.glossView ? 'active' : ''}" data-pv-gview="${v}">${esc(t((v !== 'art' && state.sides.some(finishy) ? 'finish.view.' : 'gloss.view.') + v))}</button>`).join('') : '';
     }
     $('pv-spin-wrap').hidden = tab !== '3d';
     // A model that turns: the turn controls replace the front/back tabs.
@@ -1135,7 +1396,9 @@
       state.turnFrames = null;
     }
     const zoomHint = t(window.matchMedia('(hover: hover)').matches ? 'pv.zoomHover' : 'pv.zoomTap');
-    $('pv-hint').textContent = tab === 'flip' ? t('pv.flipNote') : tab === '3d' ? (state.sides.some(glossHas) ? t('gloss.pv.turn') : t('pv.drag')) : tab === 'gloss' ? t(glossHas(state.sides.find((s) => s.side.id === sideId)) ? 'gloss.pv.note' : 'gloss.pv.none') : tab === 'proof' ? t('pv.proofNote') : tab === 'model' ? (turning ? t('pv.turnNote') : `${t('pv.modelNote')} · ${zoomHint}`) : zoomHint;
+    const finLine = finishHint(tab, sideId, zoomHint);
+    $('pv-hint').textContent = finLine != null ? finLine : tab === 'flip' ? t('pv.flipNote') : tab === '3d' ? (state.sides.some(glossHas) ? t('gloss.pv.turn') : t('pv.drag')) : tab === 'gloss' ? t(glossHas(state.sides.find((s) => s.side.id === sideId)) ? 'gloss.pv.note' : 'gloss.pv.none') : tab === 'proof' ? t('pv.proofNote') : tab === 'model' ? (turning ? t('pv.turnNote') : `${t('pv.modelNote')} · ${zoomHint}`) : zoomHint;
+    paintChips(tab, sideId); // (before the picture loads: the foot does not jump)
     if (three && tab !== '3d') {
       three.dispose();
       three = null;
@@ -1158,11 +1421,12 @@
     }
     try {
       if (tab === 'real') {
-        const cv = await realisticFor(sideId);
+        const close = state.fin && chipEntry(tab, sideId) ? await closePicture(sideId, 'still', state.fin) : null; // (#340 F8a: a chip's close-up, drawn at its own size)
+        const cv = close || await realisticFor(sideId);
         if (token !== state.token) return;
         setBody('');
         // Garment sizes: smaller sizes are shown smaller, like in the editor.
-        const shown = sizedPicture(cv, state.viewScale, { whole: !state.product.photoChestCm });
+        const shown = close || sizedPicture(cv, state.viewScale, { whole: !state.product.photoChestCm });
         shown.className = 'pv-canvas';
         $('pv-body').appendChild(shown);
         zoomable(shown);
@@ -1206,8 +1470,8 @@
         for (const s of state.sides) {
           textures[s.side.id] = {
             design: s.design, wrap: s.wrap || null, pattern: s.pattern || null, designScale: s.designScale, rects: s.rects, hasDesign: s.hasDesign,
-            real: await realisticFor(s.side.id), plain: await plainFor(s.side.id), baseImg: await loadImg(s.base), layers: s.layers || null,
-            gloss: glossHas(s) ? { mask: s.gloss.mask, shown: cardShown3d(), has: true } : null, // (#306 D2: the 3D shine; null = nothing to add)
+            real: await realisticFor(s.side.id, 'old'), plain: await plainFor(s.side.id), baseImg: await loadImg(s.base), layers: s.layers || null,
+            gloss: glossHas(s) ? { mask: s.gloss.mask, shown: cardShown3d(), has: true, ...(finishy(s) ? { passes: s.gloss.passes, paper: s.gloss.paper, black: s.gloss.black } : {}) } : null, // (#340 F8a: the per-pass masks ride along for F8b; the band still reads `mask`) // (#306 D2: the 3D shine; null = nothing to add)
           };
         }
         if (token !== state.token) return;
@@ -1225,6 +1489,7 @@
         // #323 E3: for the six pilot products the model is the chosen size, with size lines (realSize; null: as before).
         three = mod.mount($('pv-3d'), { product: state.product, color: state.color, textures, spin: $('pv-spin').checked, viewScale: state.viewScale, options: state.options, sizeId: state.sizeId, realSize: vr ? vr.realSize() : null });
         if (!three) throw new Error(t('pv.no3d'));
+        if (state.fin && three.focusFinish) three.focusFinish(state.fin);
         if (vr) {
           const ready = $('pv-3d').__pod3d && $('pv-3d').__pod3d.ready;
           Promise.resolve(ready).then(() => { if (token === state.token) vr.shown(tab); });
@@ -1234,6 +1499,7 @@
       if (vr) vr.shown(tab);
     } catch (e) {
       // #323 (E1 States): for the pilot products the same words with «جرّب تاني», as the pages do; others as before.
+      if (token === state.token && tab === '3d' && chipEntry(tab, sideId)) { state.no3d = true; $('pv-hint').textContent = t('finish.pv.no3d'); } // (#340 F8a: no 3D here: the Realistic view shows the finishes, and its chips work)
       if (token === state.token) setBody(vr ? vr.failedHtml(e.message) : `<p class="muted" style="padding:40px;text-align:center">${esc(e.message)}</p>`);
     }
   }
@@ -1245,7 +1511,7 @@
   function update(next) {
     if (!state || !next) return;
     const keep = { tab: state.tab, sideId: state.sideId, glossView: state.glossView, model: state.model, token: state.token, vr: state.vr };
-    state = { ...state, ...next, options: next.options || null, sizeId: next.sizeId || null, real: {}, realPlain: undefined, glossPics: undefined, models: {}, turnKey: undefined, vrPiece: undefined, ...keep, keepView: true };
+    state = { ...state, ...next, options: next.options || null, sizeId: next.sizeId || null, real: {}, realPlain: undefined, realOld: undefined, glossPics: undefined, closePics: undefined, models: {}, turnKey: undefined, vrPiece: undefined, ...keep, keepView: true };
     if (state.vr) state.vr.updated(next);
     show();
   }
@@ -1263,6 +1529,7 @@
     else if (state.tab === 'model' && state.turnFrames) turnPicture(state.turnIdx).then((cv) => cv.toBlob(save, 'image/png'));
     else if (state.tab === 'model') modelPicture(state.sideId, state.model).then((cv) => cv.toBlob(save, 'image/png'));
     else if (state.tab === 'gloss') glossViewFor(state.sideId, state.glossView).then((cv) => cv.toBlob(save, 'image/png')); // (#306: the picture shown)
+    else if (state.fin && chipEntry(state.tab, state.sideId)) closePicture(state.sideId, 'still', state.fin).then((cv) => cv.toBlob(save, 'image/png')); // (#340 F8a: the close-up shown)
     else realisticFor(state.sideId).then((cv) => cv.toBlob(save, 'image/png'));
   }
 
@@ -1509,7 +1776,7 @@
 
   function open(data) {
     // Booklets open on their pages, to flip through.
-    state = { ...data, options: data.options || null, sizeId: data.sizeId || null, tab: data.flip ? 'flip' : 'real', sideId: data.startSide, real: {}, models: {}, model: 0, glossView: 'over' };
+    state = { ...data, options: data.options || null, sizeId: data.sizeId || null, tab: data.flip ? 'flip' : 'real', sideId: data.startSide, real: {}, models: {}, model: 0, glossView: 'over', fin: null, finOpen: false, finKey: null, no3d: Boolean(data.product.model && data.product.model.no3d) };
     document.querySelectorAll('[data-pv-tab="flip"]').forEach((b) => { b.hidden = !data.flip; });
     // The "On a model" tab only for clothing that has model photos.
     const withModels = data.sides.some((s) => modelsFor(data.product, s.side.id).length);
@@ -1615,6 +1882,20 @@
         show();
       });
     }
+    // #340 F8a: the finish chips (made by paintChips) and the way to 3D, one delegated listener on the window.
+    $('pv').addEventListener('click', (e) => {
+      if (!state) return;
+      if (e.target.closest('#pv-to3d')) { state.tab = '3d'; show(); return; }
+      const b = e.target.closest('#pv-fchips [data-fpv], #pv-fchips [data-fpv-more]');
+      if (!b) return;
+      if (b.dataset.fpvMore) { state.finOpen = true; refreshFinishUi(); return; }
+      state.fin = b.dataset.fpv === 'all' || state.fin === b.dataset.fpv ? null : b.dataset.fpv; // (a second tap on the chosen finish gives the whole piece back)
+      if (state.tab === '3d') { // F8b moves the camera; the picture itself is not redrawn
+        if (three && three.focusFinish) three.focusFinish(state.fin);
+        refreshFinishUi();
+      } else show();
+    });
+    document.addEventListener('pod:langchange', () => { if (state) refreshFinishUi(); });
     $('pv-spin').addEventListener('change', (e) => three && three.setSpin(e.target.checked));
     $('pv-download').addEventListener('click', () => {
       try {
@@ -1625,5 +1906,5 @@
     });
   });
 
-  window.POD_PREVIEW = { open, renderRealistic, renderPhoto, photoFor, modelsFor, sizedPicture, zoomable, roomButton, roomTap }; // (#323: roomButton, roomTap)
+  window.POD_PREVIEW = { _three: () => three, _state: () => state, open, renderRealistic, renderPhoto, photoFor, modelsFor, sizedPicture, zoomable, roomButton, roomTap }; // (#323: roomButton, roomTap)
 })();

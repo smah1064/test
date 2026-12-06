@@ -262,3 +262,31 @@ dialog.move-ask .ma-foot .btn { flex: 1 1 130px; min-height: 48px; }
    panel's grey chip. `black.clearNote` is the one line under the cards of a clear finish (the note's own look). */
 #el-strip > .black-noink { margin: 8px 8px 0; padding: 0; background: none; border-radius: 0; }
 .finish-clearnote { margin-top: 8px; }
+
+/* ==========================================================================================================================
+   #340 F8a (Management's approval, 6 Dec 2026, "Yes and do recommended for all"; picture f18, f42): the preview's chips under the picture, the
+   way to 3D, and the token of the preview's holographic tints. Prefix finish- / foil- only.
+   ========================================================================================================================== */
+/* the holographic foil as the PREVIEW draws it: a smooth run of five stronger tints (the editor keeps --foil-holo); public/js/gloss-draw.js ST.holoShine holds the same */
+:root { --foil-holo-shine: linear-gradient(60deg, #f4a39a, #f2cf5b, #7fd3a0, #8fa6f5, #c39af0, #f4a39a); }
+/* the chips: between the picture and the foot, so the foot does not jump; at most two lines at 360 (a «و٣ كمان» chip holds the rest) */
+.finish-pv { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 12px 0; border-top: 1px solid var(--line); }
+.finish-pv[hidden] { display: none; }
+.finish-pv-chips { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 100%; box-sizing: border-box; }
+.finish-pv-chips.is-open { max-height: 148px; overflow-y: auto; overflow-x: hidden; }
+.finish-pvchip { box-sizing: border-box; min-height: 44px; max-width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; border: 1px solid #d6d9de; border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.finish-pvchip[hidden] { display: none; }
+.finish-pvchip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.finish-pvchip-more { color: var(--ink-2); font-weight: 400; }
+.finish-pvchip:focus-visible, .finish-to3d:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.finish-to3d { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.finish-to3d[hidden] { display: none; }
+/* «كبّر على التصميم» is not shown while the chips are (a chip is the way to come close) */
+.pv-body.finish-chips-on .pv-zoom-btn { display: none; }
+/* The preview's tabs on a phone when «التشطيبات» shows (#340 F8a review, pictures f18 and f42: one line at 360). On the black card the third tab
+   is the site's made twin «الألوان النهائية» (pv.proof.make, Part 14 "the site's «made» twins on a black folder"), longer than «ألوان الطباعة»,
+   and the row broke in two. The tabs share the row's width (as f18 draws them) with less side padding; a narrower phone still wraps (styles.css,
+   QA 26 Nov). */
+@media (max-width: 820px) {
+  .pv-head:has([data-pv-tab="gloss"]:not([hidden])) .pv-tabs > .side-tab:not([hidden]) { flex: 1 1 auto; justify-content: center; padding-inline: 8px; }
+}

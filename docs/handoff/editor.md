@@ -246,7 +246,11 @@ kind its warn and stop shares: `coverageNumbers(kind)` (`COVERAGE_BY_KIND`, empt
 The preview: `glossPreviewData` gives each side `gloss: { mask }` (the union of its passes) at `POD_PREVIEW.open`;
 `public/js/gloss-draw.js` (`window.POD_GLOSS_DRAW`) holds the drawing (`LOOK`, `SHINE`, `overView` / `onlyView` / `shine`, and
 `paintFinish`, the one entry point for a part's look per kind and colour, #340 F3);
-`preview.js` section "Raised gloss (#306 stage D2)" draws the «اللمعة» tab (`#pv-gviews`) and the shine in Realistic;
+`preview.js` section "Raised gloss (#306 stage D2)" draws the «اللمعة» tab (`#pv-gviews`; since F8a «التشطيبات») and the shine in Realistic;
+F8a (#340): `gloss-draw.js` `still()` (with `ST`, `shade`, `lightSide`, `capAlpha`) is Realistic's look per finish; `preview.js`
+`stillLayer`, `legendLayer`, `paintChips` (the chips `#pv-fchips`, f18), `closeFor` / `closePicture` (a chip's close-up at its own size),
+`finishHint`, `refreshFinishUi`, and the tab «التشطيبات» (key "gloss"); `glossPreviewData` now adds `passes`, `paper`, `black`,
+`closeUp` (`finCloseUp`). `preview3d.js` is unchanged until F8b (it reads `gloss.mask`). See docs/editor/finishes.md "F8a".
 `preview3d.js` section "Raised gloss" the rim, shadow and moving band (F8 replaces them with the true shine per kind).
 The proof: `public/js/gloss-proof.js` (`window.PODGlossProof`) reads each side's `finishes[]` and draws the three views
 from the union of their masks, plus the /proof page's second tick when a side has finishes; `proof-ui.js`,
@@ -432,8 +436,9 @@ A `[MERGE]` without its documentation goes back to you, the same as one without 
    and F6 (F6a: the list «التشطيبات في تصميمك», the chip that opens it, the meter per finish; F6b: the checks before the
    cart, the stop at add to cart, the cart entry, the server's recheck) and F7a (the black folder card: the paper, the
    move dialog, the way back, save and add to cart) and F7b (new parts on black, the finish row on black, the photo and AI
-   tools, a ready design opened on black, the colour rows, `finish.onePicture`) are done on the branch; F8 (the preview:
-   F8a the 2D looks and chips, F8b the 3D shine) is next.
+   tools, a ready design opened on black, the colour rows, `finish.onePicture`) and F8a (the preview in 2D: each finish's
+   still look, the chips, a close-up per chip, the «التشطيبات» tab) are done on the branch; F8b (the 3D shine per finish)
+   is next, then F9 (the proof's views).
 4. **New editor features the owner plans:** each one starts as a `[DESIGN] Editor: …` issue for the UI/UX account.
    Write in it what the feature must do and what you found in the code (where it fits, what it touches), so the
    picture can be drawn against the real editor.

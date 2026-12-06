@@ -388,5 +388,291 @@
     return { tier, short, box };
   }
 
-  window.POD_GLOSS_DRAW = { LOOK, SHINE, ZERO, scratch, trimmed, filled, grown, shape, tint, boxOf, part, copy, inked, overView, onlyView, shine, paintFinish, inkBox };
+  // ---------- the preview's look per finish (#340, stage F8a) ----------
+  // Management (6 Dec 2026, "Yes and do recommended for all"; his test of 5 Dec: spot UV, raised gloss and raised foil "must show well in
+  // editor and in preview"). The numbers are the approved design's (ds-check-customer 8.1, ruling 25, and 9, ruling 29: v3 for light papers,
+  // v2 for the black card; docs/uiux/work/2026-12-05-finishes-letterheads-folders/mock/finish-draw.js ST) used as the TARGET, written here in
+  // this module's style. All sizes are SCREEN pixels at the size the piece is shown, as LOOK's.
+  const ST = {
+    sweepWidth: 0.34, sweepMin: 48, // the wide soft light: part of the card's width (and at least this many px)
+    bandWidth: 0.08, bandMin: 12, // the narrow bright streak inside it (a foil's is 1.6 times wider)
+    glazeDarkFlat: [0.16, 0.05], glazeDarkRaised: [0.24, 0.07], // on the black card: white, brighter toward the light
+    sweepDarkFlat: 0.14, sweepDarkRaised: 0.2, bandDarkFlat: 0.45, bandDarkRaised: 0.75,
+    foilSweep: 0.55, foilBand: 0.9, foilDark: 'rgba(16,24,40,.16)', // a metal's reflection: light core, dark flanks
+    shadowBy: 1.2, // (the black card keeps v2's numbers; light papers use shadowL below)
+    rim: 'rgba(255,255,255,.9)', rimBlack: 'rgba(255,255,255,.5)',
+    bevelFrom: 20, bevelLitGloss: 'rgba(255,255,255,.75)', bevelLitFoil: 'rgba(255,255,255,.9)', bevelShade: 'rgba(16,24,40,.28)', bevelShadeBlack: 'rgba(0,0,0,.4)',
+    lamps: [[-0.42, 0.6], [0, 1], [0.42, 0.6]], // the black card's row of lamps
+    holoShine: ['#f4a39a', '#f2cf5b', '#7fd3a0', '#8fa6f5', '#c39af0'], holoPeriod: 30, // `--foil-holo-shine` in finish.css (preview only)
+    // v3 (light papers): the sheet falls off from the light to a soft grey (shade()); clear gloss is a deep film with a crisp streak between
+    // two dark flanks and a thin twin; raised parts carry a hard shadow; a metal swings from near-white to dark.
+    shade: { near: [0.985, 0.985, 0.99], far: [0.8, 0.82, 0.87], reach: 0.78 },
+    lampsLight: [[-0.34, 0.8], [0, 1], [0.34, 0.8]],
+    sheenFlat: 0.14, sheenRaised: 0.1, sheenReach: 0.6,
+    glazeL: '8,14,32', glazeLFlat: [0.12, 0.22], glazeLRaised: [0.2, 0.34],
+    sweepL: { flat: 0.16, raised: 0.36 }, streakL: { flat: 0.9, raised: 1 }, flankL: { flat: 0.26, raised: 0.34 }, twinL: 0.55,
+    shadowL: 'rgba(12,18,34,.62)', shadowLBy: 1.5, shadowLBlur: 0.5,
+    metalBase: { silver: 0.5, gold: 0.1, rosegold: 0.14 }, metalFlank: { silver: 0.5, gold: 0.24, rosegold: 0.28 }, metalSweep: 0.8, metalStreak: 1,
+    crispFrom: 400, // a piece drawn this wide (px) or more: the close-up's crisp raised gloss (section 9.1)
+    darkCap: SHINE.bandAlpha, // on the black card a clear gloss is never past this much white (the approved bandAlpha)
+  };
+  /** Which side the light comes from. Takes `light` (0..1 of the card's width, the middle lamp's place). Returns +1 (from the left: lit edge up-left, shadow right and down), 0 (from above) or -1 (from the right). Why: changes at 0.34 and 0.66, so the three stills differ. */
+  function lightSide(light) { return light < 0.34 ? 1 : light > 0.66 ? -1 : 0; }
+
+  /** The CSS gradient line for an angle over a box (the line passes the centre; its length reaches the corners). */
+  function gradLine(r, deg) {
+    const a = (deg * Math.PI) / 180;
+    const dx = Math.sin(a);
+    const dy = -Math.cos(a);
+    const half = (Math.abs(r.w * dx) + Math.abs(r.h * dy)) / 2;
+    const cx0 = r.x + r.w / 2;
+    const cy0 = r.y + r.h / 2;
+    return { x0: cx0 - dx * half, y0: cy0 - dy * half, x1: cx0 + dx * half, y1: cy0 + dy * half, dx, dy, half };
+  }
+
+  /**
+   * The sheet under the light (light papers only): a soft grey, lightest at the lamp's place, falling along the lean of the streaks, so a
+   * highlight on a glossed part has something to be brighter than (ds-check 9, rule 1). Drawn as a dark veil of alpha 1 - m, which over any
+   * paper is the same as multiplying it by m, and which leaves what the layer holds under it untouched. Takes the context and
+   * { light, card: { x, y, w, h } } in the context's units. Returns nothing.
+   */
+  function shade(ctx, o) {
+    const c = o.card;
+    const light = o.light == null ? SHINE.bandAt : o.light;
+    const S = ST.shade;
+    const a = (SHINE.bandDeg * Math.PI) / 180;
+    const nx = Math.cos(a);
+    const ny = Math.sin(a);
+    const cx0 = c.x + light * c.w;
+    const cy0 = c.y + c.h / 2;
+    const hw = S.reach * c.w;
+    const g = ctx.createLinearGradient(cx0 - nx * hw, cy0 - ny * hw, cx0 + nx * hw, cy0 + ny * hw);
+    // (the multiplier per stop, from "near" at the lamp to "far"; the veil's alpha is its complement, in the paper's cool grey)
+    const veil = (t) => `rgba(10,16,40,${(1 - (S.far[1] + (S.near[1] - S.far[1]) * t)).toFixed(4)})`;
+    [[0, 0], [0.2, 0.28], [0.36, 0.78], [0.5, 1], [0.64, 0.78], [0.8, 0.28], [1, 0]].forEach((q) => g.addColorStop(q[0], veil(q[1])));
+    ctx.save();
+    ctx.fillStyle = g;
+    ctx.fillRect(c.x, c.y, c.w, c.h);
+    ctx.restore();
+  }
+
+  /** A foil's fill for the preview: a metal away from the light (its middle and dark stops), holographic as a smooth run of five tints sliding with `light`. Takes the context, colour id, the box and `light`. Why: ds-check 9 (the metal is veiled dark away from the lamps; `--foil-holo-shine`). */
+  function deepFill(cx, colour, box, light) {
+    const FM = window.POD_FINISH_MARK;
+    const f = FM.FOILS[colour] || FM.FOILS[FM.DEFAULT_COLOUR];
+    if (f.kind === 'metal') {
+      cx.save();
+      cx.beginPath();
+      cx.rect(box.x, box.y, box.w, box.h);
+      cx.clip();
+      const l = gradLine(box, 135);
+      const g = cx.createLinearGradient(l.x0, l.y0, l.x1, l.y1);
+      g.addColorStop(0, f.stops[1]);
+      g.addColorStop(1, f.stops[2]);
+      cx.fillStyle = g;
+      cx.fillRect(box.x, box.y, box.w, box.h);
+      cx.restore();
+    } else if (f.kind === 'holo') {
+      cx.save();
+      cx.beginPath();
+      cx.rect(box.x, box.y, box.w, box.h);
+      cx.clip();
+      const l = gradLine(box, f.deg);
+      const n = ST.holoShine.length;
+      const P = ST.holoPeriod;
+      const reach = Math.hypot(box.w, box.h) + P * 2;
+      const shift = (light * P * 1.5) % P; // one and a half runs as the light goes from 0 to 1
+      cx.translate(l.x0, l.y0);
+      cx.rotate(Math.atan2(l.dy, l.dx));
+      const total = reach + P;
+      const g = cx.createLinearGradient(-P - shift, 0, -P - shift + total, 0);
+      for (let d = 0, i = 0; d <= total; d += P / n, i++) g.addColorStop(Math.min(1, d / total), ST.holoShine[i % n]);
+      cx.fillStyle = g;
+      cx.fillRect(-P * 2, -reach, reach + P * 4, reach * 2);
+      cx.restore();
+    } else FM.foilFill(cx, colour, box, {});
+  }
+
+  /** Alpha of a canvas held to at most `max` (0..1). Why: on the black card a clear gloss is white over the card; its parts together never pass the approved band strength. */
+  function capAlpha(cv, max) {
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    const img = cx.getImageData(0, 0, cv.width, cv.height);
+    const d = img.data;
+    const top = Math.round(max * 255);
+    for (let i = 3; i < d.length; i += 4) if (d[i] > top) d[i] = top;
+    cx.putImageData(img, 0, 0);
+  }
+
+  /**
+   * THE PREVIEW'S LOOK of a part's finish (Realistic; #340 F8a; ds-check-customer 8.1 and 9): what a finished part does in the light, not the
+   * editor's legend look (paintFinish). Takes the context to draw on (scaled by k, as `scratch` makes it), the part's SILHOUETTE (all-or-nothing
+   * alpha, css size o.w x o.h at o.k: every part of ONE pass together), the pass id and the options { w, h, k (required), paper ('white' | 'cream' |
+   * 'kraft' | 'black'), light (0..1 of the card's width, the middle lamp's place; default SHINE.bandAt: Realistic is always drawn with the light
+   * at rest, never none), card { x, y, w, h } (the whole piece in css px, in the context's own units; it may reach outside the canvas, as in a
+   * close-up; default: the whole canvas) }. Draws the look and returns { box } (css px) or null for an empty shape or an unknown pass.
+   * Per finish: flat gloss = film, sheen and streak, NO edge; raised gloss adds a shadow on the far side, a lit rim toward the light and a bevel
+   * inside from 20 px; hot foil = flat metal pressed in on the light's side, no shadow; raised foil = metal with shadow or rim; holographic =
+   * five tints that slide with the light; glitter = grains lighting one by one; white = flat. A piece drawn card.w >= 400 px wide gets the
+   * close-up's crisp raised gloss (section 9.1). On the black card the clear glosses never pass bandAlpha 0.7 of white. The print under it is
+   * drawn by the caller; dark ink stays dark (the film is a veil, never a lightening).
+   */
+  function still(ctx, ink, pass, o) {
+    const FM = window.POD_FINISH_MARK;
+    const p = FM && FM.parse(pass);
+    if (!p || !ink) return null;
+    const { w, h, k } = o;
+    const paper = o.paper || 'white';
+    const dark = paper === 'black';
+    const light = o.light == null ? SHINE.bandAt : o.light;
+    const box = inkBox(ink, w, h, k);
+    if (!box) return null;
+    const card = o.card || { x: 0, y: 0, w, h };
+    const out = scratch(w, h, k);
+    const x = out.cx;
+    const put = (cv) => x.drawImage(cv, 0, 0, w, h);
+    const inInk = (s) => { s.cx.globalCompositeOperation = 'destination-in'; s.cx.drawImage(ink, 0, 0, w, h); s.cx.globalCompositeOperation = 'source-over'; return s.cv; };
+    const big = Math.min(box.w, box.h) >= ST.bevelFrom;
+    const crisp = !dark && p.clear && p.raised && card.w >= ST.crispFrom;
+    if (crisp) put(filled(minus(grown(ink, w, h, k, 0.8), ink, w, h, k), w, h, k, 'rgba(10,16,32,.55)'));
+    const side = lightSide(light);
+    const by = dark ? ST.shadowBy : ST.shadowLBy * (crisp ? 1.4 : 1);
+    const sh = { x: side * by, y: side ? 1 : by };
+    const lit = { x: -side, y: -1 };
+    const f = p.clear ? null : FM.FOILS[p.colour || FM.DEFAULT_COLOUR];
+
+    // 1. the body
+    if (p.clear) {
+      const a = dark ? (p.raised ? ST.glazeDarkRaised : ST.glazeDarkFlat) : p.raised ? ST.glazeLRaised : ST.glazeLFlat;
+      const tone = dark ? '255,255,255' : ST.glazeL;
+      const l = gradLine(box, side < 0 ? 225 : 135); // from the corner that faces the light to the far one
+      const s = scratch(w, h, k);
+      const g = s.cx.createLinearGradient(l.x0, l.y0, l.x1, l.y1);
+      g.addColorStop(0, `rgba(${tone},${a[0]})`);
+      g.addColorStop(1, `rgba(${tone},${a[1]})`);
+      s.cx.fillStyle = g;
+      s.cx.fillRect(0, 0, w, h);
+      if (!dark) {
+        const g2 = s.cx.createLinearGradient(l.x0, l.y0, l.x1, l.y1);
+        g2.addColorStop(0, `rgba(255,255,255,${p.raised ? ST.sheenRaised : ST.sheenFlat})`);
+        g2.addColorStop(ST.sheenReach, 'rgba(255,255,255,0)');
+        s.cx.fillStyle = g2;
+        s.cx.fillRect(0, 0, w, h);
+      }
+      put(inInk(s));
+    } else {
+      if (paper === 'kraft') put(grown(filled(ink, w, h, k, LOOK.foilLine), w, h, k, LOOK.foilOutline)); // (kraft keeps the editor's outline: gold is 1.08 : 1 against it)
+      const s = scratch(w, h, k);
+      deepFill(s.cx, p.colour || FM.DEFAULT_COLOUR, box, light);
+      const veil = !dark && f.kind === 'metal' ? ST.metalBase[p.colour || FM.DEFAULT_COLOUR] : 0; // the metal away from the lamps is dark
+      if (veil) { s.cx.fillStyle = `rgba(20,26,40,${veil})`; s.cx.fillRect(0, 0, w, h); }
+      put(inInk(s));
+      if (!p.raised && !dark) put(filled(minus(ink, shifted(ink, w, h, k, -lit.x, -lit.y), w, h, k), w, h, k, LOOK.press)); // hot foil: pressed in on the light's side
+    }
+
+    // 2. raised: an edge that faces the light, a shadow on the far side
+    if (p.raised) {
+      const s = scratch(w, h, k);
+      if (!dark) {
+        s.cx.save();
+        s.cx.shadowColor = crisp ? 'rgba(10,16,32,.9)' : ST.shadowL;
+        s.cx.shadowBlur = crisp ? 0 : ST.shadowLBlur * k;
+        s.cx.shadowOffsetX = (w + 2000 + sh.x) * k; // (shadow offsets ignore the transform: the shape is drawn far off the canvas and its shadow brought back)
+        s.cx.shadowOffsetY = sh.y * k;
+        s.cx.drawImage(ink, -(w + 2000), 0, w, h);
+        s.cx.restore();
+      }
+      s.cx.drawImage(filled(shifted(ink, w, h, k, lit.x, lit.y), w, h, k, dark ? ST.rimBlack : ST.rim), 0, 0, w, h);
+      s.cx.globalCompositeOperation = 'destination-out';
+      s.cx.drawImage(ink, 0, 0, w, h);
+      put(s.cv);
+      if (big) {
+        put(filled(minus(ink, shifted(ink, w, h, k, lit.x, lit.y), w, h, k), w, h, k, dark ? ST.bevelShadeBlack : ST.bevelShade));
+        put(filled(minus(ink, shifted(ink, w, h, k, -lit.x, -lit.y), w, h, k), w, h, k, p.clear ? ST.bevelLitGloss : ST.bevelLitFoil));
+      }
+    }
+
+    // 3. the light: a row of lamps, each a wide soft sweep with the narrow streak in its middle
+    const a = (SHINE.bandDeg * Math.PI) / 180;
+    const nx = Math.cos(a);
+    const ny = Math.sin(a);
+    const cy0 = card.y + card.h / 2;
+    (dark ? ST.lamps : ST.lampsLight).forEach((lamp) => {
+      const cx0 = card.x + (light + lamp[0]) * card.w;
+      const P = lamp[1];
+      const along = (hw, stops, off) => {
+        const s = scratch(w, h, k);
+        const ox2 = cx0 + nx * (off || 0);
+        const oy2 = cy0 + ny * (off || 0);
+        const g = s.cx.createLinearGradient(ox2 - nx * hw, oy2 - ny * hw, ox2 + nx * hw, oy2 + ny * hw);
+        stops.forEach((q) => g.addColorStop(q[0], q[1]));
+        s.cx.fillStyle = g;
+        s.cx.globalAlpha = P;
+        s.cx.fillRect(0, 0, w, h);
+        s.cx.globalAlpha = 1;
+        return s;
+      };
+      const hwS = Math.max(ST.sweepMin, ST.sweepWidth * card.w) / 2;
+      const hwB = (Math.max(ST.bandMin, ST.bandWidth * card.w) / 2) * (p.clear ? 1 : 1.6);
+      const metal = f && f.kind === 'metal';
+      const tone = metal ? f.stops[0] : '#ffffff';
+      const rgb = [1, 3, 5].map((i) => parseInt(tone.slice(i, i + 2), 16)).join(',');
+      const c = (al) => `rgba(${rgb},${al})`;
+      const crispP = (al) => [[0, c(0)], [0.2, c(al * 0.4)], [0.35, c(al)], [0.65, c(al)], [0.8, c(al * 0.4)], [1, c(0)]];
+      if (p.clear && !dark) {
+        // clear gloss on a light paper: dark flanks, a soft sweep, a crisp near-white streak and a thin twin beside it
+        const kind = p.raised ? 'raised' : 'flat';
+        const dk0 = 'rgba(12,18,34,0)';
+        const dkA = `rgba(12,18,34,${ST.flankL[kind]})`;
+        put(inInk(along(hwS * 0.75, [[0, dk0], [0.16, dkA], [0.34, dk0], [0.66, dk0], [0.84, dkA], [1, dk0]])));
+        if (crisp) {
+          const hard = (al) => [[0, 'rgba(228,236,255,0)'], [0.27, 'rgba(228,236,255,0)'], [0.29, `rgba(228,236,255,${al})`], [0.71, `rgba(228,236,255,${al})`], [0.73, 'rgba(228,236,255,0)'], [1, 'rgba(228,236,255,0)']];
+          if (lamp[0] === 0) {
+            // one hard band through the word itself (a close-up shows one part: the band crosses it where `light` says, 25 to 75% along)
+            const bx = box.x + (0.25 + 0.5 * light) * box.w;
+            const byy = box.y + box.h / 2;
+            const off = (bx - cx0) * nx + (byy - cy0) * ny;
+            put(inInk(along(hwS * 0.6, [[0, c(0)], [0.5, c(0.12)], [1, c(0)]], off)));
+            // the band's body is a steel tint of the ink (the letters stay darker than the paper); white is only a thin glint line
+            const steel = (al) => [[0, 'rgba(110,132,176,0)'], [0.2, 'rgba(110,132,176,0)'], [0.22, `rgba(110,132,176,${al})`], [0.78, `rgba(110,132,176,${al})`], [0.8, 'rgba(110,132,176,0)'], [1, 'rgba(110,132,176,0)']];
+            put(inInk(along(hwB * 2.2, steel(0.55), off)));
+            put(inInk(along(hwB * 0.2, hard(0.95), off - hwB * 0.2)));
+            put(inInk(along(hwB * 0.1, hard(0.8), off + hwB * 0.9)));
+          }
+        } else {
+          put(inInk(along(hwS, [[0, c(0)], [0.5, c(ST.sweepL[kind])], [1, c(0)]])));
+          put(inInk(along(hwB * (p.raised ? 1.7 : 1.15), crispP(ST.streakL[kind]))));
+          put(inInk(along(hwB * 0.35, crispP(ST.streakL[kind] * ST.twinL), hwB * 1.9)));
+        }
+      } else if (p.clear) {
+        const sw = dark ? (p.raised ? ST.sweepDarkRaised : ST.sweepDarkFlat) : p.raised ? 0.42 : 0.3;
+        const bd = dark ? (p.raised ? ST.bandDarkRaised : ST.bandDarkFlat) : p.raised ? 0.65 : 0.6;
+        put(inInk(along(hwS, [[0, c(0)], [0.5, c(sw)], [1, c(0)]])));
+        put(inInk(along(hwB, [[0, c(0)], [0.5, c(bd)], [1, c(0)]])));
+      } else {
+        const strong = !dark && metal; // a metal on a light paper swings from near-white to dark
+        const flankA = strong ? `rgba(14,20,34,${ST.metalFlank[p.colour]})` : ST.foilDark;
+        const dk = flankA.replace(/[\d.]+\)$/, '0)');
+        if (f.kind !== 'flat') put(inInk(along(hwS * 1.5, [[0, dk], [0.2, flankA], [0.36, dk], [0.64, dk], [0.8, flankA], [1, dk]])));
+        put(inInk(along(hwS, [[0, c(0)], [0.5, c(f.kind === 'flat' ? 0 : strong ? ST.metalSweep : ST.foilSweep)], [1, c(0)]])));
+        const s = strong ? along(hwB * 1.15, crispP(ST.metalStreak)) : along(hwB, [[0, c(0)], [0.5, c(f.kind === 'flat' ? 0 : metal ? ST.foilBand : 0.6)], [1, c(0)]]);
+        if (f.kind === 'glitter') {
+          s.cx.fillStyle = '#ffffff';
+          for (let ty = box.y; ty < box.y + box.h; ty += f.tile) {
+            for (let tx = box.x; tx < box.x + box.w; tx += f.tile) {
+              f.light.forEach((q, i) => {
+                const d = Math.abs((tx + q[0] - cx0) * nx + (ty + q[1] - cy0) * ny);
+                if (d < hwS * (0.5 + 0.25 * (i % 3))) s.cx.fillRect(tx + q[0] - 0.5, ty + q[1] - 0.5, 2, 2);
+              });
+            }
+          }
+        }
+        put(inInk(s));
+      }
+    });
+    if (dark && p.clear) capAlpha(out.cv, ST.darkCap); // (the clear gloss on black: clear, not silver; never past bandAlpha)
+    ctx.drawImage(out.cv, 0, 0, w, h);
+    return { box };
+  }
+
+  window.POD_GLOSS_DRAW = { LOOK, SHINE, ZERO, scratch, trimmed, filled, grown, shape, tint, boxOf, part, copy, inked, overView, onlyView, shine, paintFinish, inkBox, ST, still, shade, lightSide, capAlpha };
 })();
