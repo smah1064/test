@@ -112,7 +112,7 @@ async function propsSheet(page, title, html) {
     window.dispatchEvent(new Event('resize'));
   }, { title, html });
   await page.waitForTimeout(600);
-  await page.evaluate(() => document.getElementById('zoom-fit').click()); // the editor's own fit, as setSheet does
+  await page.evaluate(() => document.getElementById('zoom-print').click()); // the editor's own zoom to the print area
   await page.waitForTimeout(700);
 }
 async function flyoutMore(page, title, rowsHtml, replace) {
