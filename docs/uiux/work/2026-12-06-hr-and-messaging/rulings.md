@@ -1,6 +1,6 @@
 # Rulings of the chief of staff: #384 (HR phase 1 and team messaging)
 
-## Ruling 1 (6 Dec 2026, 17:46 Cairo): part A, the study's eleven design points
+## Ruling 1 (6 Dec 2026, 17:38 Cairo): part A, the study's eleven design points
 
 All eleven recommendations in `questions-a.md` ("For the chief of staff to rule") are accepted as written, with these
 notes:

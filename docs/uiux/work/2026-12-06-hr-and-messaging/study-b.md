@@ -112,7 +112,7 @@ approved order inside «المزيد». The bars "do not change" (card 26).
 On a computer: an entry in the side menu in the work group's neighbour, a two-column screen (list, then the open chat).
 
 ## 4. Privacy points (the plan and the law)
-- Management reads every chat; told on the chat screen; no read log is asked for (question 94).
+- Management reads every chat; told on the chat screen; no read log is asked for (question 89).
 - Hide, never delete: the person hides, others see "تم إخفاء رسالة"; Management sees the text, dimmed, with who hid it and when.
   The author keeps seeing their own hidden line, marked. Nobody can erase, and no edit of a sent message in the first version.
 - **Who may start what:** not decided (question 92). **Printers and workshops:** never in a chat (no login; WhatsApp stays).
