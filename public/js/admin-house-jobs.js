@@ -411,7 +411,7 @@ window.AdminHouseJobs = (() => {
         <span class="hj-what"><button type="button" class="hj-name" data-hj-open="${id}"><bdi dir="auto">${esc(itemWords(j))}</bdi></button>${skuHtml(j)}
         <small class="hj-ord">${who.map((w, i) => (i ? `<bdi dir="auto">${esc(w)}</bdi>` : esc(w))).join(esc(SEP()))}</small>${stageTags(j)}${countLines(j)}</span>
       </span>
-      <span class="hj-c hj-qty">${qtyCell(j)}</span>
+      <span class="hj-c hj-qty">${qtyCell(j)}${j.remake ? ` ${pill('amber', t('hj.remake'), ' data-hj-remake')}` : ''}</span>
       <span class="hj-c hj-step">${barHtml(j)}${j.cancelled ? pill('late', t('hj.cancelled'), ' data-hj-cancelled') : `${statePill(j, ctx.today)}${customerTag(j, ctx.today)}`}</span>
       <span class="hj-c hj-sent"><small class="hj-lbl">${esc(t('hj.col.sent'))}</small>${esc(sentWords(h.at, ctx.today))}</span>
       <span class="hj-c hj-due${late || risk === 'after' ? ' late' : ''}"><small class="hj-lbl">${esc(t('hj.col.due'))}</small>${h.due ? esc(dayText(h.due, lang())) : `<span class="muted">${esc(t('hj.noDue'))}</span>`}${custDay ? `<small class="hj-custday" data-hj-custday>${esc(custDay)}</small>` : ''}</span>

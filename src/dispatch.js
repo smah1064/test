@@ -277,6 +277,8 @@ function quantityText(item, lang) {
   const n = given ? lines.reduce((k, l) => k + qtyOf(l), 0) : item.copies || 1;
   if (!counted) return countDigits(n, lang);
   const each = perPack(lines[0]);
+  // (#380: a size of one copy (a wall calendar, a booklet «× نسخة واحدة») is no pack: «نسختين», not «باكوين، كل باكو ١».)
+  if (each === 1 && lines.every((l) => perPack(l) === 1)) return countText(total, unit(lines[0]), lang);
   const packsText = lang === 'ar'
     ? (n === 1 ? `${countText(1, 'pack', lang)} فيه ${countDigits(each, lang)}` : `${countText(n, 'pack', lang)}، كل باكو ${countDigits(each, lang)}`)
     : `${countText(n, 'pack', lang)} of ${each.toLocaleString('en-US')}`;
@@ -297,6 +299,8 @@ function packCountText(item, lang) {
   if (!lines.length || new Set(lines.map((l) => perPack(l))).size !== 1 || !perPack(lines[0])) return null;
   const unit = (((sizeOf(lines[0]) || {}).unit || (lines[0].size && lines[0].size.unit)) === 'piece') ? 'piece' : 'copy';
   const n = lines.reduce((k, l) => k + (Number(l.qty) || 0), 0);
+  // (#380: one copy a "pack": the copies only, «نسختين».)
+  if (perPack(lines[0]) === 1) return countText(n, unit, lang);
   return `${countText(n, 'pack', lang)} (${countText(n * perPack(lines[0]), unit, lang)})`;
 }
 const packCount = (item) => { const en = packCountText(item, 'en'); return en ? { en, ar: packCountText(item, 'ar') } : null; };

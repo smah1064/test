@@ -461,6 +461,7 @@ const MESSAGES = {
   planParts: { en: 'Check the parts: whole numbers, each line once.', ar: 'راجع الدفعات: أرقام صحيحة، وكل سطر مرة واحدة.' },
   planPartEmpty: { en: 'Each part needs at least one piece.', ar: 'كل دفعة لازم يكون فيها قطعة واحدة على الأقل.' },
   planSplit: { en: 'The parts must add up to the quantity exactly.', ar: 'مجموع الدفعات لازم يساوي الكمية بالظبط.' },
+  planStepMethod: { en: 'One of the steps has a method this product can’t be made with (e.g. embroidery on a mug). Choose one of its own methods.', ar: 'فيه مرحلة نوعها مينفعش مع المنتج ده (زي تطريز على مج). اختار نوع من أنواعه.' },
   planSteps: { en: 'Each step needs its method and at least one part of the design.', ar: 'كل مرحلة محتاجة نوعها وجزء واحد من التصميم على الأقل.' },
   staffProtected: { en: 'This Management account is protected: it can\'t be changed, turned off or removed from the dashboard.', ar: 'حساب الإدارة ده محمي: ما ينفعش يتعدل أو يتوقف أو يتشال من لوحة التحكم.' },
   houseDue: { en: 'Choose the day the printer or workshop agreed to have it ready.', ar: 'اختار اليوم اللي المطبعة أو الورشة اتفقت إن الشغلانة تبقى جاهزة فيه.' },

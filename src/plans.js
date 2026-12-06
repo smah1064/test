@@ -95,7 +95,8 @@ function cleanPlan(item, body, copies) {
   const steps = b.steps.map((s, i) => {
     const process = String((s && s.process) || '');
     const on = [...new Set(Array.isArray(s && s.sides) ? s.sides.map(String) : [])];
-    if (!STEP_PROCESSES.includes(process) || !fits.includes(process) || !on.length || on.some((id) => !sides.includes(id))) throw bad('planSteps');
+    if (STEP_PROCESSES.includes(process) && !fits.includes(process)) throw bad('planStepMethod'); // (#369: said plainly)
+    if (!STEP_PROCESSES.includes(process) || !on.length || on.some((id) => !sides.includes(id))) throw bad('planSteps');
     return { id: `s${i + 1}`, process, sides: on };
   });
   const jobs = [];

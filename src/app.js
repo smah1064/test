@@ -7151,16 +7151,19 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           const late = h.state === 'away' && h.step !== 'ready' && h.due && h.due < today ? daysBetween(h.due, today) : 0;
           const charge = charges.filter((c) => c.itemId === item.id && c.houseId === h.houseId && !c.void && (c.jobId || null) === (job ? job.id : null)).slice(-1)[0];
           const step = job ? plan.steps.find((x) => x.id === job.step) : null;
-          const lines = job ? jobLines(item, plan, job, copiesOf(item)) : null;
+          // (#377: an item sent whole and made again by piece, name or photo: the row counts what went back only.)
+          const rcut = !job && item.redo && (item.redo.pieces || item.redo.prints) && !['printed', 'shipped'].includes(item.status) ? cutForRedo(item, item.redo) : null;
+          const lines = job ? jobLines(item, plan, job, copiesOf(item)) : rcut && Array.isArray(rcut.quantities) && rcut.quantities.length ? rcut.quantities : null;
           jobs.push({
             itemId: item.id, orderId: order.id, orderNumber: order.number, customer: (view.customer || {}).name || '',
             productName: item.productName, color: item.color || null, size: item.size || null,
             // (Its product code, #136; a plan's part, its own lines' codes only.)
             ...(lines && item.quantities && item.quantities.length ? partSkus(item, lines) : { ...(view.sku ? { sku: view.sku } : {}), ...(view.skuLines ? { skuLines: view.skuLines } : {}) }),
             quantities: lines ? (item.quantities && item.quantities.length ? lines : null) : view.quantities || null,
-            pieces: lines ? lines.reduce((n, l) => n + l.qty, 0) : copiesOf(item), preview: (view.sides[0] || {}).previewUrl || null, status: item.status,
+            pieces: lines ? lines.reduce((n, l) => n + l.qty, 0) : rcut ? copiesOf(rcut) : copiesOf(item), preview: (view.sides[0] || {}).previewUrl || null, status: item.status,
+            ...(rcut || (job && jobPick(job)) ? { remake: true } : {}),
             // (Packs: «٣ باكوهات (٣٠٠ نسخة)», the same words as the work plan's, #118.)
-            ...((pk) => (pk ? { packText: pk } : {}))(dispatch.packCount({ productId: item.productId, size: item.size, quantities: lines ? (item.quantities && item.quantities.length ? lines : null) : item.quantities, copies: lines ? lines.reduce((n, l) => n + l.qty, 0) : copiesOf(item) })),
+            ...((pk) => (pk ? { packText: pk } : {}))(dispatch.packCount({ productId: item.productId, size: item.size, quantities: lines ? (item.quantities && item.quantities.length ? lines : null) : item.quantities, copies: lines ? lines.reduce((n, l) => n + l.qty, 0) : rcut ? copiesOf(rcut) : copiesOf(item) })),
             deliverBy: (order.delivery && order.delivery.by) || null, house: h, late, waitsSample: sampleWaits(h),
             // (#337 Part B: «فيها مشكلة» asks which pieces: the job's part's lines, or the remade ones; and whether we gave
             // the blanks, for «على حساب مين؟».)

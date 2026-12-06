@@ -1283,7 +1283,8 @@
     if (st.houseId && !findHouse(st.houseId)) Object.assign(st, sendDefaults(item, job), { formats: st.formats, cmp: undefined });
     const house = findHouse(st.houseId);
     if (st.cmp === undefined) loadCompare(item, job, key);
-    const ch = (key, ok) => `<label class="chip-radio ${ok ? '' : 'is-off'}"><input type="radio" name="send-ch-${key}" value="${key}" data-send-channel="${key}" ${st.channel === key ? 'checked' : ''} ${ok ? '' : 'disabled'}> ${esc(t(key === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'))}${ok ? '' : ` <span class="muted">${esc(t(key === 'email' ? 'houses.noEmail' : 'houses.noWhatsApp'))}</span>`}</label>`;
+    // (#379: the channel is `c`; `key` stays this item's or job's send state, read back by the change handler.)
+    const ch = (c, ok) => `<label class="chip-radio ${ok ? '' : 'is-off'}"><input type="radio" name="send-ch-${key}" value="${c}" data-send-channel="${key}" ${st.channel === c ? 'checked' : ''} ${ok ? '' : 'disabled'}> ${esc(t(c === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'))}${ok ? '' : ` <span class="muted">${esc(t(c === 'email' ? 'houses.noEmail' : 'houses.noWhatsApp'))}</span>`}</label>`;
     const emailOff = Boolean(house) && st.channel === 'email' && !housesData.email;
     // (#123 2.3: email not set up and no WhatsApp number for this place: the way out is its number, not Hostinger.)
     const noWay = emailOff && !(house && house.whatsapp);
@@ -2699,6 +2700,12 @@
     const list = STEP_KEYS.filter((k) => ok.has(k));
     return list.length ? list : STEP_KEYS;
   }
+  /** A new step's method (#369): one of the item's own, not used yet; embroidery first on cloth (print, then embroidery). */
+  function nextStepProcess(item, steps) {
+    const keys = stepKeysFor(item);
+    const used = (steps || []).map((x) => x.process);
+    return keys.includes('embroidery') && !used.includes('embroidery') ? 'embroidery' : keys.find((k) => !used.includes(k)) || keys[0];
+  }
   const stepWord = (process) => t(`fin.hp.m.${process}`);
   const partLetter = (id) => (POD.lang === 'ar' ? 'أبجدهوزحطي'['ABCDEFGHIJ'.indexOf(id)] || id : id);
   /** A quantity line's words: colour and size (or «الكمية» for an item without sizes). */
@@ -2812,7 +2819,9 @@
     const st = { steps: base.steps, parts: base.parts.map((pt) => lines.map((l) => (pt.lines.find((x) => x.key === l.key) || { qty: 0 }).qty)) };
     const half = () => { const n = st.parts.length; st.parts = st.parts.map((_, i) => lines.map((l) => Math.floor(l.all / n) + (i < l.all % n ? 1 : 0))); };
     if (mode === 'split' && st.parts.length === 1) { st.parts.push(lines.map(() => 0)); half(); }
-    if (mode === 'step') st.steps.push({ process: st.steps.some((x) => x.process === 'embroidery') ? 'dtf' : 'embroidery', sides: [(item.sides[0] || {}).id].filter(Boolean) });
+    // (#369 re-test: the card's «＋ ضيف مرحلة» picks as the editor's own button does: one of the item's methods, not used yet;
+    // embroidery only on cloth.)
+    if (mode === 'step') st.steps.push({ process: nextStepProcess(item, st.steps), sides: [(item.sides[0] || {}).id].filter(Boolean) });
     const dlg = document.createElement('dialog');
     dlg.className = 'ask-form plan-dlg';
     dlg.setAttribute('aria-labelledby', 'plan-dlg-h');
@@ -2877,10 +2886,7 @@
       if (b.dataset.peAddstep !== undefined) {
         // (#369: a new step starts with one of the item's own methods, one not used yet; embroidery only on cloth, as in
         // Management's example: print, then embroidery.)
-        const keys = stepKeysFor(item);
-        const used = st.steps.map((x) => x.process);
-        const next = keys.includes('embroidery') && !used.includes('embroidery') ? 'embroidery' : keys.find((k) => !used.includes(k)) || keys[0];
-        st.steps.push({ process: next, sides: [(sides[0] || {}).id].filter(Boolean) });
+        st.steps.push({ process: nextStepProcess(item, st.steps), sides: [(sides[0] || {}).id].filter(Boolean) });
         return draw();
       }
       if (b.dataset.peRmstep !== undefined) { st.steps.splice(Number(b.dataset.peRmstep), 1); return draw(); }

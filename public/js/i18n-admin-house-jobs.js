@@ -195,6 +195,8 @@ Object.assign(window.POD_STRINGS, {
   'hj.note.label': ['The note', 'الملاحظة'],
   'hj.note.ok': ['Save', 'احفظ'],
   'hj.note.empty': ['Write the note first.', 'اكتب الملاحظة الأول.'],
+  // (#377: a remake on the board: only what went back is counted, and the row says so.)
+  'hj.remake': ['Remake', 'إعادة'],
   'hj.bad.title': ['What is the problem?', 'إيه المشكلة؟'],
   'hj.bad.note': ['The job goes back to Production to be made again, with this reason.', 'الشغلانة هترجع للإنتاج تتعمل تاني، والسبب ده هيتسجل.'],
   // (#337 Part B, forced (Management, 5 Dec 2026): only with the pieces field; one piece keeps the notes above.)
