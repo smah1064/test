@@ -28,3 +28,10 @@ questions, do all ur recommended excepf 37. For workshops only friday doesnt cou
 - **45, yes:** amber turns red after one more working day with no answer, at 10 am.
 
 The drawing starts now (question 36: "the drawing after your answers").
+
+## 6 Dec 2026, 03:39 Cairo time: question 46
+
+Asked (question 46): "Shall I report today's hard-to-read WhatsApp button to the main chat as a small fault? I
+recommend yes." His words: **"46. Yes"**. So the fault goes to the main chat as its own small issue.
+
+**Sent on 6 Dec 2026, 03:40 Cairo time:** issue #366 for the main chat.

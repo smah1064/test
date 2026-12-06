@@ -16,6 +16,12 @@ W['by.workshop'] = ['', find(/^من الورشة$/)];
 W['by.team'] = ['', find(/^من الفريق$/)];
 const call = find(/بعد مكالمة/) || '';
 W['by.call'] = ['', call.split('،').pop().trim()];
+// 4.3 and 4.5: the chip «محتاجين الإدارة», the button «كلّمهم»; the word «محتاجاك» is the third word of the mail subject
+const one = (re) => { const m = re.exec(spec); return m ? m[1] : ''; };
+W['chip.mgmt'] = ['', one(/(محتاجين الإدارة)/)];
+W['alert.talk'] = ['', one(/«(كلّمهم)»/)];
+W['alert.needsYou'] = ['', ((W['mail.alert.subject.noAnswer'] || ['', ''])[1].split(' ')[2] || '').replace(':', '')];
+W['their.date'] = ['', one(/Their date \| «([^»{]+?) ?\{day\}»/)];
 const out = `// Written by wb-words-build.js from ux-spec.md: do not edit by hand.\nwindow.WB_WORDS = ${JSON.stringify(W, null, 1)};\n`;
 fs.writeFileSync(path.join(__dirname, 'wb-words.js'), out);
 console.log('wb-words.js:', Object.keys(W).length, 'keys');
