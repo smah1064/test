@@ -1349,7 +1349,7 @@ window.AdminFinance = (() => {
     const more = [was, j.note].filter(Boolean).join(SEP());
     return `<button type="button" class="na-row fin-jrow" data-fin="job" data-id="${esc(j.id)}" data-fin-job="${esc(j.id)}">
         <span class="fin-job-main"><span class="fin-job-head"><b>${esc(orderRef(j.orderNo))}</b> ${state}${tags ? ` ${tags}` : ''}</span>
-          <small>${what}${due ? ` · ${due}` : ''}</small>${more ? `<small class="fin-job-more"><bdi>${esc(more)}</bdi></small>` : ''}</span>
+          <small>${what}${due ? ` · ${due}` : ''}</small>${jobMade(j) ? `<small class="fin-job-made" data-fin-made>${esc(jobMade(j))}</small>` : ''}${more ? `<small class="fin-job-more"><bdi>${esc(more)}</bdi></small>` : ''}</span>
         <b class="fin-amt" data-fin-cost>${j.noPrice ? '—' : esc(money(j.amount))}</b>
       </button>`;
   }
