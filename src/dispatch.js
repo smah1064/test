@@ -35,7 +35,7 @@ const pick = (v, lang) => {
 
 // ---------- Signed download links ----------
 const b64 = (buf) => Buffer.from(buf).toString('base64url');
-function signLink(key, { designId, side, format, rows = null, days = LINK_DAYS, film = null }) {
+function signLink(key, { designId, side, format, rows = null, days = LINK_DAYS, film = null, pick = null }) {
   const exp = Math.floor(Date.now() / 1000) + days * 86400;
   // (A DTF film sent to a printer (#240): its own file, `F12`, not a design's.)
   if (film) {
@@ -43,7 +43,8 @@ function signLink(key, { designId, side, format, rows = null, days = LINK_DAYS, 
     return { token: `${fb}.${b64(crypto.createHmac('sha256', key).update(fb).digest()).slice(0, 32)}`, expires: new Date(exp * 1000).toISOString() };
   }
   // (`rows`: one part's names of a names list split between printers, #119: [from, to].)
-  const body = b64(JSON.stringify({ d: designId, s: side, f: format, e: exp, ...(rows ? { r: [rows.from, rows.to] } : {}) }));
+  // (`pick`: a remake's own file, #337 R2: the key of the ZIP of the remade photos only.)
+  const body = b64(JSON.stringify({ d: designId, s: side, f: format, e: exp, ...(rows ? { r: [rows.from, rows.to] } : {}), ...(pick ? { k: String(pick) } : {}) }));
   const sig = b64(crypto.createHmac('sha256', key).update(body).digest()).slice(0, 32);
   return { token: `${body}.${sig}`, expires: new Date(exp * 1000).toISOString() };
 }
@@ -62,7 +63,7 @@ function readLink(key, token) {
   if (!p || typeof p.e !== 'number' || p.e * 1000 < Date.now()) return null;
   if (typeof p.fl === 'string' && /^F\d{1,7}$/.test(p.fl)) return { film: p.fl };
   const rows = Array.isArray(p.r) && p.r.length === 2 && p.r.every((n) => Number.isInteger(n) && n >= 0) && p.r[0] < p.r[1] ? { from: p.r[0], to: p.r[1] } : null;
-  return { designId: String(p.d), side: String(p.s), format: String(p.f), ...(rows ? { rows } : {}) };
+  return { designId: String(p.d), side: String(p.s), format: String(p.f), ...(rows ? { rows } : {}), ...(typeof p.k === 'string' && /^[a-f0-9]{12}$/.test(p.k) ? { pick: p.k } : {}) };
 }
 
 // ---------- Printing houses ----------
@@ -126,6 +127,9 @@ const T = {
     // (#337 R3: a remake, only these pieces, why, and at whose cost.)
     redo: (list) => `🔁 Remake of a job made before, not a new order.${list ? ' Only these pieces:' : ''}`,
     redoWhy: (r) => `What was wrong: ${r}`, redoFree: 'At your cost, as agreed: no new charge.',
+    // (#337 R2: a names list or a photo set: only these names, or these photos.)
+    redoNames: (x) => `📋 Only these names are remade (${x.n} of ${x.of}): ${x.list.join(', ')}${x.more ? ` and ${x.more} more` : ''}.`,
+    redoPhotos: (x) => `📷 Only these photos are remade: ${x.list.map((p) => `${p.n} (${[p.size, p.copies > 1 ? `${p.copies} copies` : ''].filter(Boolean).join(', ')})`).join(', ')}.`,
     // (#286: one message for several pieces: the order said once, then each piece.)
     orderPieces: (o, n) => `*Order:* ${o} · ${n === 1 ? '1 piece' : `${n} pieces`}`,
     // (#286 S1: pieces of several orders in one message: the total first, then each order under its own line.)
@@ -148,6 +152,8 @@ const T = {
     stage: (x) => `🔁 المرحلة ${digits(x.n, 'ar')} من ${digits(x.of, 'ar')}: ${x.method}${x.part ? `، دفعة ${x.part}` : ''}.${x.n > 1 ? ' القطع جاية لكم معمولة من المرحلة اللي قبلها.' : ''}`,
     redo: (list) => `🔁 إعادة لشغلانة اتعملت قبل كده، مش طلب جديد.${list ? ' القطع دي بس:' : ''}`,
     redoWhy: (r) => `المشكلة: ${r}`, redoFree: 'على حسابكم زي ما اتفقنا: من غير حساب جديد.',
+    redoNames: (x) => `📋 الأسماء اللي تتعاد بس (${digits(x.n, 'ar')} من ${digits(x.of, 'ar')}): ${x.list.join('، ')}${x.more ? ` و${digits(x.more, 'ar')} كمان` : ''}.`,
+    redoPhotos: (x) => `📷 الصور اللي تتعاد بس: ${x.list.map((p) => `${digits(p.n, 'ar')} (${[p.size ? digits(p.size, 'ar') : '', p.copies > 1 ? arCopies(p.copies) : ''].filter(Boolean).join('، ')})`).join('، ')}.`,
     orderPieces: (o, n) => `*الطلب:* ${o}، ${arPieces(n)}`,
     ordersTotal: (p, m) => `*المجموع:* ${arPieces(p)} من ${m === 2 ? 'طلبين' : m <= 10 ? `${digits(m, 'ar')} طلبات` : `${digits(m, 'ar')} طلب`}`,
     pieceOf: (i, n, p) => `*القطعة ${digits(i, 'ar')} من ${digits(n, 'ar')}: ${p}*`,
@@ -210,6 +216,7 @@ const cm = (inches) => Math.round(inches * 2.54 * 10) / 10;
 /** Digits in the message language: Arabic-Indic in Arabic, Latin in English. */
 const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 /** «قطعة واحدة» «قطعتين» «٣ قطع» … «١١ قطعة». */
+const arCopies = (n) => (n === 1 ? 'نسخة واحدة' : n === 2 ? 'نسختين' : n <= 10 ? `${digits(n, 'ar')} نسخ` : `${digits(n, 'ar')} نسخة`);
 const arPieces = (n) => (n === 1 ? 'قطعة واحدة' : n === 2 ? 'قطعتين' : n <= 10 ? `${digits(n, 'ar')} قطع` : `${digits(n, 'ar')} قطعة`);
 const digits = (v, lang) => (lang === 'ar' ? String(v).replace(/\d/g, (d) => ARABIC_DIGITS[d]).replace(/(\S)\.(\S)/g, '$1٫$2') : String(v));
 /** A count with its thousands mark: «١٠٬٠٠٠» / "10,000" (QA #149: the printer read «١٠٠٠٠ نسخة»). */
@@ -409,7 +416,8 @@ function remakeLines(item, house, lang) {
   if (!r) return { head: null, why: null, free: null };
   const t = T[lang];
   const free = r.pays !== 'us' && (!r.houseId || !house || r.houseId === house.id);
-  return { head: t.redo(r.list), why: r.why ? t.redoWhy(r.why) : null, free: free ? t.redoFree : null };
+  const ticks = r.names ? t.redoNames(r.names) : r.photos && r.photos.length ? t.redoPhotos({ list: r.photos }) : null;
+  return { head: t.redo(r.list && !ticks), ticks, why: r.why ? t.redoWhy(r.why) : null, free: free ? t.redoFree : null };
 }
 function whatsappText({ house, order, item, design, files, note, lang, expires, due, stage }) {
   const t = T[lang];
@@ -426,6 +434,7 @@ function whatsappText({ house, order, item, design, files, note, lang, expires, 
     ...(stage ? [`*${t.stage(stage)}*`, ...(stage.names ? [`*${t.names(stage.names)}*`] : []), ''] : []),
     ...(rm.head ? [`*${rm.head}*`] : []),
     ...jobLines(order, item, design, lang).map(([k, v]) => `*${k}:* ${v}`),
+    ...(rm.ticks ? [`*${rm.ticks}*`] : []),
     ...(rm.why ? [rm.why] : []),
     ...(rm.free ? [`*${rm.free}*`] : []),
     ...(note ? ['', `*${t.note}:* ${note}`] : []),
@@ -457,7 +466,7 @@ function whatsappTextMany({ house, order, pieces, note, lang, expires, due, need
     ...(p.stage ? [`${t.stage(p.stage)}`, ...(p.stage.names ? [t.names(p.stage.names)] : [])] : []),
     ...((rm) => (rm.head ? [`*${rm.head}*`] : []))(remakeLines(p.item, house, lang)), // (#337 R3: inside its own piece)
     ...jobLines(orderOf(p), p.item, p.design, lang).filter(([k]) => k !== t.order && k !== t.product).map(([k, v]) => `*${k}:* ${v}`),
-    ...((rm) => [...(rm.why ? [rm.why] : []), ...(rm.free ? [`*${rm.free}*`] : [])])(remakeLines(p.item, house, lang)),
+    ...((rm) => [...(rm.ticks ? [`*${rm.ticks}*`] : []), ...(rm.why ? [rm.why] : []), ...(rm.free ? [`*${rm.free}*`] : [])])(remakeLines(p.item, house, lang)),
     `*${t.files}:*`,
     ...p.files.map((f) => `• ${f.label}: ${f.url}`),
     '',
@@ -518,7 +527,7 @@ ${stage ? `<p style="font-weight:700">${esc(t.stage(stage))}</p>` : ''}
 ${stage && stage.names ? `<p style="font-weight:700">${esc(t.names(stage.names))}</p>` : ''}
 ${rmE.head ? `<p style="font-weight:700">${esc(rmE.head)}</p>` : ''}
 <table style="border-collapse:collapse;margin:8px 0 14px">${rows}</table>
-${rmE.why ? `<p>${esc(rmE.why)}</p>` : ''}${rmE.free ? `<p style="font-weight:700">${esc(rmE.free)}</p>` : ''}
+${rmE.ticks ? `<p style="font-weight:700">${esc(rmE.ticks)}</p>` : ''}${rmE.why ? `<p>${esc(rmE.why)}</p>` : ''}${rmE.free ? `<p style="font-weight:700">${esc(rmE.free)}</p>` : ''}
 ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
 <p style="margin-bottom:4px"><strong>${esc(t.files)}</strong>${attached ? ` (${esc(t.attached)})` : ''}:</p><ul style="margin-top:0">${list}</ul>
 <p style="color:#666;font-size:13px">${esc(t.expires(dayText(expires.slice(0, 10), lang)))}</p><p>${esc(t.thanks)}</p></div>`;
@@ -530,7 +539,7 @@ ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
     ...(stage ? [t.stage(stage), ...(stage.names ? [t.names(stage.names)] : []), ''] : []),
     ...(rmE.head ? [rmE.head] : []),
     ...jobLines(order, item, design, lang).map(([k, v]) => `${k}: ${v}`),
-    ...(rmE.why ? [rmE.why] : []), ...(rmE.free ? [rmE.free] : []),
+    ...(rmE.ticks ? [rmE.ticks] : []), ...(rmE.why ? [rmE.why] : []), ...(rmE.free ? [rmE.free] : []),
     ...(note ? ['', `${t.note}: ${note}`] : []),
     '', `${t.files}${attached ? ` (${t.attached})` : ''}:`,
     ...files.map((f) => `- ${f.label}: ${f.url}`),
