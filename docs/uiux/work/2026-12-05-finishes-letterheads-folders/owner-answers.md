@@ -30,3 +30,7 @@ files are written and checked, I'll ask you 'send it?' before anything goes to t
 **"Send it when finished and checked"**. So the build files go on #340 once written and checked, without asking
 again: the editor's file addressed to the «editor» chat, the others to the main chat. This OK covers the
 finishes' build files only.
+
+**Question 35, sent on 6 Dec 2026, 02:49 Cairo time:** the DPI badge over the size label is reproduced on today's code
+alone (`docs/uiux/work/2026-12-06-editor-dpi-badge/notes.md`) and filed for the «editor» chat as #361. The «حافة»
+tag is the switched-off raised-gloss code (#306): it goes in the editor's build file, not in the fault.
