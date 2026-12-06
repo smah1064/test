@@ -54,6 +54,8 @@ const stand = async (p) => {
       st.innerHTML = `<div class="strip-scroll strip-dots">${PALETTE.map((c) => `<button type="button" class="pal${c === ink ? ' active' : ''}" data-pal="fill" data-c="${c}" style="background:${c}" aria-label="${c}" aria-pressed="${c === ink}"></button>`).join('')}<button type="button" class="strip-more" data-el="more-colours" aria-label="${W('el.moreColours')}">${plus}</button></div>`
         + `<ul class="check-list" role="status"><li class="warn"><span>⚠</span><span>${W('qr.check.faintWarn')}</span></li></ul>`;
       document.getElementById('stage-hint').hidden = true;
+      // one warning exists, so today's chip says so (today's wording and look: ⚠ + check.issues, class warn)
+      const chip = document.getElementById('check-chip'); chip.className = 'check-chip warn'; chip.innerHTML = `⚠ <span>${W('check.issues', { n: '١' })}</span>`;
       const cur = st.querySelector('.pal.active'); if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
       QBE.C().requestRenderAll();
     }, [PALETTE, '#1c7ed6']);
@@ -75,7 +77,7 @@ const stand = async (p) => {
     await p.click('#check-chip'); await p.waitForTimeout(800);
     await p.evaluate(() => {
       const { W } = QBE, E = QBE.E();
-      const chip = document.getElementById('check-chip'); chip.className = 'check-chip bad'; chip.innerHTML = `⚠ <span>${W('check.issues').replace('{n}', '٣')}</span>`;
+      const chip = document.getElementById('check-chip'); chip.className = 'check-chip bad'; chip.innerHTML = `⚠ <span>${W('check.issues', { n: '٣' })}</span>`;
       const row = (c, i, t) => `<li class="${c}"><span>${i}</span><span>${t}</span></li>`;
       document.getElementById('check-list').innerHTML = row('error', '⛔', W('qr.check.fold')) + row('error', '⛔', W('qr.check.faint')) + row('warn', '⚠', W('check.safe', { name: W('qr.layer') }));
       const lg = document.getElementById('check-legend'); lg.insertAdjacentHTML('beforeend', `<li><i class="lg lg-clear"></i>${W('qr.check.clear')}</li>`);
@@ -89,14 +91,15 @@ const stand = async (p) => {
     await p.click('#preview-open'); await p.waitForTimeout(2500);
     await p.evaluate(() => {
       const { W, line, ESC } = QBE, D = QBDATA;
-      const body = document.getElementById('pv-body');
-      body.style.cssText = 'display:flex;flex-direction:column;align-items:center;overflow:auto;place-items:unset;justify-content:flex-start';
-      const cv = body.querySelector('.pv-canvas'); cv.style.cssText = 'position:static;inset:auto;height:300px;width:auto;max-width:100%;flex:none;transform:none;margin:0 auto'; const z = body.querySelector('.pv-zoom-btn'); if (z) z.hidden = true;
+      const body = document.getElementById('pv-body'), box = document.querySelector('#pv .pv-box'), modal = document.getElementById('pv');
+      // today's window keeps its order: picture, then its hint and «حفظ الصورة» row; the code cards come after that row. The box grows with them (no empty block).
+      modal.style.alignItems = 'start'; box.style.cssText = 'height:auto;max-height:none;overflow:visible'; body.style.cssText += ';flex:none;height:440px';
       const code = (txt, label) => QBQR.svg(txt, { px: (QBQR.matrix(txt).n + 8) * 6, label });   // 6 px a square: whole pixels
       const open = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
       const card = (title, txt, lineHtml, btn) => `<section class="qb-card" aria-label="${ESC(title)}"><h4>${ESC(title)}</h4><div class="qb-code">${code(txt, W('qr.aria', { line: '' }))}</div><p class="qb-line">${lineHtml}</p><p>${ESC(W('qr.try'))}</p>${btn ? `<a class="btn" href="${ESC(D.menu.link)}" target="_blank" rel="noopener noreferrer">${open}<span>${ESC(W('qr.tryOpen'))}</span></a>` : ''}</section>`;
-      body.insertAdjacentHTML('beforeend', `<div class="qb-pv-codes">${card(W('qr.type.link'), D.menu.text, line('qr.opens.link', { link: D.menu.link }), true)}${card(W('qr.type.wifi'), D.wifi.text, line('qr.opens.wifi', { name: D.wifi.name }), false)}</div>`);
+      box.insertAdjacentHTML('beforeend', `<div class="qb-pv-codes">${card(W('qr.type.link'), D.menu.text, line('qr.opens.link', { link: D.menu.link }), true)}${card(W('qr.type.wifi'), D.wifi.text, line('qr.opens.wifi', { name: D.wifi.name }), false)}</div>`);
     });
+    await p.waitForTimeout(500); for (let i = 0; i < 2; i++) { const h = await p.evaluate(() => Math.ceil(document.querySelector('#pv .pv-box').getBoundingClientRect().height)); await p.setViewportSize({ width: 360, height: h }); await p.waitForTimeout(400); }
     await L.save(p, 'qb-s11-ar-360', { scope: '.qb-pv-codes' }); console.log('s11', p.errors);
   }
   if (run('s12a') || run('s12b')) { // the responsibility tick at «أضف إلى السلة»
