@@ -972,6 +972,40 @@ window.POD_STRINGS = {
   'finish.side.sheet': ['sheet', 'الورقة'], // ed:
   'finish.words': ['Finishes', 'التشطيبات'], // ed:
   'panel.packs': ['Quantity', 'الكمية'], // ed: #340 F4: the label over the packs of a product sold in packs (it said «المقاس» / "Size")
+  // #340 F5 (Part 14 of the build file; Management's approval, 6 Dec 2026): choosing a finish and a foil colour, paper, lamination, limit.  // ed:
+  'finish.added': ['{finish}: +{price} {for}.', '{finish}: +{price} {for}.'], // ed:
+  'finish.back': ['Finishes', 'التشطيبات'], // ed:
+  'finish.back.aria': ['Back to the finishes', 'ارجع للتشطيبات'], // ed:
+  'finish.changePaper': ['Change the paper', 'غيّر الورق'], // ed:
+  'finish.foilNote': ['Foil takes the place of the print colour on this part.', 'الفويل بياخد مكان لون الطباعة على الجزء ده.'], // ed:
+  'finish.for.folders': ['for {n} folders', 'لـ {n} فولدر'], // ed:
+  'finish.for.sheets': ['for {n} sheets', 'لـ {n} ورقة'], // ed:
+  'finish.gone': ['No {finish} on your design now: −{price}.', 'مفيش {finish} في تصميمك دلوقتي: −{price}.'], // ed:
+  'finish.inUse': ['In use, no extra cost', 'مستخدم، من غير زيادة'], // ed:
+  'finish.inUse.short': ['In use', 'مستخدم'], // ed:
+  'finish.lamChanged': ['We changed the lamination to matte for {finish}.', 'خلّينا السلوفان مط عشان {finish}.'], // ed:
+  'finish.logoFoil': ['The whole logo becomes foil in one colour.', 'اللوجو كله هيبقى فويل بلون واحد.'], // ed:
+  'finish.max.few': ['One design takes up to {n} finishes. Each foil colour counts as one.', 'التصميم الواحد بياخد لحد {n} تشطيبات. كل لون فويل بيتحسب تشطيب.'], // ed:
+  'finish.max.many': ['One design takes up to {n} finishes. Each foil colour counts as one.', 'التصميم الواحد بياخد لحد {n} تشطيب. كل لون فويل بيتحسب تشطيب.'], // ed:
+  'finish.notWith': ['{finish} doesn\'t work with {paper}.', '{finish} مش مع {paper}.'], // ed:
+  'finish.paperAsk.body.many': ['{list} don\'t work with {paper}. They leave your design if you change.', '{list} مش مع {paper}. هيتشالوا من تصميمك لو غيّرت.'], // ed:
+  'finish.paperAsk.body.one': ['{finish} doesn\'t work with {paper}. It leaves your design if you change.', '{finish} مش مع {paper}. هيتشال من تصميمك لو غيّرت.'], // ed:
+  'finish.paperAsk.no': ['Keep {paper}', 'خلّيه {paper}'], // ed:
+  'finish.paperAsk.title': ['Change to {paper}?', 'تغيّر الورق لـ {paper}؟'], // ed:
+  'finish.paperAsk.yes': ['Change the paper anyway', 'غيّر الورق برضه'], // ed:
+  'finish.photo': ['Photos can\'t take a finish. Use a logo with a transparent background, or a shape.', 'الصور مش بتاخد تشطيبات. استخدم لوجو بخلفية شفافة أو شكل.'], // ed:
+  'finish.pick': ['Finish for {name}', 'تشطيب {name}'], // ed:
+  'finish.tag.max': ['Limit reached', 'وصلت للحد'], // ed:
+  'finish.tag.not': ['Not with {finish}', 'مش مع {finish}'], // ed:
+  'finish.tag.paper.cream': ['Not on cream', 'مش على كريمي'], // ed:
+  'finish.tag.paper.gloss': ['Not on glossy', 'مش على لامع'], // ed:
+  'finish.tag.paper.kraft': ['Not on kraft', 'مش على كرافت'], // ed:
+  'finish.tag.paper.matte': ['Not on matte', 'مش على مطفي'], // ed:
+  'finish.tag.paper.white': ['Not on white', 'مش على أبيض'], // ed:
+  'foil.colour': ['Foil colour', 'لون الفويل'], // ed:
+  'foil.pick': ['Pick a foil colour to apply it.', 'اختار لون الفويل عشان يتحط.'], // ed:
+  'foil.tickNote': ['A ticked colour is already in use: no extra cost.', 'اللون اللي عليه صح مستخدم قبل كده: من غير زيادة.'], // ed:
+  'foil.title': ['{finish}: +{price} per colour', '{finish}: +{price} للّون'], // ed:
   'words.title': ['Colour single words', 'تلوين كلمة بمفردها'],
   'words.hint': ['Tap a word, then pick its colour.', 'اضغط على كلمة، وبعدين اختار لونها.'],
   'words.colour': ['Word colour', 'لون الكلمة'],
