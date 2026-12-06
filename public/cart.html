@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="/css/quantities.css">
   <link rel="stylesheet" href="/css/proof.css">
   <link rel="stylesheet" href="/css/more-products.css">
+  <link rel="stylesheet" href="/css/finish-list.css"><!-- #340: an item's finishes under it -->
   <style>
     /* A long name list never widens the page: the proof keeps to its column, long cells wrap. */
     .cart-entry, .cart-proof, .cart-proof-inner > *, .proof > *, .proof-names { min-width: 0; }
@@ -283,6 +284,11 @@
             <button type="button" class="link-btn proof-ok-more" id="proof-ok-more" aria-expanded="false" aria-controls="proof-ok-note" data-i18n="checkout.proofOkMore"></button>
           </div>
           <div class="proof-ok-note" id="proof-ok-note" hidden></div>
+          <!-- #340 (part 6 of the approved build file): a design with finishes takes a second tick, where each finish goes and its colour. -->
+          <p class="nudge-note" id="fin-ok-nudge" role="alert" hidden><strong data-i18n="fin.p.needOk"></strong></p>
+          <div class="proof-ok-line" id="fin-ok" hidden>
+            <label class="approve-check" for="fin-ok-box"><input type="checkbox" id="fin-ok-box"><span data-i18n="fin.p.ok"></span></label>
+          </div>
           <!-- QA #101: a kids' book with the AI drawing is drawn in full after the order and sent back to approve. -->
           <p class="muted small" id="proof-ok-book" style="margin:0;line-height:1.5" data-i18n="book.afterOrder" hidden></p>
         </div>
@@ -308,7 +314,9 @@
   <script src="/js/i18n-cart.js"></script>
   <script src="/js/i18n-more-products.js"></script>
   <script src="/js/i18n-gloss.js"></script><!-- ed: raised gloss (#306): the gloss words, after the other i18n files -->
+  <script src="/js/i18n-finish.js"></script><!-- #340: the finishes' words (cart, order page, proof, invoice) -->
   <script src="/js/common.js"></script>
+  <script src="/js/finish-list.js"></script><!-- #340: an item's finishes, folded past three -->
   <script src="/js/site-search.js"></script>
   <!-- «التسويق»: the visitor counter, the order's source, the consent message (docs/marketing/README.md) -->
   <script src="/js/i18n-marketing.js"></script>
@@ -525,10 +533,12 @@
         // (Embroidery is not printing: an embroidered side says so, «التطريز:», and print with embroidery «الطباعة والتطريز:».
         // From the proof's sides when it is here, else the side itself: #159.)
         const embSide = (s) => Boolean(s && (s.process === 'embroidery' || /embroider|تطريز/i.test(typeof s === 'object' ? JSON.stringify(s.name || '') : String(s))));
-        const sideList = (pr && pr.state === 'ok' && pr.proof && Array.isArray(pr.proof.sides) && pr.proof.sides.length ? pr.proof.sides.map((s) => ({ ...s, process: pr.proof.method === 'embroidery' && !s.process ? 'embroidery' : s.process })) : item.sides || []).filter(Boolean);
+        const sideList = (pr && pr.state === 'ok' && pr.proof && Array.isArray(pr.proof.sides) && pr.proof.sides.length ? pr.proof.sides.map((s) => ({ ...s, process: pr.proof.method === 'embroidery' && !s.process ? 'embroidery' : s.process })) : printedSides(item)).filter(Boolean);
         const embN = sideList.filter(embSide).length;
         const lineKey = embN && embN === sideList.length ? 'cart.embroidered' : embN ? 'cart.printedEmb' : 'cart.printed';
-        const printed = esc(POD.tMade(lineKey, { sides: POD.sidesText(item.sides) }, Boolean(shop && POD.isMade(shop.products.find((p) => p.id === item.productId)))) + (how ? SEP() + how : ''));
+        // (#340, part 8: a folder on the real black card is made, not printed: its grey line is paper and pack only, no
+        // «الطباعة: …» and no sides.)
+        const printed = blackCard(item) ? '' : esc(POD.tMade(lineKey, { sides: POD.sidesText(printedSides(item)) }, Boolean(shop && POD.isMade(shop.products.find((p) => p.id === item.productId)))) + (how ? SEP() + how : ''));
         // Packs (100 cards × 2 + 1000 cards): the copies, never "3 pieces" (QA 25 Nov).
         const copies = !isNames && pieces > 1 ? POD.packCopies(lines) : null;
         const badge = names > 1 ? `<span class="cart-copies">${esc(t(names % 100 >= 3 && names % 100 <= 10 ? 'cart.copies.few' : 'cart.copies', { n: POD.num(names) }))}</span>`
@@ -537,7 +547,55 @@
         if (lines.length > 1) return `${badge}${qtyBreakdown(lines)}${printed}`;
         const color = one && one.color ? one.color.name : item.colorName;
         const size = one && one.size ? one.size.label : item.sizeLabel;
-        return `${esc(tr(color))}${SEP()}${esc(tr(size))}${badge ? SEP() + badge : ''}<br>${printed}`;
+        return `${esc(tr(color))}${SEP()}${esc(tr(size))}${badge ? SEP() + badge : ''}${printed ? `<br>${printed}` : ''}`;
+      }
+      // ---------- #340: finishes on letterheads and folders (Management's approved pictures, 6 Dec 2026) ----------
+      /** The item's finishes as the shop priced them ([{ pass, name, price }]): kept with the item, else from its proof. */
+      function finishesOf(item) {
+        if (item && Array.isArray(item.finishes) && item.finishes.length) return item.finishes;
+        const proof = item && proofOf(item.designId);
+        const seen = new Map();
+        for (const sd of (proof && proof.sides) || []) for (const f of sd.finishes || []) if (f && f.pass && !seen.has(f.pass)) seen.set(f.pass, { pass: f.pass, name: f.name });
+        return [...seen.values()];
+      }
+      const hasFinishes = (item) => finishesOf(item).length > 0;
+      /** The item's printed sides: its finish layers («لمعة مسطّحة (الأمام)», as the editor keeps the design's sides) are
+       *  shown in the finishes block, not in «الطباعة: …». */
+      function printedSides(item) {
+        const sides = (item && item.sides) || [];
+        const fins = finishesOf(item).map((f) => f.name || {}).filter((n) => typeof n === 'object');
+        if (!fins.length) return sides;
+        const isFin = (s) => fins.some((n) => ['en', 'ar'].some((l) => n[l] && String(s && typeof s === 'object' ? s[l] || '' : s || '').startsWith(`${n[l]} (`)));
+        return sides.filter((s) => !isFin(s));
+      }
+      /** A folder on the real black card (its colour, a pack line's colour, or its proof's): made, not printed. */
+      function blackCard(item) {
+        if (!item) return false;
+        const proof = proofOf(item.designId);
+        const ids = [item.color && item.color.id, item.colorId, proof && proof.color && proof.color.id, ...qtyLines(item).map((l) => l.color && l.color.id)];
+        return ids.includes('blackcard');
+      }
+      /** «التشطيبات» under the item: one line each with its price, folded past three. */
+      const finBlock = (item) => (window.POD_FINISH_LIST ? POD_FINISH_LIST.html(finishesOf(item), { price: true, fold: true, key: 'c-' + item.designId }) : '');
+      // The folds the customer opened stay open when the items are drawn again (a price check, a tick…), and the
+      // button keeps the focus (finish-list.js toggles it first: its click listener came before this one).
+      const finOpen = new Set();
+      document.addEventListener('click', (e) => {
+        const b = e.target && e.target.closest ? e.target.closest('[data-fin-more]') : null;
+        const k = b && b.getAttribute('aria-controls');
+        if (!k) return;
+        if (b.getAttribute('aria-expanded') === 'true') finOpen.add(k); else finOpen.delete(k);
+      });
+      function reopenFins(root, focusKey) {
+        root.querySelectorAll('[data-fin-more]').forEach((b) => {
+          const k = b.getAttribute('aria-controls');
+          if (finOpen.has(k) && b.getAttribute('aria-expanded') !== 'true') {
+            b.closest('[data-fin-list]').querySelectorAll('[data-fin-extra]').forEach((li) => { li.hidden = false; });
+            b.setAttribute('aria-expanded', 'true');
+            b.textContent = b.dataset.fewer;
+          }
+          if (focusKey && k === focusKey) b.focus({ preventScroll: true });
+        });
       }
       /** The price for all pieces; with one price per piece, that price under it. */
       function itemPrice(item) {
@@ -561,7 +619,7 @@
       const APPROVALS_KEY = 'pod-proof-ok';
       try {
         const saved = JSON.parse(sessionStorage.getItem(APPROVALS_KEY) || '{}');
-        for (const [id, a] of Object.entries(saved)) if (a && a.hash) approvals.set(id, { hash: a.hash, ok: Boolean(a.ok), sample: Boolean(a.sample) });
+        for (const [id, a] of Object.entries(saved)) if (a && a.hash) approvals.set(id, { hash: a.hash, ok: Boolean(a.ok), sample: Boolean(a.sample), fin: Boolean(a.fin) });
       } catch (e) { /* nothing remembered */ }
       const saveApprovals = () => {
         try { sessionStorage.setItem(APPROVALS_KEY, JSON.stringify(Object.fromEntries(approvals))); } catch (e) { /* private mode */ }
@@ -708,7 +766,8 @@
         const pf = proof.preflight || {};
         const check = ['warn', 'fail'].includes(pf.status) || Boolean(proof.review && proof.review.needed);
         // (An engraved, laser-cut or CNC piece is made, not printed: «جاهز للتنفيذ», as its editor says. QA #99, L-4a.)
-        const made = proof.process || '';
+        // (#340: a folder on the black card too: POD.isMade reads the proof's colour.)
+        const made = POD.isMade(proof);
         const st = changed.has(id) ? ['warn', `⚠ ${t('cart.proofLine.changed')}`] : check ? ['warn', `⚠ ${POD.tMade('cart.proofLine.check', null, made)}`] : ['ok', `✓ ${isReady(id) ? t('proof.readyDesign') : POD.tMade('proof.st.pass', null, made)}`];
         return `<div class="proof-line"><span class="proof-line-st ${st[0]}" id="proof-h-${i}">${esc(st[1])}</span><span class="proof-line-sep" aria-hidden="true">·</span><button class="link-btn proof-toggle proof-more" type="button" id="tog-${i}" data-proof-toggle="${esc(id)}" aria-expanded="false">${esc(t('cart.proofDetails'))}</button></div>
           ${changedNote}${check ? PODProof.checksHtml(proof) : ''}${sampleBox}`;
@@ -736,7 +795,7 @@
           // itself is one short line next to "Place order" (owner, 26 Nov), with the colours note behind "Details".
           const sampleBox = PODProof.pieces(proof) > 1 && !photos ? `
               <div class="approve-box sample-box">
-                <label class="approve-check sample" for="sample-${i}"><input type="checkbox" id="sample-${i}" data-sample="${esc(id)}"${sample ? ' checked' : ''}><span>${esc(POD.tMade('proof.sample', null, proof.process || ''))}</span></label>
+                <label class="approve-check sample" for="sample-${i}"><input type="checkbox" id="sample-${i}" data-sample="${esc(id)}"${sample ? ' checked' : ''}><span>${esc(POD.tMade('proof.sample', null, POD.isMade(proof)))}</span></label>
                 ${sampleBy ? `<p class="sample-date" role="status">${esc(t('cart.sampleDate', { date: POD.day(sampleBy) }))}</p>` : ''}
               </div>` : '';
           const changedNote = changed.has(id) ? `<p class="approve-changed" role="alert">${esc(t('proof.changed'))}</p>` : '';
@@ -766,11 +825,30 @@
         // A photo set's line shows its sizes once the proof (with every photo) is here.
         const meta = [...document.querySelectorAll('[data-meta-for]')].find((el) => el.dataset.metaFor === id);
         if (meta) meta.innerHTML = itemMeta(cart[i]);
+        // (#340: an item kept from before its finishes were stored with it gets them from its proof; drawn only when new.)
+        const fin = [...document.querySelectorAll('[data-fin-for]')].find((el) => el.dataset.finFor === id);
+        if (fin && !fin.querySelector('[data-fin-list]') && hasFinishes(cart[i])) fin.innerHTML = finBlock(cart[i]);
         if (focused && document.getElementById(focused)) document.getElementById(focused).focus({ preventScroll: true });
       }
       /** The items whose proof is here and is the customer's own (not a ready design): the ones the tick approves. */
       // (Plain items, kind 'blank', have nothing printed to approve.)
       const ownLoaded = (cart) => cart.filter((it) => it.kind !== 'blank' && !blocked.has(it.designId) && proofOf(it.designId) && !isReady(it.designId));
+      /** #340: the customer's own designs with finishes (the second tick approves where each finish goes and its colour). */
+      const finOwn = (cart) => ownLoaded(cart).filter(hasFinishes);
+      /** Its finishes approved with the second tick, against its current proof. */
+      const finApproved = (id) => { const proof = proofOf(id); const a = approvals.get(id); return Boolean(proof && a && a.fin && a.hash === proof.proofHash); };
+      /** The chosen items whose finishes still wait for the second tick. */
+      const finMissing = () => finOwn(chosen()).filter((it) => !finApproved(it.designId));
+      // "Place order" pressed with the second tick empty.
+      let finNudged = false;
+      function nudgeFin() {
+        finNudged = true;
+        updateApproval();
+        const box = document.getElementById('proof-ok');
+        if (box.hidden) return;
+        box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.getElementById('fin-ok-box').focus({ preventScroll: true });
+      }
       /** The order is placed only once every item's current proof is approved: ready designs as they are, the customer's
           own with the one tick next to "Place order" ("Place order" always looks ready: pressed too early, it points to
           the tick). It is truly disabled only while an order is being placed. */
@@ -808,6 +886,14 @@
         document.getElementById('proof-ok').classList.toggle('nudge', nudged);
         document.getElementById('proof-ok-nudge').hidden = !nudged;
         document.getElementById('proof-ok-changed').hidden = !own.some((it) => changed.has(it.designId));
+        // (#340: the second tick, for the designs with finishes.)
+        const fins = finOwn(cart);
+        const finAll = fins.length > 0 && fins.every((it) => finApproved(it.designId));
+        if (finAll || !fins.length) finNudged = false;
+        document.getElementById('fin-ok').hidden = !fins.length;
+        document.getElementById('fin-ok-box').checked = finAll;
+        document.getElementById('fin-ok-nudge').hidden = !finNudged;
+        if (finNudged && !nudged) document.getElementById('proof-ok').classList.add('nudge');
         learnAiBooks(own);
         document.getElementById('proof-ok-book').hidden = !own.some((it) => aiBooks.get(it.designId) === true);
         // "Details": the colours on screen and on paper (photo prints: on photo paper; kids books: no editor view).
@@ -1163,7 +1249,8 @@
       function setMenu(id, { focus = false } = {}) {
         const was = openMenu;
         openMenu = id;
-        document.querySelectorAll('[data-more]').forEach((b) => {
+        // (Not a finishes fold's button: finish-list.js keeps its words in data-more too, #340.)
+        document.querySelectorAll('[data-more]:not([data-fin-more])').forEach((b) => {
           const on = b.dataset.more === id;
           b.setAttribute('aria-expanded', String(on));
           const menu = document.getElementById(b.getAttribute('aria-controls'));
@@ -1424,6 +1511,7 @@
         pruneOff(cart);
         const picked = chosenIn(cart);
         const focused = document.activeElement && document.activeElement.closest && document.activeElement.closest('#items') ? document.activeElement.id : null;
+        const finFocus = document.activeElement && document.activeElement.matches && document.activeElement.matches('#items [data-fin-more]') ? document.activeElement.getAttribute('aria-controls') : null;
         document.getElementById('empty').hidden = cart.length > 0;
         // The note about editing quantities and duplicating designs doesn't apply to photo sets or kids books
         // (QA 26 Nov), nor does the editor's "Print colours" view (the books' proofs leave it out).
@@ -1448,6 +1536,7 @@
             <div>
               <div class="item-head"><h3>${esc(tr(item.productName))}${blocked.has(item.designId) ? ` <span class="saved-state blocked">${esc(t((outOfShop.get(item.designId) || {}).retired ? 'cart.blockedRetired' : 'cart.blocked'))}</span>` : ''}</h3><div class="price">${itemPrice(item)}</div></div>
               <div class="meta" data-meta-for="${esc(item.designId)}">${itemMeta(item)}</div>
+              <div class="cart-fin" data-fin-for="${esc(item.designId)}">${finBlock(item)}</div>
               ${isOn(item.designId) ? '' : `<p class="sel-off-note">${esc(t('cartSel.off'))}</p>`}
               ${qtyBox(item, i)}
               ${blocked.has(item.designId) ? `<div class="cart-unavail" role="alert"><strong>${esc(blocked.get(item.designId))}</strong> ${(outOfShop.get(item.designId) || {}).similar
@@ -1463,6 +1552,7 @@
         // The items added together on more products: one line over them, and the suggestions under one just added.
         if (window.POD_MORE) window.POD_MORE.decorate(cart);
         if (focused && document.getElementById(focused)) document.getElementById(focused).focus();
+        reopenFins(document.getElementById('items'), finFocus);
         for (const item of cart) if (!proofs.has(item.designId) && !blocked.has(item.designId)) loadProof(item.designId);
         updateApproval();
         // Only what can be ordered counts, as in the shop's own sums: an item it can't make now (the shop's
@@ -1692,6 +1782,12 @@
           // Newer servers may also send the pieces; they are the ones that will be ordered.
           if (Array.isArray(q.quantities) && JSON.stringify(q.quantities) !== JSON.stringify(item.quantities || null)) { item.quantities = q.quantities; synced = true; }
           if (q.copies != null && (q.copies || 1) !== (item.copies || 1)) { item.copies = q.copies; synced = true; }
+          // (#340: the finishes as the shop prices them now, kept with the item: the block comes with it next time.
+          // An item the shop can't make now keeps what it had.)
+          if (!q.unavailable && JSON.stringify(q.finishes || null) !== JSON.stringify(item.finishes || null)) {
+            if (q.finishes) item.finishes = q.finishes; else delete item.finishes;
+            synced = true;
+          }
           if (q.count) counts.set(item.designId, q.count); else counts.delete(item.designId);
           return true;
         });
@@ -1767,6 +1863,12 @@
         // ("This design changed" goes from the items once the new proofs are approved.)
         for (const it of seen) paintProof(it.designId);
       });
+      // #340: the second tick: where each finish goes and its colour, for every one of the customer's designs with finishes.
+      document.getElementById('fin-ok-box').addEventListener('change', (e) => {
+        for (const it of finOwn(POD.getCart())) setApproval(it.designId, 'fin', e.target.checked);
+        saveApprovals();
+        updateApproval();
+      });
       // "Details": the note about colours on screen and on paper.
       document.getElementById('proof-ok-more').addEventListener('click', (e) => {
         const note = document.getElementById('proof-ok-note');
@@ -1778,7 +1880,7 @@
         if (e.target.closest('[data-next-blocked]')) goToBlocked();
       });
       document.getElementById('items').addEventListener('click', (e) => {
-        const more = e.target.closest('[data-more]');
+        const more = e.target.closest('[data-more]:not([data-fin-more])');
         if (more) {
           setMenu(openMenu === more.dataset.more ? null : more.dataset.more, { focus: e.detail === 0 });
           return;
@@ -1954,6 +2056,7 @@
           return POD.toast(blocked.get(blockedIn(chosen())[0].designId), 'error');
         }
         if (!chosen().every((it) => isApproved(it.designId))) return nudgeProof();
+        if (finMissing().length) return nudgeFin();
         if (!sizesConfirmed()) {
           sizeNudged = true;
           updateApproval();
@@ -1998,7 +2101,7 @@
           // Each item's approval, against the exact proof the customer saw (and whether they want a sample first).
           const approvalsBody = Object.fromEntries(cartNow.map((it) => {
             const a = approvals.get(it.designId);
-            return [it.designId, { proofHash: proofOf(it.designId).proofHash, ...(a && a.sample && PODProof.pieces(proofOf(it.designId)) > 1 ? { sample: true } : {}) }];
+            return [it.designId, { proofHash: proofOf(it.designId).proofHash, ...(a && a.sample && PODProof.pieces(proofOf(it.designId)) > 1 ? { sample: true } : {}), ...(hasFinishes(it) && finApproved(it.designId) ? { finishes: true } : {}) }];
           }));
           const order = await POD.api('/api/orders', {
             method: 'POST',
@@ -2032,6 +2135,15 @@
           }
           placing = false;
           btn.textContent = placeLabel();
+          // (#340: a design with finishes the cart didn't know of yet: its finishes come with today's prices, then the
+          // second tick is asked for.)
+          if (err.code === 'finishApprove') {
+            await refreshPrices();
+            render();
+            if (finMissing().length) return nudgeFin();
+            POD.toast(err.message, 'error');
+            return updateApproval();
+          }
           if (err.code === 'proofChanged' || err.code === 'approvalRequired') {
             // Fetch every proof again: the ones that changed lose their approval and are shown anew.
             await Promise.all(chosen().map((it) => loadProof(it.designId, { force: true })));
@@ -2297,6 +2409,7 @@
         const empty = FIELDS.find((el) => el.required && !el.value.trim());
         if (empty) return goToField(empty);
         if (!chosen().every((it) => isApproved(it.designId))) return goToTick();
+        if (finMissing().length) { document.getElementById('proof-ok').scrollIntoView({ behavior: 'smooth', block: 'center' }); return document.getElementById('fin-ok-box').focus({ preventScroll: true }); }
         const btn = document.getElementById('place-order');
         btn.scrollIntoView({ block: 'center', behavior: 'smooth' });
         btn.focus({ preventScroll: true });

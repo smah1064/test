@@ -142,7 +142,8 @@
       const r = await POD.api('/api/proofs/' + encodeURIComponent(token), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(oid ? POD.orderHeaders(POD.orderKey(oid, linkKey)) : {}) },
-        body: JSON.stringify(decision === 'reject' ? { decision, comment } : { decision, proofHash: st.data.proof.proofHash }),
+        // (#340: a design with finishes is approved with its second tick too, «موافق على مكان كل تشطيب ولونه»: the server asks for it.)
+        body: JSON.stringify(decision === 'reject' ? { decision, comment } : { decision, proofHash: st.data.proof.proofHash, ...(GP.needsSecondTick(st.data.proof) ? { finishes: true } : {}) }),
       });
       if (r && r.orderId && st.data.order && !st.data.order.id) st.data.order.id = r.orderId;
       // Changes asked for: an editor-made item can be edited and sent again from the order page (as that page offers).
@@ -194,7 +195,8 @@
     }
     if (b.dataset.act === 'approve') {
       if (!st.ok || (GP.needsSecondTick(st.data.proof) && !st.ok2)) { // ed: raised gloss (#306): both ticks are needed
-        st.formError = t('proofPage.needOk');
+        // (#340: the first box ticked and the second not: «علّم على المربع التاني علشان توافق على التشطيبات».)
+        st.formError = st.ok ? t('fin.p.needOk') : t('proofPage.needOk');
         render();
         document.getElementById(st.ok ? 'ok2' : 'ok').focus(); // ed: raised gloss (#306): focus the first unticked box
         return;

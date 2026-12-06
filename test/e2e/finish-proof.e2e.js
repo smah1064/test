@@ -190,7 +190,7 @@ for (const lang of ['ar', 'en']) {
       assert.strictEqual(await page.evaluate(() => document.activeElement.id), 'ok', 'focus on the first empty box');
       await page.check('#ok');
       await page.click('[data-act="approve"]');
-      assert.strictEqual(await page.textContent('#form-err'), needOk, 'one tick is not enough');
+      assert.strictEqual(await page.textContent('#form-err'), await page.evaluate(() => POD.t('fin.p.needOk')), 'one tick is not enough: the second box\'s own sentence (#340, part 6)');
       assert.strictEqual(await page.evaluate(() => document.activeElement.id), 'ok2', 'focus on the box still empty');
       assert.strictEqual(await page.isChecked('#ok'), true, 'the first tick is kept');
       await page.check('#ok2');
