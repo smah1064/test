@@ -486,6 +486,8 @@ function publicItem(item, book) {
     // One price per piece when every piece costs the same; null when sizes are priced differently (see quantities).
     unitPrice: item.unitPrice != null ? item.unitPrice : item.quantities && new Set(item.quantities.map((l) => l.unitPrice)).size > 1 ? null : round2(item.price / (item.copies || 1)),
     quantities: withPacks(item.productId, item.quantities),
+    // (#340: its finishes as priced at checkout, one line per pass: the order page, the invoice.)
+    ...(Array.isArray(item.finishes) && item.finishes.length ? { finishes: item.finishes } : {}),
     approval: item.approval ? (({ decidedBy, ...x }) => x)(item.approval) : null,
     // (The team's reason for sending an approved item back stays with the team: see adminItem.)
     // (The team's own words stay the team's: why a job was sent back, why the shop's edit prints without asking, and
@@ -1797,6 +1799,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const now = new Date().toISOString();
     if (b.decision === 'approve') {
       if (b.proofHash && b.proofHash !== proofHashOf(d)) throw new HttpError(409, 'proofChanged', { designId: d.id });
+      // (#340: its finishes approved with the second tick.)
+      if (d && finishesMod.finishesOf(d).length && b.finishes !== true) throw new HttpError(400, 'finishApprove', { designId: d.id });
       // A sample asked for at checkout stays asked for with the new approval.
       recordApproval(item, d, { via: 'proof-link', note: comment || null, sample: Boolean(item.sampleWanted || (item.approval && item.approval.sample)) });
       if (d.preflight && d.preflight.status === 'fail') {
@@ -5329,7 +5333,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (A plain item has nothing to approve.)
       if (!readyDesign(d) && d.kind !== 'blank') continue;
       const a = approvals[d.id];
-      approvals[d.id] = { proofHash: proofHashOf(d), ...(a && typeof a === 'object' && a.sample === true ? { sample: true } : {}) };
+      approvals[d.id] = { proofHash: proofHashOf(d), ...(a && typeof a === 'object' && a.sample === true ? { sample: true } : {}), finishes: true };
     }
     for (const d of designs) {
       const a = approvals[d.id];
@@ -5338,6 +5342,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         continue;
       }
       if (a.proofHash !== proofHashOf(d)) throw new HttpError(409, 'proofChanged', { designId: d.id });
+      // #340 (part 6 of the approved build file): a design with finishes is approved with the second tick too, «موافق على
+      // مكان كل تشطيب ولونه».
+      if (requireApproval && finishesMod.finishesOf(d).length && a.finishes !== true) throw new HttpError(400, 'finishApprove', { designId: d.id });
     }
 
     const now = new Date().toISOString();
