@@ -1635,6 +1635,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (An ordered item's method: the shop may have switched it between DTG and DTF. QA 26 Nov.)
       method: d.method || 'print', process: (item && item.process && item.process !== 'embroidery' && d.method !== 'embroidery' ? item.process : null) || d.process || (product && product.process) || null,
       ...(embSideOf(d) ? { embSide: embSideOf(d) } : {}),
+      // (#340: a folder's lamination as chosen, for the proof's «السلوفان: مط (داخل في السعر)» row.)
+      ...(finishesMod.finishesOf(d).length && d.options && d.options.lamination ? { lamination: d.options.lamination } : {}),
       sides: d.kind === 'book' ? [] : gloss.proofSides(d).filter((sd) => !finishesMod.isFinishSide(sd)).map(side), // ed: #340: a finish layer is no side of the proof (it shows on its printed side; the black card's picture side stays)
       ...(d.kind === 'book' ? { pages: bookFor(d.bookId).pages.map((_, i) => `/api/books/designs/${d.id}/pages/${i}.jpg?v=${d.version || 0}&${pagesQuery(d)}`) } : {}),
       ...(list ? { merge: { count: d.merge.count, columns: list.columns, sample: list.rows.slice(0, 3) } } : {}),

@@ -328,10 +328,13 @@ for (const lang of ['ar', 'en']) {
       await page.waitForFunction(() => document.querySelectorAll('.gloss-proof canvas[data-gp-drawn]').length === 3, null, { timeout: 30000 });
       assert.strictEqual(await page.locator('.gloss-proof').count(), 1);
       assert.deepStrictEqual(await page.locator('.gloss-proof').first().locator('.proof-cap').allTextContents(), [WORDS[lang].art, WORDS[lang].only, WORDS[lang].over]);
-      assert.strictEqual(await page.locator('#ok2').count(), 0, 'no second tick in the cart');
-      assert.strictEqual(await page.locator('#proof-ok-box').count(), 1, 'the cart keeps its one tick');
+      assert.strictEqual(await page.locator('#ok2').count(), 0, 'no proof-page tick in the cart');
+      assert.strictEqual(await page.locator('#proof-ok-box').count(), 1, 'the cart keeps its tick');
       if (lang === 'ar') assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0, 'no sideways scroll');
       await page.check('#proof-ok-box');
+      // (#340 F2, part 6: a design with finishes takes the cart's second tick too, under the first; the full check of it is
+      // test/e2e/finish-pages-cart-order.e2e.js.)
+      await page.check('#fin-ok-box');
       await page.fill('#name', 'Mona Ali');
       await page.fill('#phone', '01012345678');
       await page.selectOption('#governorate', 'cairo');
