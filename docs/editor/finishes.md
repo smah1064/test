@@ -175,7 +175,8 @@ the spec; the numbers in the code are the approved design's (`mock/finish-draw.j
   device (#306 hid the mark on phones only).
 - **The one finish mark:** new `public/js/finish-mark.js` (`window.POD_FINISH_MARK`; runs in Node for the unit tests) and
   `public/css/finish.css` (prefixes `finish-` and `foil-` only), both loaded by `editor.html`. `parse(pass)`,
-  `name(pass, lang)` («بصمة فويل ذهبي» / "Hot foil, gold"), `svg(pass, { size, dark })`, `html(pass, lang)` (one
+  `name(pass, lang)` («بصمة فويل ذهبي» / "Hot foil, gold"; the full name, the same words as the server's `passName`,
+  tested for all 13 passes; `{ short: true }` only where a full name cannot fit, names.md), `svg(pass, { size, dark })`, `html(pass, lang)` (one
   `<span class="finish-mark finish-mark--<kind> foil-<colour>" role="img" aria-label="…">`), `draw(ctx, x, y, pass, px)`,
   `foilFill`, `FOILS`. The glyph says the material (a sparkle = a clear gloss, a dot in its colour = a foil); the disc says
   the height (a lift crescent = raised). The proof, the cart, the order page and the invoice will load this same file: no

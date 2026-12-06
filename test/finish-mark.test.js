@@ -45,7 +45,12 @@ test('every one of the 13 passes of the server has a mark, a name in each langua
 
 test('names match the approved words', () => {
   assert.strictEqual(M.name('spotuv', 'ar'), 'لمعة مسطّحة');
-  assert.strictEqual(M.name('raisedgloss', 'en'), 'Raised gloss');
+  // (the full name by default, as the server's passName: names.md keeps the short form for where a full name cannot fit)
+  assert.strictEqual(M.name('raisedgloss', 'en'), '3D raised gloss');
+  assert.strictEqual(M.name('raisedgloss', 'ar'), 'لمعة بارزة 3D');
+  assert.strictEqual(M.name('raisedgloss', 'en', { short: true }), 'Raised gloss');
+  assert.strictEqual(M.name('raisedgloss', 'ar', { short: true }), 'لمعة بارزة');
+  assert.strictEqual(M.name('raisedfoil-gold', 'en', { short: true }), 'Raised foil, gold');
   assert.strictEqual(M.name('hotfoil-gold', 'en'), 'Hot foil, gold');
   assert.strictEqual(M.name('hotfoil-gold', 'ar'), 'بصمة فويل ذهبي');
   assert.strictEqual(M.name('raisedfoil-rosegold', 'ar'), 'فويل بارز روز جولد');
@@ -78,4 +83,12 @@ test('the css has a rule for every kind and every colour the script writes', () 
   for (const kind of M.KINDS) assert.ok(css.includes(`.finish-mark--${kind}`), kind);
   for (const colour of Object.keys(M.FOILS)) assert.ok(css.includes(`.foil-${colour} {`), colour);
   assert.ok(!/\.fin-/.test(css), 'prefix finish- and foil- only');
+});
+
+test('the names are the server\'s: name(pass) equals src/finishes.js passName for all 13 passes, in each language', () => {
+  for (const pass of F.PASSES) {
+    const server = F.passName(pass);
+    assert.strictEqual(M.name(pass, 'en'), server.en, pass);
+    assert.strictEqual(M.name(pass, 'ar'), server.ar, pass);
+  }
 });

@@ -21,9 +21,11 @@
  *   foilFill(ctx, colour, rect, opts)     fills a rectangle with a foil (also used by public/js/gloss-draw.js paintFinish)
  *   parse(pass)                           'hotfoil-gold' -> { pass, kind, colour, clear, raised } | null (the id only: which passes exist is the
  *                                         main chat's list, src/finishes.js)
- *   name(pass, lang)                      the pass's name in words: «بصمة فويل ذهبي» / "Hot foil, gold"
+ *   name(pass, lang, { short })           the pass's name in words: «بصمة فويل ذهبي» / "Hot foil, gold", the same as the server's
+ *                                         src/finishes.js passName (tested); { short: true } gives the short form, only where a full
+ *                                         name cannot fit (names.md: a tag on the canvas, a legend dot, a 360 px chip)
  *
- * Words used (public/js/i18n.js, the #340 block): finish.<kind>.short, finish.withColour, foil.<colour>.
+ * Words used (public/js/i18n.js, the #340 block): finish.<kind>, finish.<kind>.short, finish.withColour, foil.<colour>.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(root);
@@ -80,14 +82,20 @@
     if (vars) s = String(s).replace(/\{(\w+)\}/g, (all, k) => (vars[k] == null ? all : vars[k]));
     return s;
   }
-  /** The pass's name in words: «لمعة مسطّحة» / "Flat gloss"; a foil «بصمة فويل ذهبي» / "Hot foil, gold" (finish.withColour). */
-  function name(pass, lang) {
+  /**
+   * The pass's name in words: «لمعة مسطّحة» / "Flat gloss", «لمعة بارزة 3D» / "3D raised gloss"; a foil «بصمة فويل ذهبي» / "Hot foil,
+   * gold" (finish.withColour). The FULL name by default: it is the mark's accessible name and the same words as the server's passName,
+   * so the cart, the order page and the invoice read alike (names.md: "short forms only where a full name cannot fit").
+   * opts.short: the short form (finish.<kind>.short) for a tag on the canvas, a legend dot or a 360 px chip.
+   */
+  function name(pass, lang, opts) {
     const p = parse(pass);
     if (!p) return '';
-    if (p.clear) return word('finish.' + p.kind + '.short', lang);
+    const kindWord = word('finish.' + p.kind + (opts && opts.short ? '.short' : ''), lang);
+    if (p.clear) return kindWord;
     // (English reads "Hot foil, gold", as the approved pass names do: the colour word is lower case after the comma; Arabic has no case.)
     const colour = word('foil.' + (p.colour || DEFAULT_COLOUR), lang);
-    return word('finish.withColour', lang, { finish: word('finish.' + p.kind + '.short', lang), colour: lang === 'en' ? colour.toLowerCase() : colour });
+    return word('finish.withColour', lang, { finish: kindWord, colour: lang === 'en' ? colour.toLowerCase() : colour });
   }
 
   // ---------- the foil fills (canvas) ----------
