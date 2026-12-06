@@ -890,6 +890,32 @@ window.POD_STRINGS = {
   'fx.sunset': ['Sunset', 'غروب'],
   'fx.gold': ['Gold', 'ذهبي'],
   'fx.ocean': ['Ocean', 'محيط'],
+  // #340 (stage F3, Management 6 Dec 2026, "Yes and do recommended for all"): the names of the finishes and the foil colours, the text style's print name and the greyed style row. // ed:
+  'finish.spotuv': ['Flat gloss', 'لمعة مسطّحة'], // ed:
+  'finish.spotuv.sub': ['Spot UV', 'سبوت يو في'], // ed:
+  'finish.spotuv.short': ['Flat gloss', 'لمعة مسطّحة'], // ed:
+  'finish.raisedgloss': ['3D raised gloss', 'لمعة بارزة 3D'], // ed:
+  'finish.raisedgloss.sub': ['Raised spot UV', 'سبوت يو في بارز'], // ed:
+  'finish.raisedgloss.short': ['Raised gloss', 'لمعة بارزة'], // ed:
+  'finish.raisedfoil': ['Raised foil', 'فويل بارز'], // ed:
+  'finish.raisedfoil.sub': ['3D foil', 'فويل 3D'], // ed:
+  'finish.raisedfoil.short': ['Raised foil', 'فويل بارز'], // ed:
+  'finish.hotfoil': ['Hot foil', 'بصمة فويل'], // ed:
+  'finish.hotfoil.sub': ['Foil stamping', 'هوت فويل'], // ed:
+  'finish.hotfoil.short': ['Hot foil', 'بصمة فويل'], // ed:
+  'finish.plain': ['Plain', 'عادي'], // ed:
+  'finish.withColour': ['{finish}, {colour}', '{finish} {colour}'], // ed:
+  'foil.glitter': ['Glitter', 'جليتر'], // ed:
+  'foil.gold': ['Gold', 'ذهبي'], // ed:
+  'foil.holo': ['Holographic', 'هولوجرام'], // ed:
+  'foil.rosegold': ['Rose gold', 'روز جولد'], // ed:
+  'foil.silver': ['Silver', 'فضي'], // ed:
+  'foil.white': ['White', 'أبيض'], // ed:
+  'paper.blackcard': ['Black card', 'كارت أسود'], // ed:
+  'fx.gold.print': ['Gold gradient (print)', 'تدرّج ذهبي (طباعة)'], // ed:
+  'finish.fxOff': ['Text styles don\'t show under foil. The style comes back if you remove the foil.', 'شكل النص مش بيبان تحت الفويل. هيرجع لو شلت الفويل.'], // ed:
+  'finish.only': ['Finish only, no print', 'تشطيب بس، من غير طباعة'], // ed:
+  'finish.only.short': ['Finish only', 'تشطيب بس'], // ed:
   'words.title': ['Colour single words', 'تلوين كلمة بمفردها'],
   'words.hint': ['Tap a word, then pick its colour.', 'اضغط على كلمة، وبعدين اختار لونها.'],
   'words.colour': ['Word colour', 'لون الكلمة'],
