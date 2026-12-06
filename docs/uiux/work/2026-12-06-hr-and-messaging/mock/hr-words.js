@@ -77,8 +77,8 @@ window.RW = {
   "ar": "حساب محمي"
  },
  "hr.row.left": {
-  "en": "Left on {d}",
-  "ar": "سابنا يوم {d}"
+  "en": "Left the team on {d}",
+  "ar": "مش في الفريق من {d}"
  },
  "hr.row.offUntil": {
   "en": "On leave until {d}",
@@ -865,8 +865,8 @@ window.RW = {
   "ar": "العنوان متسجل"
  },
  "hr.my.file.nid": {
-  "en": "ID number: {first}…{last}",
-  "ar": "الرقم القومي: {first}…{last}"
+  "en": "ID number: {first} •••• {last}",
+  "ar": "الرقم القومي: {first} •••• {last}"
  },
  "hr.my.file.docs": {
   "en": "Your papers",

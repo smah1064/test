@@ -36,3 +36,6 @@
 4. **Times:** the mock clock is 12:40 Cairo, yet some «النهارده» messages are stamped ١:٢٥ to ٢:١٥ م. Invisible on the pictures (no clock shown); recommend leaving it.
 
 No approved answer or ruling was changed. Nothing outside this folder was touched; nothing committed.
+
+## After ruling 10 (6 Dec 2026)
+Done in part B only (25 pictures re-shot, 0 problems, B2 and B8-mention looked at): tag «(مش في الفريق)» / "(Left the team)" and `msg.line.left` «{who} مش في الفريق دلوقتي. المحادثة للقراية بس.»; `msg.hint` «من غير أرقام بطاقة ولا كلمات سر ولا بيانات بنك.» (B5 to B10 show it); `msg.push.ios.1` to `.3` added to section 4 (words only); the @ list on B8 has a «الإدارة» row and the spec says it notifies every Management member; all «النهارده» sample times are now at or before 12:40 (the mock clock) and keep their order. Part A files untouched. Old points 1 to 3 above are closed; point 4 (times) is closed too.

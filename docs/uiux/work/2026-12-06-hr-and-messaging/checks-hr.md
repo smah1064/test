@@ -4,11 +4,11 @@ Run by script on every picture (`mock/hr-shoot.js`, in the page itself): directi
 
 | Picture | Size (css px) | Result |
 |---|---|---|
-| hr-a1-ar-360 | 360x1100 | ok |
+| hr-a1-ar-360 | 360x1227 | ok |
 | hr-a2-ar-360 | 360x1859 | ok |
-| hr-a3-ar-360 | 360x1833 | ok |
+| hr-a3-ar-360 | 360x1814 | ok |
 | hr-a4-ar-360 | 360x1048 | ok |
-| hr-a4-ar-360-record | 360x845 | ok |
+| hr-a4-ar-360-record | 360x708 | ok |
 | hr-a5-ar-360 | 360x1718 | ok |
 | hr-a6-ar-360 | 360x1113 | ok |
 | hr-a6-ar-360-friday | 360x1133 | ok |
@@ -17,7 +17,9 @@ Run by script on every picture (`mock/hr-shoot.js`, in the page itself): directi
 | hr-a7-ar-360-refuse | 360x817 | ok |
 | hr-a8-ar-360 | 360x780 | ok |
 | hr-a8-ar-360-nophone | 360x780 | ok |
-| hr-a9-ar-360 | 360x780 | ok |
+| hr-a8-ar-360-nologin | 360x780 | ok |
+| hr-a9-ar-360 | 360x785 | ok |
+| hr-a9-ar-360-holiday | 360x780 | ok |
 | hr-a10-ar-360 | 360x780 | ok |
 | hr-a11-ar-360 | 360x737 | ok |
 | hr-a11-ar-360-protected | 360x311 | ok |
@@ -27,4 +29,4 @@ Run by script on every picture (`mock/hr-shoot.js`, in the page itself): directi
 | hr-a14-ar-1366 | 1366x760 | ok |
 | hr-a14-ar-1366-jan | 1366x760 | ok |
 
-22 pictures, 0 problems.
+24 pictures, 0 problems.

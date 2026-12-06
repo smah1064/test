@@ -53,3 +53,42 @@ The top bar and bottom bar are today's, plus #386's report icon. The two protect
 - **A9 and A14 sample**: December 2026 has no official holiday, so only the January picture shows one.
 - The sample's leave numbers (earned so far 12 of 21 a year, month by month) follow rule 15 (a), not the 21 days in the box.
 - Nothing about health, payment on delivery, or suppliers appears; the only «مورد» check passed.
+
+## Round 2 (rulings 9 and 10, 6 Dec 2026): what changed
+
+All 24 pictures re-shot, checks: 24 pictures, 0 problems (`checks-hr.md`). Two new pictures: `hr-a8-ar-360-nologin` (a person with no login: the only notice is WhatsApp) and `hr-a9-ar-360-holiday` (the week of 3 January 2027 so the official holiday on the phone strip shows). `hr-a1-ar-360` now has the «اللي سابوا» fold open to show the left person's tag.
+
+**1. Neutral Arabic, section 4 of `ux-spec-a.md` (Arabic only; English changed where the meaning moved).** The ruling's own sentences are used word for word for the first five.
+| Key | Was | Now |
+|---|---|---|
+| `hr.ap.waTitle` | قول له على واتساب | رسالة واتساب |
+| `hr.ap.notified` | {name} وصله إشعار في لوحة التحكم. | اتبعت إشعار لـ{name} في لوحة التحكم. |
+| `hr.ap.noLogin` (new) | | مفيش حساب لـ{name}: الواتساب هو الطريقة الوحيدة لتوصيل الرد. |
+| `hr.ap.rejectText` | {name} هيشوف إنها اترفضت، ومعاها ملاحظتك لو كتبت. | هيوصل لـ{name} إن الطلب اترفض، ومعاه ملاحظتك لو كتبت واحدة. |
+| `hr.ap.after` | هيفضل له {n} | الباقي بعدها: {d} (d = «٦ أيام», by the new day forms) |
+| `hr.row.login` | حسابه شغال | الحساب شغال |
+| `hr.f.manager` | المسؤول عنه | تبع مين |
+| `hr.f.emName` / `hr.f.emPhone` | اتصل بمين في الطوارئ / رقمه | جهة الطوارئ / رقم التليفون |
+| `hr.p.since` | بقاله {t} معانا | معانا من {t} |
+| `hr.s.join` and its two choices | اللي بيبدأ… بياخد أيامه… بياخد كل أيام السنة… | لو الشغل بدأ في نص السنة / الأيام بتتحسب شهر بشهر من أول يوم / كل أيام السنة بتتحسب من أول يوم |
+| `hr.s.daily` | اللي بيشتغل يومية أو بالقطعة | الشغل يومية أو بالقطعة |
+| `hr.lv.dailyNote` | بيتحسب له الأيام اللي اشتغلها بس. | الأجر بيتحسب عن أيام الشغل بس. |
+| `hr.lv.recordNote` | ملوش حساب، … | مفيش حساب، … |
+| `hr.lf.title` | {name} هيسيب الشغل | آخر يوم شغل لـ{name} |
+| `hr.lf.holds` / `hr.lf.owed` / `hr.lf.box` / `hr.lf.places` / `hr.lf.nothing` / `hr.lf.noLoginWhat` | لسه عنده / فلوس علينا له / صندوق فلوس باسمه / بيشتغل في / مفيش حاجة عنده / ملوش حساب | لسه معلّق / فلوس علينا / صندوق فلوس باسم {name} / أماكن الشغل / مفيش حاجة معلّقة / مفيش حساب |
+| `hr.lf.protected` | الحساب المحمي مفيش له سيب الشغل. | مفيش سيب الشغل للحساب المحمي. |
+| `hr.d.remove` | شيله (the paper is feminine) | شيلها |
+| `hr.row.left` (ruling 10) | سابنا يوم {d} | مش في الفريق من {d} |
+Left as they are: «من غير حساب», «اتوافق عليه / مستني» (they describe the request), and the second-person imperatives the whole site uses («جرّب تاني», «ماتكتبش»). In the pictures the spec's «لـ{name}» shows with its tatweel («لـليلى»), as written; a build joins it («لليلى»).
+
+**2. A8 without a number** is now the operations lead, 13 to 17 December, as A7 and A8.
+
+**3. Daily and by-the-piece workers** (starting setting «أيام إجازة بس، من غير رصيد»): the record sheet has no kind choice, one line `hr.lv.offNote`; their page, the calendar rows (A9, A14) and the legend say «إجازة», one neutral outlined tone and its own letter «ج». New keys: `hr.lv.off`, `hr.lv.offNote`, `hr.ap.cardOff`, `hr.ap.waText.okOff`; `hr.cal.legend` now lists the seven items.
+
+**4. Counts** follow the plural forms: new keys `hr.days.one/two/few/many` («يوم واحد / يومين / {n} أيام / {n} يوم»), and `hr.lv.takenOnly` is now «{d} إجازة السنة دي» («٣ أيام…»).
+
+**5. Official holidays** have their own mark (a dotted shade) apart from Fridays (a plain shade), a legend item «إجازة رسمية» on A9 (phone strip, with the Friday item) and A14 and A14 Jan; the holiday's name stays in the cell's title.
+
+**6. Balance of the operations lead** (21 days a year, earned month by month from 6 April 2026, whole days): 6 April to 6 December is 8 whole months, 8 x 21 / 12 = **14 days earned**; 3 taken (8 to 10 November); **11 left**, so A3, A6, A12, A13 show «فاضل ١١ من ١٤»; the waiting request of 5 days (13 to 17 December) leaves «الباقي بعدها: ٦ أيام» on A7. Spec text for rule 8, rule 15's example, A4, A7, A12 and `hr.my.file.nid` (now «٢٩ •••• ٤٥») was changed to match.
+
+**Ruling 10:** the left person's tag is «مش في الفريق من {d}» (A1, fold open); the leaving title is «آخر يوم شغل لـ{name}» (A11).

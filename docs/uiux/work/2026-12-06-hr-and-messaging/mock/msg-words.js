@@ -194,7 +194,7 @@ window.MW = {
  },
  "msg.line.left": {
   "en": "{who} left the team. This chat is read only.",
-  "ar": "{who} مش في الفريق. المحادثة للقراية بس."
+  "ar": "{who} مش في الفريق دلوقتي. المحادثة للقراية بس."
  },
  "msg.details": {
   "en": "Details",
@@ -221,8 +221,8 @@ window.MW = {
   "ar": "طلب"
  },
  "msg.hint": {
-  "en": "Don't write ID numbers, passwords or bank details.",
-  "ar": "متكتبش أرقام بطاقة ولا كلمات سر ولا بيانات بنك."
+  "en": "No ID numbers, passwords or bank details.",
+  "ar": "من غير أرقام بطاقة ولا كلمات سر ولا بيانات بنك."
  },
  "msg.sending": {
   "en": "Sending…",
