@@ -120,3 +120,4 @@ main.container { grid-template-columns: minmax(0, 1fr); }
 .wa-head .na-tag { white-space: normal; text-align: center; max-width: 50%; }
 .wa-date { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 9px 12px; font-size: 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
 .wa-date svg { color: var(--ink-2); flex: none; }
+.ask-form-btns { flex-direction: column; }

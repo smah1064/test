@@ -29,6 +29,7 @@
     J8: { order: 'POD-1045', p: { ar: 'ستيكرات', en: 'Stickers' }, qty: 200, size: { ar: '٥ سم، شفاف', en: '5 cm, clear' }, method: { ar: 'طباعة وقص', en: 'Printing and cutting' }, due: '2026-12-14',
       files: [['POD-1045-sheet.pdf', '0.8']] },
     J9: { order: 'POD-1046', p: { ar: 'ميداليات', en: 'Keyrings' }, qty: 50, size: { ar: 'مستطيل، أسود', en: 'Rectangle, black' }, method: { ar: 'طباعة', en: 'Printing' }, due: '2026-12-14', files: [['POD-1046-art.pdf', '0.5']] },
+    J10: { order: 'POD-1047', p: { ar: 'مجات', en: 'Mugs' }, qty: 6, size: { ar: '٣٢٥ مل، أبيض', en: '325 ml, white' }, method: { ar: 'طباعة', en: 'Printing' }, due: '2026-12-10', files: [['POD-1047-wrap.pdf', '1.6']] },
     J6: { order: 'POD-1038', p: { ar: 'مجات', en: 'Mugs' }, qty: 40, size: { ar: '٣٢٥ مل، أبيض', en: '325 ml, white' }, method: { ar: 'طباعة', en: 'Printing' }, due: '2026-12-09', files: [['POD-1038-wrap.pdf', '2.1']] }
   };
   function pn(j) { return j.p[L]; }
@@ -100,9 +101,11 @@
   }
   function page(inner) { return header() + '<main class="container">' + inner + '</main>'; }
 
+  // Today's own word and key (public/js/i18n-admin-books.js 'bk.cancel': ['Cancel', 'إلغاء']); ruling 2d. Not in the wk table.
+  var CANCEL = { en: 'Cancel', ar: 'إلغاء' };
   var F = {};
   F.w01 = function () {
-    var j = JOBS.J4;
+    var j = JOBS.J10; // sent Tue 8 Dec 9:30, no news yet: truly first open
     return page(hello() + '<section class="card">' + head(j, 'sent') + steps(1) + spec(j) + files(j) + acts(['primary', 'plain', 'plain']) + '</section>');
   };
   F.w02 = function (p) {
@@ -144,13 +147,13 @@
       '<div class="wa-chips">' + chips + '</div>' + other +
       '<div class="wa-field"><label for="ed">' + T('wk.cant.day') + '</label>'+ fakeDate('ed', p === 1 ? '2026-12-17' : '') + '</div>' +
       note('', T('wk.cant.note')) +
-      '<div class="ask-form-btns"><button type="button" class="btn btn-primary" data-main="1">' + T('wk.cant.send') + '</button></div></div>';
+      '<div class="ask-form-btns"><button type="button" class="btn btn-primary" data-main="1">' + T('wk.cant.send') + '</button><button type="button" class="btn">' + CANCEL[L] + '</button></div></div>';
     return '<div class="wa-stage"><div aria-hidden="true" data-skip="1">' + back + '</div><div class="wa-scrim">' + dlg + '</div></div>';
   };
   F.w06 = function () {
     function closed(g, cls, text, extra) { return header() + '<main class="container"><div class="wa-closed"><span class="g ' + cls + '">' + g + '</span><p>' + text + '</p>' + (extra || '') + '</div></main>'; }
     var wa = '<a class="btn btn-lg" href="https://wa.me/200000000000" style="min-height:52px">' + T('wk.callUs') + '</a>';
-    var j = JOBS.J4;
+    var j = JOBS.J10;
     var offline = header() + '<main class="container"><section class="card">' + head(j, 'sent') + note('bad', T('wk.offline')) + acts(['primary', 'plain', 'plain']) + '</section></main>';
     return closed(ICON.check, 'ok', T('wk.done')) + '<div class="wa-sep"></div>' + closed(ICON.arrow, '', T('wk.moved')) + '<div class="wa-sep"></div>' +
       closed(ICON.x, '', T('wk.cancelled')) + '<div class="wa-sep"></div>' + closed(ICON.bang, '', T('wk.expired'), wa) + '<div class="wa-sep"></div>' + offline;
