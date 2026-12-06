@@ -10,3 +10,13 @@
 His words: **"Yes for 61 and 62"**.
 
 Each yes covers that one thing only.
+
+## Done on these answers (6 Dec 2026)
+
+- 61: the pointer is on #358 (13:25 Cairo time): https://github.com/smah1064/test/issues/358#issuecomment-7456564412
+- 62: filed as #382 (13:28 Cairo time), the names-list count only, with the writer's words (`fault-names-count.md`
+  is the writer's fuller draft). Left out of #382 because his yes covered the names-list count only, and asked as
+  question 63: the photo-set line on the same sheet («٦٤ قطعة» where the site says «نسخة», and a Latin comma
+  between the size lines in Arabic).
+- Chief of staff's note: our own #337 note counts a names list as «من أصل ٦٠ قطعة» in the check band
+  (`handoff-r2-1.md`, point 7 of its list). Same family; to look at when #382 is built.
