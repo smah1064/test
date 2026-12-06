@@ -3,14 +3,15 @@
 **For:** the main chat (account 1). Everything in this feature is yours: the dashboard and the server. There is no editor part.
 **Branch:** `uiux/design-work`. **Folder:** `docs/uiux/work/2026-12-06-report-button/` (`ux-spec.md` is the long version; also `ds.md`, `rulings.md`, `owner-answers.md`, `sheet-content.md`, `notes-rb.md`, `study.md`).
 **Written:** 6 Dec 2026, UI/UX account. Nothing here edits `src/` or `public/`. It stands alone: no passwords, keys or customer data, and role names, not people's names.
-Where this file and `ux-spec.md` differ, this file wins (it has rulings 1 to 6 applied).
+**Posted on #386 with Management's OK of 6 Dec 2026, 17:33 Cairo time (question 80: "Yes"), which covers this file on #386 only.** It asks you to build this feature and nothing outside it; deploying and releasing stay your own routine.
+Where this file and `ux-spec.md` differ, this file wins (it has rulings 1 to 7 applied).
 
 ## 1. Management's decisions (his words, Cairo time, 6 Dec 2026)
 
 - **#385, decision recorded on #385 ("Yes for all 3", in the main chat, on the study of the button):**
   1. "A report goes straight to the tech team. Management sees every report in one list but does not pass each one on." Build: no "pass on" button anywhere; reports go to the tech team's side at once.
   2. "Everyone with a dashboard login can report, daily workers included." Build: every role, and the emergency (shared password) login. Printers and workshops have no login, so they are not in it.
-  3. "The repository is made private." Yours, after the current release is live and the deploy is checked. Not a design matter.
+  3. "The repository is made private." Recorded on #385 as yours; not a design matter and not part of this build (section 8).
   How it works (approved with those answers): a button on every dashboard screen; the kind (something doesn't work / a question / wrong text or number / an idea); whether it is stopping their work; what happened; an optional screenshot; a number and a «بلاغاتي» list with a status and a notice when it changes. Sent by itself: the screen and open order or job, language, phone or computer, browser, the site version, the last ~30 actions from the activity log (refusals with their reason), the script errors and failed requests of that tab; "No passwords; nothing the person cannot see (no amounts without the money right)". Reports stay on our server; you read new ones in your hourly check with a private read key kept in the chats' cloud settings, answer questions in the dashboard, fix faults or pass them to the chat that owns the part with an issue that leaves out personal details; when the fix is live the report says «اتصلح» and the person gets a notice. "A report marked 'stopping my work' also sends Management a WhatsApp nudge." Later each report becomes a thread with «الدعم الفني» in team messaging (#384).
 - **16:43 Cairo time, question 76: "A"** (asked 15:37): #386 first, then #384. Build: the order of work only.
 - **17:05, questions 77 and 78 (asked 16:50): "77. A 78. A".**
@@ -66,7 +67,7 @@ Base: `https://github.com/smah1064/test/blob/uiux/design-work/docs/uiux/work/202
 **Where the button is**
 1. **Computer (1000 px and wider):** a labelled button «بلّغ الفريق التقني» with a small icon in the top bar, before «English», on every screen once signed in; never on the sign-in or password set-up screens.
 2. **Phone:** a 44 by 44 icon button in the top bar beside the search (spoken name «بلّغ الفريق التقني»). On phones the search box uses its short placeholder (`sh.searchShort`, «دوّر») so the button fits at 360 and 320. No floating button.
-3. **Inside a job or order panel** the same icon sits in the head of the panel next to its ✕, because the panel covers the top bar. **Inside a dialog there is no icon:** the person closes the dialog and reports; the report still names the screen. A report from the panel names the open job (check 10).
+3. **Inside a job or order panel** the same icon sits in the head of the panel next to its ✕, because the panel covers the top bar. **Inside a dialog there is no icon:** the person closes the dialog and reports; the report still names the screen. A report from the panel names the open job (check 11).
 4. **The count:** when a report of mine has news, one small number shows in three places, always the same: on the top-bar button, on «المزيد» (phone) and on the «بلاغاتي» entry. Nothing else changes when it shows. There is no bell and no toast.
 5. **Menu entries** (they add to the #293 order): «بلاغاتي» for every role at the account end: on a computer a row of its own between the menu list and the person's name, outside the work groups; on a phone in the sheet under the name line. «بلاغات الفريق» for Management only, in «التقارير والإعداد», with the count of open reports. A card on «اليوم» for Management (rule 35).
 
@@ -84,7 +85,7 @@ Base: `https://github.com/smah1064/test/blob/uiux/design-work/docs/uiux/work/202
 **Sending, sent, failed, refused**
 15. **Sending:** the button says «بنبعت…» and is busy (one tap sends once); with pictures «بنبعت الصورة ٢ من ٣…». A tap outside does not close the form meanwhile; Back and ✕ still do: the draft stays and the report finishes sending or fails as below.
 16. **Sent:** the form is replaced by a card: «بلاغ ١٢ وصل ✓», what happens next, and only if "stopping" was yes, «بلّغنا الإدارة على واتساب إن ده موقّف شغلك.» Buttons «افتح بلاغاتي» and «تمام». No promise of a time.
-17. **The WhatsApp message to Management** goes only when "stopping" is yes, never for a kind alone: one short line with the report's number and who is stopped (name and role), no details of the report. Same way the rights-request alert reaches Management today.
+17. **The WhatsApp message to Management** goes only when "stopping" is yes, never for a kind alone: one short line to Management only, with the report's number and the person as the dashboard names them (display name and role), no details of the report. Same way the rights-request alert reaches Management today.
 18. **Failed to send (no connection, server error):** the form stays; a `.na-note.bad` in the form's footer says what happened and that the text is saved on this device; «جرّب تاني» sends only what did not go (a picture that failed says its number).
 19. **Refused** (the server says no; each reason is a note in the footer, the text is kept): text too long; more than 3 pictures; a picture too big or not a picture; too many reports in a short time; signed out (the draft comes back after sign-in); the login has no right (should not happen). The numbers are proposals, yours to set: 2,000 letters, 3 pictures, a size in MB, 5 reports in 10 minutes.
 20. Offline: opening the form works; sending says there is no connection and keeps the draft.
@@ -104,8 +105,8 @@ Base: `https://github.com/smah1064/test/blob/uiux/design-work/docs/uiux/work/202
 30. The same list parts: a help line, chips by status with counts («الكل · وصل · بنبص عليه · فيه رد · اتصلح») and a chip «موقّفة الشغل», then two selects, kind and person, in one row at 360 with visible labels «النوع» and «الشخص» (16 px). Newest first, stopping work first within a status. No reply box, no write route for Management.
 31. **The card:** number, kind, status, person and role, when; the person's words under the heading `rpl.wrote`; what was sent by itself in words (screen, order or job number as «POD-1007», language, device, browser, site version, the last actions as a numbered list of names with refusals and their reason, the errors one line each or «مفيش»); the screenshots (open large); the answers; a read-only line.
 32. **The deletion line on the card:** while the report is «وصل» or «بنبص عليه» it shows the rule's sentence, `rep.fold.keep`; once it is «فيه رد» or «اتصلح» it shows the dated line `rpl.deleteOn` («هتتمسح يوم …، إلا لو جه رد جديد»).
-33. **Deletion (answer 77 A):** the pictures and the saved last actions and errors are deleted 90 days after the report's last answer or its fix, whichever is later; a new answer starts the 90 days again. The words of the report and the answers stay for good. There is no status called closed. After deletion the person's card says `rep.gone`.
-34. **Words that stay with the tech team's side:** the status changes and the answers are written by the tech team (rule 27 shows them); no screen for that side is in this design.
+33. **Deletion (answer 77 A):** the pictures and the saved last actions and errors are deleted 90 days after the report's last answer or its fix, whichever is later; a new answer starts the 90 days again. The words of the report and the answers stay for good. There is no status called closed. **A report never answered or fixed keeps its pictures and saved details while it stays open** (answer 77 A starts the 90 days at the last answer or the fix, so there is nothing to start them); this is not a new question for Management. After deletion the person's card says `rep.gone`.
+34. **How the tech team writes answers and status changes has no screen in this design and is yours to build** (#385: you read new reports in your hourly check and answer in the dashboard). This file only fixes what the team member and Management see once an answer or a status exists (rules 22, 27, 31).
 35. **On «اليوم» (Management):** a card «بلاغات الفريق» with the count of open reports and «{n} موقّف الشغل». It sits in «محتاج منك دلوقتي» (tinted) only when a report stops someone's work, and among the quiet numbers otherwise; nothing open shows the quiet dashed card «مفيش بلاغات مفتوحة».
 
 **What is sent by itself, and what never is**
@@ -151,14 +152,15 @@ The search box, the bottom bar's buttons and order per role, the sheet's order (
 4. The form: the send button is greyed until kind, the stopping answer and the text are filled, and the line says which is missing; nothing is chosen at first.
 5. Choosing «أيوه، الشغل واقف» shows the WhatsApp line; send it: Management gets one WhatsApp line with the number and who is stopped, no details. Send another with «لا، الشغل ماشي»: no WhatsApp message.
 6. Add 3 pictures: open large and remove work; a fourth is refused with its reason; on a computer paste with Ctrl+V adds a picture.
-7. Switch the network off and send: the note sits in the footer, the text is kept, «جرّب تاني» sends it when the network is back. Close the form with text typed and open it again: «رجّعنالك اللي كنت كتبته.» Let the session end: the draft is back after sign-in.
-8. Send many reports quickly: the refusal says why; the text is kept.
-9. After a status change from the tech team's side: the person sees the count on the top-bar button, on «المزيد» and on «بلاغاتي» (the same number); opening that report takes one off; opening only the list takes none.
-10. Open a job's panel, tap the icon there, send: the report names the screen and the job (and the order number as «POD-1007»); inside a dialog there is no icon.
-11. As a team member, a report of another person cannot be opened (not by its number either); a request for it is refused by the server.
-12. As Management: «بلاغات الفريق» lists every report; filters by status, kind and person work and the counts match; the card has no reply box and no write route works for Management; the open count equals the «اليوم» card, and the card sits in «محتاج منك دلوقتي» only when a report stops work.
-13. What is sent by itself: read a stored report. It holds no customer name, phone, address or amount, no typed value in the actions (names only), no IP, no token in the address, no password; a person without the money right has no amounts in it.
-14. A report «فيه رد» shows the dated deletion line; an open one shows the 90 days sentence; run the clean-up on a test report: the pictures and details go, the words and answers stay; a new answer moves the date.
+7. Switch the network off and send: the note sits in the footer, the text is kept, «جرّب تاني» sends it when the network is back.
+8. Close the form with text typed and open it again: «رجّعنالك اللي كنت كتبته.» Sign out and in again: the draft is back.
+9. Send many reports quickly: the refusal says why; the text is kept.
+10. After a status change from the tech team's side: the person sees the count on the top-bar button, on «المزيد» and on «بلاغاتي» (the same number); opening that report takes one off; opening only the list takes none.
+11. Open a job's panel, tap the icon there, send: the report names the screen and the job (and the order number as «POD-1007»); inside a dialog there is no icon.
+12. As a team member, a report of another person cannot be opened (not by its number either); a request for it is refused by the server.
+13. As Management: «بلاغات الفريق» lists every report; filters by status, kind and person work and the counts match; the card has no reply box and no write route works for Management; the open count equals the «اليوم» card, and the card sits in «محتاج منك دلوقتي» only when a report stops work.
+14. What is sent by itself: read a stored report. It holds no customer name, phone, address or amount, no typed value in the actions (names only), no IP, no token in the address, no password; a person without the money right has no amounts in it.
+15. A report «فيه رد» shows the dated deletion line; an open one shows the 90 days sentence; run the clean-up on a test report: the pictures and details go, the words and answers stay; a new answer moves the date.
 
 ## 8. Not in this build
 
@@ -168,6 +170,7 @@ The search box, the bottom bar's buttons and order per role, the sheet's order (
 - A screen for how the tech team reads and answers (#385: your hourly check; no screen in this design).
 - Printers and workshops (no login); the customers' help forms and the editor.
 - Changes to the activity log or to the error beacon (the report only reads them).
+- Making the repository private (#385 point 3): yours, apart from this build.
 
 ## 9. Before it goes live
 
@@ -175,7 +178,6 @@ The search box, the bottom bar's buttons and order per role, the sheet's order (
 - English checked at 360 and 1366 (only Arabic is drawn), and 320 wide.
 - The limits set, the read key stored in the chats' cloud settings, the WhatsApp message tested end to end, the clean-up job run once on a test report.
 - Every key below added in both languages with all four plural forms.
-- The repository made private: #385 point 3, after the release is live and the deploy is checked (yours, apart from this build).
 
 ## 10. The words, by key (Arabic and English; `{...}` are the same in both)
 

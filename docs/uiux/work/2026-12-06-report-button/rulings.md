@@ -101,3 +101,9 @@ opened and the computer's «بلاغاتي» stay in words on the sheet.
    name and role), no details of the report. It goes only to Management, who already see this on their list.
 4. `ux-spec.md` rules 7 and 12 still carry the old stopping words and the old refusal sample: the reviewer brings
    them in line with section 4 and ruling 6.
+
+## Ruling 8 (6 Dec 2026, 17:39 Cairo): after the build file's check
+
+The reviewer's verdict is "ready to post" (`qa-handoff.md`). Its four points are ruled as it recommends: the shared
+answer bubble may reuse the «مشاكل العملاء» styles; two check steps need the main chat's own test tools; the links
+keep the repository's path; a Management login that reports "stopping my work" still gets the WhatsApp line.
