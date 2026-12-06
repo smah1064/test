@@ -1,6 +1,6 @@
 # Build file for the «editor» chat: type or paste a list of names, with numbering (#344)
 
-**For:** the «editor» chat (`docs/handoff/editor.md`). The files this feature touches that are yours: `public/js/editor.js`, `public/editor.html`, `src/merge.js`, `src/merge-data.js`, and a new words file `public/js/i18n-names.js` (all the new `merge.*` words below; load it from `editor.html`, so no shared words file changes). **The main chat's part** is in `handoff-main.md` (only the words of a numbered list in the cart, order page, e-mails, invoice and team's panel; step 2). Posted on #344 with Management's OK to send; each file stands alone.
+**For:** the «editor» chat (`docs/handoff/editor.md`). The files this feature touches that are yours: `public/js/editor.js`, `public/editor.html`, `src/merge.js`, `src/merge-data.js`, and, **a proposal for you to decide, not a rule**, a new editor-owned words file such as `public/js/i18n-names.js` for the new `merge.*` words below (loaded from `editor.html`, so no shared words file changes); if you prefer another place for the words, use it. **The main chat's part** is in `handoff-main.md` (only the words of a numbered list in the cart, order page, e-mails, invoice and team's panel; step 2). Posted on #344 with Management's OK to send; each file stands alone.
 **Written:** 6 Dec 2026, UI/UX account. Long version: `ux-spec.md` (rules 1 to 36), `rulings.md` (1 to 8; a later ruling beats the spec), `ds.md` (parts), `notes-nl.md`, `sheet-content.md`. Nothing here edits `src/` or `public/`. Questions on this go on #344.
 
 ## 1. What Management decided (his words, Cairo time)
@@ -81,31 +81,31 @@ Drawn on the real `public/editor.html` with the site's own style sheets; the par
 **Not losing a list (step 1)**
 18. **Switching between the two ways**: both ways make the same list. A pasted list is kept when she opens the file tab; opening the file tab and uploading while a list exists asks «تستبدل الـ٢٥ اسم بالملف ده؟» («استبدل» / «سيب اللي عندي»). **«شيل القائمة» (and every replace) can be undone for 6 seconds** («رجّعها»).
 19. A list loaded from a file with **one column** is shown in the paste box as text and can be edited. A list with several columns is shown in the file panel as today (no text box), until step 2.
-20. **Switching the product**: the list stays kept. On a product without lists the panel disappears with the list kept, and one line says «القائمة محفوظة، هترجع لو رجعت لمنتج بيقبل قوايم أسماء». (Code today keeps the list in memory; `editor.js:491-494`.)
+20. **Switching the product**: the list stays kept. On a product without lists the panel disappears with the list kept, and one line says «القائمة محفوظة، وهترجع لما تفتح منتج بيقبل قوايم أسماء» (`merge.kept`). (Code today keeps the list in memory; `editor.js:491-494`.)
 21. **Coming back to a saved design**: on the same phone the list is back (draft). On another phone the list is not shown (private): today's sentence `ed.listAgain` stays.
 22. **Undo**: the list is not part of the card's undo (code: undo snapshots the card only). Typing in the box uses the keyboard's own undo; removing a name and removing the list have their own «رجّع». No claim that the main Undo restores names.
 
 **WhatsApp leftovers and phones (step 1)**
-23. When most lines (7 of 10) begin with a number, dot, dash or bullet (`١-`, `1.`, `-`, `•`), the panel **offers** «شيل الأرقام من أول السطور» **showing the effect first** («١- أحمد علي» تبقى «أحمد علي»). Nothing is cleaned silently; «سيبها» keeps them.
+23. When most lines (7 of 10) begin with a number, dot, dash or bullet (`١-`, `1.`, `-`, `•`), the panel **offers** to remove them («أغلب السطور بتبدأ برقم أو شرطة. نشيلها؟», `merge.lead.ask`) **showing the effect first** («١- أحمد علي» تبقى «أحمد علي»). Nothing is cleaned silently; «سيبها» keeps them.
 24. Time stamps, «@» mentions and emoji are **not** cleaned (they may be part of a real name). She edits them in the box.
 25. **Names mode of the sheet**: «المزيد» then «قائمة أسماء» opens the sheet showing only the names panel (the two ways in, the box, the count, the list), not the whole product sheet with the pack grid above it. **Keyboard open at 360**: the box starts at three lines and grows as she types; the count and «استخدم الأسامي دي» stay visible above the keyboard; the price bar hides while the box has focus. Paste works with a long press and with the keyboard's clipboard; no special paste button.
 
 **Errors, no permission, offline (step 1)**
 26. Empty box with «استخدم الأسامي دي»: the button is greyed, with the line «اكتب اسم واحد على الأقل».
-27. Too big a paste (over 5 MB, the file limit): «اللصق كبير. اقسم القائمة على أكتر من طلب.»
+27. Too big a paste (over 5 MB, the file limit): «اللصق كبير. قسّم القائمة على أكتر من طلب.»
 28. The server's answers keep today's words (`mergeEmpty`, `mergeTooMany`, `mergeNotAllowed`, `mergeBad`, `mergeUnreadable`).
 29. Offline: the paste and tidy work on the phone; the preview works; adding to cart says today's offline line.
 30. Nobody else's list: only the customer's key, the order's link or the team can read it (`listOpenFor`): unchanged.
 
 **Step 2: numbering and columns**
-31. **Numbering** («رقّم من ١ لحد ٥٠») exists only on single-piece products (answer 71 A: invitations, greeting cards, certificates, name labels, sticker sheets, table numbers, place cards). Choices: start, how many, digits «١٢٣» or «123», padding (3 digits = «٠٠١»). It shows the first and last number («٠٠١ ... ٠٥٠»). Padded numbers are text. Default digits follow the card's own text language.
+31. **Numbering** (the button «رقّم النسخ», `merge.num.title`; the result line «هيطلع من ٠١ لحد ٥٠») exists only on single-piece products (answer 71 A: invitations, greeting cards, certificates, name labels, sticker sheets, table numbers, place cards). Choices: start, how many, digits «١٢٣» or «123», padding (3 digits = «٠٠١»). It shows the first and last number («٠٠١ ... ٠٥٠»). Padded numbers are text. Default digits follow the card's own text language.
 32. **On business cards, flyers and ID cards the numbering row is shown greyed with the reason**, never hidden: «الترقيم مش متاح هنا: كل اسم بياخد باكو كامل (١٠٠ كارت). تقدر تكتب أو تلصق أسامي.»
 33. **Numbering with names**: if a list exists, the numbers are a new column «الرقم» on the same rows (the count follows the list); if there is no list, the numbers make the rows. Numbers above 1,000 are cut as in rule 16.
-34. **Several columns (tabs)**: a spreadsheet paste is read as columns. A switch «أول سطر عناوين» (off by default) uses line 1 as the titles; off, titles are «عمود ١»، «عمود ٢». Each column is a field chip as today («ضيف حقل»): a column is tied to a text on the design by tapping its chip or typing `{عمود ١}`; a column not used on the design is marked «مش مستخدم». Size and colour columns keep today's special meaning.
+34. **Several columns (tabs)**: a spreadsheet paste is read as columns. A tick box «أول سطر عناوين» (off by default) uses line 1 as the titles; off, titles are «عمود ١»، «عمود ٢». Each column is a field chip as today («ضيف حقل»): a column is tied to a text on the design by tapping its chip or typing `{عمود ١}`; a column not used on the design is marked «مش مستخدم». Size and colour columns keep today's special meaning.
 35. **Fixing one name in place** in the list (tap the name, edit, «تمام»); the text box then follows. 
 36. **Words for a numbered list** (cart, order page, e-mails, the team's panel): «٥٠ نسخة مرقّمة» instead of «٥٠ اسم». These are the main chat's files and go with #382's words (rule: a count says what it counts).
 
-**Rulings that changed the spec:** toast and undo are 6 seconds (rules 9, 18); 10 names first (13); the box stays on top and its button is the update button (10); names mode of the sheet (25); numbered list header is `merge.num.list`, not `merge.num.count` (ruling 7 and 8); the numbering button is `merge.num.title` and greyed as today's disabled button (N9); `merge.cols.found` has a two form.
+**Rulings that changed the spec:** toast and undo are 6 seconds (rules 9, 18); 10 names first (13); the box stays on top and its button is the update button (10); names mode of the sheet (25); numbered list header is `merge.num.list`, not `merge.num.count` (ruling 7 and 8); the numbering button is `merge.num.title` and greyed as today's disabled button (N9); `merge.cols.found` has a two form (3 to 10, 11 and more); rules 20, 23, 27, 31 and 34 now quote the table's words.
 
 ## 5. Parts (`ds.md`)
 
@@ -169,7 +169,7 @@ Reuse (unchanged): `merge.title`, `merge.upload`, `merge.example`, `merge.row`, 
 | `merge.lead.done.many` | Removed from {n} lines | اتشالت من {n} سطر |
 | `merge.truncatedPaste` | Your list has {n} names; the first {max} are used. Split bigger lists into more orders. | القائمة فيها {n} اسم؛ هنستخدم أول {max}. قسّم القوائم الأكبر على أكتر من طلب. |
 | `merge.priceNote.packs.one` | You pay for 1 pack of {c} {what}, for 1 name. | هتدفع تمن باكو واحد، لاسم واحد ({c} {what} في الباكو). |
-| `merge.priceNote.packs.two` | You pay for 2 packs of {c} {what}, one pack for each name. | هتدفع تمن ٢ باكو، باكو لكل اسم ({c} {what} في الباكو). |
+| `merge.priceNote.packs.two` | You pay for 2 packs of {c} {what}, one pack for each name. | هتدفع تمن باكوين، باكو لكل اسم ({c} {what} في الباكو). |
 | `merge.priceNote.packs.few` | You pay for {n} packs of {c} {what}, one pack for each name. | هتدفع تمن {n} باكو، باكو لكل اسم ({c} {what} في الباكو). |
 | `merge.priceNote.packs.many` | You pay for {n} packs of {c} {what}, one pack for each name. | هتدفع تمن {n} باكو، باكو لكل اسم ({c} {what} في الباكو). |
 | `merge.check.title` | Check your names | راجع الأسامي كويس |
@@ -202,7 +202,8 @@ Reuse (unchanged): `merge.title`, `merge.upload`, `merge.example`, `merge.row`, 
 | `merge.num.column` | Number | الرقم |
 | `merge.num.no` | Numbering is not available here: each name takes a whole pack ({c} {what}). You can still type or paste names. | الترقيم مش متاح هنا: كل اسم بياخد باكو كامل ({c} {what}). تقدر تكتب أو تلصق أسامي. |
 | `merge.cols.found.two` | Found 2 columns from a table | لقينا عمودين من جدول |
-| `merge.cols.found` | Found {n} columns from a table (3 or more) | لقينا {n} أعمدة من جدول |
+| `merge.cols.found` | Found {n} columns from a table (3 to 10) | لقينا {n} أعمدة من جدول |
+| `merge.cols.found.many` | Found {n} columns from a table (11 or more) | لقينا {n} عمود من جدول |
 | `merge.cols.header` | First line is column titles | أول سطر عناوين |
 | `merge.cols.default` | Column {n} | عمود {n} |
 | `merge.cols.unused` | Not used | مش مستخدم |
@@ -212,14 +213,14 @@ Reuse (unchanged): `merge.title`, `merge.upload`, `merge.example`, `merge.row`, 
 ## 7. Build musts
 
 1. **The reader's paste mode** (`src/merge-data.js`, route in `src/app.js` is wiring): line 1 is a name, never a title; a Latin comma or semicolon never splits a name; a one-name list works (today it answers «empty»); empty lines and extra spaces are removed and counted so the panel can say so; tabs keep today's column detection. Today a pasted «أحمد علي / منى حسن» gives the title «أحمد علي» and one row. The paste can run in the browser, or go through `/api/merge/parse` with a flag; your choice, but one reader's rules in one place.
-2. **Pack size from the product's sizes** for the packs price note. Do **not** use the editor's `packs()` helper for this: it is true for table numbers and place cards too (their sizes carry `pack: true` with no `copies`). A pack product here means a size with `pack` and `copies` above 0 (business cards, flyers, ID cards). This fixes the fault noted on #382 for names lists. Numbering (step 2) is greyed on exactly these three products.
+2. **Pack size from the product's sizes** for the packs price note. Do **not** use the editor's `packs()` helper for this: it is true for table numbers and place cards too (their sizes carry `pack: true` with no `copies`). **The rule is Management's list (answer 71 A): business cards, flyers and ID cards are pack products, each name is a whole pack, numbering is greyed there and the packs price note is used there; every other names product (invitations, greeting cards, certificates, name labels, sticker sheets, table numbers, place cards) is single pieces.** Reading the product's data, a size with `pack` and `copies` above 0 is the builder's way to get exactly that list: verify against the product data that it gives these three products and no other, and fix the data or the test if it does not. This fixes the fault noted on #382 for names lists. Numbering (step 2) is greyed on exactly these three products.
 3. **The list's own undo:** the card's undo does not cover the list (it snapshots the card only). Removing a name, removing the list, replacing it and updating it have their own «رجّعه» / «رجّعها», 6 seconds, today's toast.
 4. **The list is kept on a product switch** and comes back on a product that takes one (`editor.js` 491 to 494 keeps it in memory; confirm). Drafts keep the tidied rows as today; the typed text itself is not stored.
 5. **Names mode of the sheet:** «المزيد» then «قائمة أسماء» (and `?names=1` from the product page) shows only the names panel in the sheet, title «اطبع قائمة أسماء». The editor freezes its height while a field has focus (`public/editor.html` near lines 40 to 43) so the keyboard covers the lower part: lift the freeze in names mode so the box, the count and the button stay above the keyboard. **Try it on a real Android phone and an iPhone with the keyboard open.** The sheet may be taller than today's if the card stays in view.
 6. **44 px targets** for every new or changed small control, chip, tab, remove button and row-number link in this panel; **spoken names** with `merge.rowLink` and `merge.name.removeRow`; live count with `aria-live="polite"`; the greyed button with its reason read through `aria-describedby`.
 7. **A typed list is stored and protected exactly like an uploaded file:** same design file, same `listOpenFor`, same cart key. Nothing is sent anywhere except the existing route. Limits unchanged: 1,000 names, 5 MB, 20 columns, 200 characters a cell, the ten products, the server's `cleanMerge` checks.
 8. **Marking long names** uses today's 70 percent rule; on very long lists measure in batches so the panel stays quick.
-9. **Which file is whose.** Yours, no wiring: `editor.js`, `editor.html`, `merge.js`, `merge-data.js`, `i18n-names.js`, the editor's own selectors in `styles.css`. **Wiring, in its own commit "Wiring (main chat to review): names list", lines marked `// ed:`:** `src/app.js` (the parse route's paste flag if you use one; `cleanMerge` accepting `numbered`, step 2), `public/js/i18n.js` only if you must change today's `merge.priceNote` or `merge.count` (prefer not).
+9. **Which file is whose.** Yours, no wiring: `editor.js`, `editor.html`, `merge.js`, `merge-data.js`, the words file you choose (proposal: `i18n-names.js`), the editor's own selectors in `styles.css`. **Wiring, in its own commit "Wiring (main chat to review): names list", lines marked `// ed:`:** `src/app.js` (the parse route's paste flag if you use one; `cleanMerge` accepting `numbered`, step 2), `public/js/i18n.js` only if you must change today's `merge.priceNote` or `merge.count` (prefer not).
 
 ## 8. The seam with the main chat (step 2)
 

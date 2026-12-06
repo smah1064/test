@@ -39,6 +39,8 @@ The editor sets **`numbered: true`** inside `merge` (the design's `merge` and th
 
 ## 5. Unchanged
 
+Pack products (answer 71 A, Management's list): business cards, flyers and ID cards; each name is a whole pack, so they never get numbering and keep «اسم» in your words. Table numbers and place cards are single pieces. The editor chat's code test for this list is its own business and is verified against the product data there.
+
 The proof with its spelling tick and 3 sample rows, the list's privacy (`listOpenFor`), the files the printer or workshop receives, the 1,000 limit, and the ten products. Making is «بينتج مخصوص ليك», never "we print"; no cash on delivery anywhere.
 
 ## 6. How to check it

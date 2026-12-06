@@ -85,3 +85,11 @@ Ruled as they are:
 - English stays in words (both languages are written for the builders), as on our other sheets.
 - A list with no names keeps today's behaviour and today's sentence.
 - Steps 1 and 2 are marked by the sheet's Part A and Part B.
+
+## Ruling 9 (6 Dec 2026, on the build files' check: pass after small fixes)
+
+- `merge.priceNote.packs.two` reads «هتدفع تمن باكوين، …», as the site's own «من باكوين».
+- The pack test (a size with `pack` and `copies` above 0) was run against today's product data: it gives exactly
+  business cards, flyers and ID cards, Management's list for 71 A. Table numbers and place cards carry `pack` with no
+  `copies` and are single pieces.
+- The new words file is the «editor» chat's choice; the build file only proposes it.

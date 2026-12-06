@@ -45,27 +45,27 @@ Task 2026-12-06-names-list. Inputs: `source-issue-344.md`, `study.md`, `question
 **Not losing a list (step 1)**
 18. **Switching between the two ways**: both ways make the same list. A pasted list is kept when she opens the file tab; opening the file tab and uploading while a list exists asks «تستبدل الـ٢٥ اسم بالملف ده؟» («استبدل» / «سيب اللي عندي»). **«شيل القائمة» (and every replace) can be undone for 6 seconds** («رجّعها»).
 19. A list loaded from a file with **one column** is shown in the paste box as text and can be edited. A list with several columns is shown in the file panel as today (no text box), until step 2.
-20. **Switching the product**: the list stays kept. On a product without lists the panel disappears with the list kept, and one line says «القائمة محفوظة، هترجع لو رجعت لمنتج بيقبل قوايم أسماء». (Code today keeps the list in memory; `editor.js:491-494`.)
+20. **Switching the product**: the list stays kept. On a product without lists the panel disappears with the list kept, and one line says «القائمة محفوظة، وهترجع لما تفتح منتج بيقبل قوايم أسماء» (`merge.kept`). (Code today keeps the list in memory; `editor.js:491-494`.)
 21. **Coming back to a saved design**: on the same phone the list is back (draft). On another phone the list is not shown (private): today's sentence `ed.listAgain` stays.
 22. **Undo**: the list is not part of the card's undo (code: undo snapshots the card only). Typing in the box uses the keyboard's own undo; removing a name and removing the list have their own «رجّع». No claim that the main Undo restores names.
 
 **WhatsApp leftovers and phones (step 1)**
-23. When most lines (7 of 10) begin with a number, dot, dash or bullet (`١-`, `1.`, `-`, `•`), the panel **offers** «شيل الأرقام من أول السطور» **showing the effect first** («١- أحمد علي» تبقى «أحمد علي»). Nothing is cleaned silently; «سيبها» keeps them.
+23. When most lines (7 of 10) begin with a number, dot, dash or bullet (`١-`, `1.`, `-`, `•`), the panel **offers** to remove them («أغلب السطور بتبدأ برقم أو شرطة. نشيلها؟», `merge.lead.ask`) **showing the effect first** («١- أحمد علي» تبقى «أحمد علي»). Nothing is cleaned silently; «سيبها» keeps them.
 24. Time stamps, «@» mentions and emoji are **not** cleaned (they may be part of a real name). She edits them in the box.
 25. **Names mode of the sheet**: «المزيد» then «قائمة أسماء» opens the sheet showing only the names panel (the two ways in, the box, the count, the list), not the whole product sheet with the pack grid above it. **Keyboard open at 360**: the box starts at three lines and grows as she types; the count and «استخدم الأسامي دي» stay visible above the keyboard; the price bar hides while the box has focus. Paste works with a long press and with the keyboard's clipboard; no special paste button.
 
 **Errors, no permission, offline (step 1)**
 26. Empty box with «استخدم الأسامي دي»: the button is greyed, with the line «اكتب اسم واحد على الأقل».
-27. Too big a paste (over 5 MB, the file limit): «اللصق كبير. اقسم القائمة على أكتر من طلب.»
+27. Too big a paste (over 5 MB, the file limit): «اللصق كبير. قسّم القائمة على أكتر من طلب.»
 28. The server's answers keep today's words (`mergeEmpty`, `mergeTooMany`, `mergeNotAllowed`, `mergeBad`, `mergeUnreadable`).
 29. Offline: the paste and tidy work on the phone; the preview works; adding to cart says today's offline line.
 30. Nobody else's list: only the customer's key, the order's link or the team can read it (`listOpenFor`): unchanged.
 
 **Step 2: numbering and columns**
-31. **Numbering** («رقّم من ١ لحد ٥٠») exists only on single-piece products (answer 71 A: invitations, greeting cards, certificates, name labels, sticker sheets, table numbers, place cards). Choices: start, how many, digits «١٢٣» or «123», padding (3 digits = «٠٠١»). It shows the first and last number («٠٠١ ... ٠٥٠»). Padded numbers are text. Default digits follow the card's own text language.
+31. **Numbering** (the button «رقّم النسخ», `merge.num.title`; the result line «هيطلع من ٠١ لحد ٥٠») exists only on single-piece products (answer 71 A: invitations, greeting cards, certificates, name labels, sticker sheets, table numbers, place cards). Choices: start, how many, digits «١٢٣» or «123», padding (3 digits = «٠٠١»). It shows the first and last number («٠٠١ ... ٠٥٠»). Padded numbers are text. Default digits follow the card's own text language.
 32. **On business cards, flyers and ID cards the numbering row is shown greyed with the reason**, never hidden: «الترقيم مش متاح هنا: كل اسم بياخد باكو كامل (١٠٠ كارت). تقدر تكتب أو تلصق أسامي.»
 33. **Numbering with names**: if a list exists, the numbers are a new column «الرقم» on the same rows (the count follows the list); if there is no list, the numbers make the rows. Numbers above 1,000 are cut as in rule 16.
-34. **Several columns (tabs)**: a spreadsheet paste is read as columns. A switch «أول سطر عناوين» (off by default) uses line 1 as the titles; off, titles are «عمود ١»، «عمود ٢». Each column is a field chip as today («ضيف حقل»): a column is tied to a text on the design by tapping its chip or typing `{عمود ١}`; a column not used on the design is marked «مش مستخدم». Size and colour columns keep today's special meaning.
+34. **Several columns (tabs)**: a spreadsheet paste is read as columns. A tick box «أول سطر عناوين» (off by default) uses line 1 as the titles; off, titles are «عمود ١»، «عمود ٢». Each column is a field chip as today («ضيف حقل»): a column is tied to a text on the design by tapping its chip or typing `{عمود ١}`; a column not used on the design is marked «مش مستخدم». Size and colour columns keep today's special meaning.
 35. **Fixing one name in place** in the list (tap the name, edit, «تمام»); the text box then follows. 
 36. **Words for a numbered list** (cart, order page, e-mails, the team's panel): «٥٠ نسخة مرقّمة» instead of «٥٠ اسم». These are the main chat's files and go with #382's words (rule: a count says what it counts).
 
@@ -84,7 +84,7 @@ Each: what it shows, **state**, step. Arabic 360 unless said.
 | N7 | The last check | confirm | 1 | Card «راجع الأسامي كويس»: «٥ أسماء. أولهم أحمد علي وآخرهم عمر خالد.» price, «الطلب بينتج مخصوص ليك بالأسامي دي بالظبط.» «أضف إلى السلة» / «ارجع للأسامي». No tick. |
 | N8 | Pack product: مكتب النيل business cards, 5 names | pack | 1 | List of five staff; price «٧٥٠ ج.م.»; note «هتدفع تمن ٥ باكو، باكو لكل اسم (١٠٠ كارت في الباكو)»; chip «٥ أسماء ✎»; the numbering row greyed with its reason when step 2 is on (drawn greyed). |
 | N9 | Numbering on table numbers | numbering | 2 | Start ١، عدد ٢٥، digits «١٢٣» / «123», padding ٢، the result «٠١ ... ٢٥»; the card shows «٠٧»; the list column «الرقم». With names already there: the numbers become a column on the same rows. |
-| N10 | Two columns from a spreadsheet | columns | 2 | «لقينا عمودين من جدول»; switch «أول سطر عناوين»; the two chips «{الاسم}» «{الطاولة}»; the list as two columns; «مش مستخدم» on the unused one; the card shows «أحمد علي - طاولة ٣». |
+| N10 | Two columns from a spreadsheet | columns | 2 | «لقينا عمودين من جدول»; tick box «أول سطر عناوين»; the two chips «{الاسم}» «{الطاولة}»; the list as two columns; «مش مستخدم» on the unused one; the card shows «أحمد علي - طاولة ٣». |
 | N11 | Computer, 1366 wide | all | 1 and 2 | Left panel as N3 with the list; the card large with the preview strip; the last-check card as a dialog. Twin only because the list beside the card is wider. |
 | N12 | States that matter | various | 1 | In words and small strips: empty box (N1), «اكتب اسم واحد على الأقل», a replace confirm, undo toast after «شيل القائمة», a list on another phone (`ed.listAgain`), product with no lists (rule 20), error from the server, offline. Draw only the replace confirm and the undo toast. |
 
@@ -145,7 +145,7 @@ Reuse (unchanged): `merge.title`, `merge.upload`, `merge.example`, `merge.row`, 
 | `merge.lead.done.many` | Removed from {n} lines | اتشالت من {n} سطر |
 | `merge.truncatedPaste` | Your list has {n} names; the first {max} are used. Split bigger lists into more orders. | القائمة فيها {n} اسم؛ هنستخدم أول {max}. قسّم القوائم الأكبر على أكتر من طلب. |
 | `merge.priceNote.packs.one` | You pay for 1 pack of {c} {what}, for 1 name. | هتدفع تمن باكو واحد، لاسم واحد ({c} {what} في الباكو). |
-| `merge.priceNote.packs.two` | You pay for 2 packs of {c} {what}, one pack for each name. | هتدفع تمن ٢ باكو، باكو لكل اسم ({c} {what} في الباكو). |
+| `merge.priceNote.packs.two` | You pay for 2 packs of {c} {what}, one pack for each name. | هتدفع تمن باكوين، باكو لكل اسم ({c} {what} في الباكو). |
 | `merge.priceNote.packs.few` | You pay for {n} packs of {c} {what}, one pack for each name. | هتدفع تمن {n} باكو، باكو لكل اسم ({c} {what} في الباكو). |
 | `merge.priceNote.packs.many` | You pay for {n} packs of {c} {what}, one pack for each name. | هتدفع تمن {n} باكو، باكو لكل اسم ({c} {what} في الباكو). |
 | `merge.check.title` | Check your names | راجع الأسامي كويس |
@@ -178,7 +178,8 @@ Reuse (unchanged): `merge.title`, `merge.upload`, `merge.example`, `merge.row`, 
 | `merge.num.column` | Number | الرقم |
 | `merge.num.no` | Numbering is not available here: each name takes a whole pack ({c} {what}). You can still type or paste names. | الترقيم مش متاح هنا: كل اسم بياخد باكو كامل ({c} {what}). تقدر تكتب أو تلصق أسامي. |
 | `merge.cols.found.two` | Found 2 columns from a table | لقينا عمودين من جدول |
-| `merge.cols.found` | Found {n} columns from a table (3 or more) | لقينا {n} أعمدة من جدول |
+| `merge.cols.found` | Found {n} columns from a table (3 to 10) | لقينا {n} أعمدة من جدول |
+| `merge.cols.found.many` | Found {n} columns from a table (11 or more) | لقينا {n} عمود من جدول |
 | `merge.cols.header` | First line is column titles | أول سطر عناوين |
 | `merge.cols.default` | Column {n} | عمود {n} |
 | `merge.cols.unused` | Not used | مش مستخدم |
