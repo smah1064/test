@@ -90,3 +90,13 @@ Part B:
 6. The job's small note form goes once the thread exists; old notes stay in the job's log.
 7. An @mention offers only people who may open that order or job.
 8. The 1,000 characters and 3 files a message are proposals; the limits are the main chat's to set.
+
+## Ruling 6 (18:30 Cairo, 6 Dec 2026): part A, the design-system pass
+
+`ds-a.md` is accepted, with its seven open points as it recommends (the «مرتبي» sheet moves to the dashboard's
+side-sheet frame so it can hold the three tabs; calendar bars annual blue, sick purple, casual grey, each with its
+letter, never colour alone; the month grid scrolls inside its card with the names column fixed; «في إجازة النهارده»
+is a quiet note line; leave tags as approvals today; two-letter weekday names on the phone's week strip; the
+device's own date fields). The four spec problems it found are settled so: the ID sample shows the first two and the
+last two digits only («٢٩ •••• ٤٥»); screen A12 follows rule 34 (the address shows only «العنوان متسجل»); the chips
+on A1 are one scrolling strip at 360; where the spec and `ds-a.md` differ on a part, `ds-a.md` wins.
