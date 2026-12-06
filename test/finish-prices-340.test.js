@@ -265,6 +265,13 @@ test('a plan with finishes: the «تشطيبات» step and its rules; a remake 
     assert.strictEqual((await admin(s.base, `/api/admin/items/${id}/jobs/s1:A/check`, 'POST', { ok: true })).status, 200);
     r = await send('s2:A', foil.id);
     assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    // The step's message: what was done before, then its own work, numbered in the whole item's order (as its file is named).
+    const msg = decodeURIComponent(new URL(r.json.whatsappUrl).searchParams.get('text'));
+    assert.match(msg, /اتعمل قبل كده على الورق: الطباعة، لمعة مسطّحة\./);
+    assert.match(msg, /المطلوب منكم:/);
+    assert.match(msg, /٣\. بصمة فويل ذهبي \(هوت فويل\): الملف اللي آخره \u200e?_03_HOTFOIL-GOLD/);
+    assert.match(msg, /٤\. القص/);
+    assert.doesNotMatch(msg, /١\. الطباعة/);
     assert.strictEqual((await admin(s.base, `/api/admin/items/${id}/house-back?job=s2:A`, 'POST', {})).status, 200);
     // Nothing chosen in «المشكلة في إيه؟»: refused; a pass of the item and «من أول مرحلة»: both steps open again.
     assert.strictEqual((await admin(s.base, `/api/admin/items/${id}/jobs/s2:A/check`, 'POST', { ok: false, reason: 'الفويل مقشّر والورق اتبوّظ' })).json.code, 'redoWhere');

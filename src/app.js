@@ -13332,6 +13332,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (Its own lines' product codes, #136.)
       if (item.quantities && item.quantities.length) { delete view.skuLines; Object.assign(view, partSkus(item, lines)); }
       msgDesign = { ...design, sides: design.sides.filter((sd) => step.sides.includes(sd.id)) };
+      // (#340 F3: a step of an item with finishes: its message numbers its work in the whole item's order, as its files are named.
+      // Not enumerable: the stage is kept with the send, the design is not.)
+      if (finishWork.passesOf(design).length) Object.defineProperty(msgDesign, 'finStep', { value: { sides: step.sides, last: plan.steps.indexOf(step) === plan.steps.length - 1, full: design } });
       stage = { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, part: plan.parts.length > 1 ? plans.partName(job.part, lang) : null, method: (dispatch.METHOD_NAMES[step.process] || (step.process === 'finish' ? { en: 'Finishes', ar: 'تشطيبات' } : {}))[lang] || step.process };
       if (rows) {
         const list = readMergeList(design);

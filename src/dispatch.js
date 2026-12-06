@@ -437,10 +437,14 @@ function jobLines(order, item, design, lang) {
  * edge band and whose foil it is; on the black card, the paper and who brings the card. [] without finishes.
  */
 function finishLines(item, design, lang) {
-  if (!design || !(design.sides || []).some((sd) => sd && sd.process === 'finish')) return [];
+  // (A work plan's step: the whole design, and the step's sides, so the numbers are the item's own; app.js marks it `finStep`.)
+  const fs = design && design.finStep;
+  const full = fs ? fs.full : design;
+  if (!full || !(full.sides || []).some((sd) => sd && sd.process === 'finish')) return [];
+  if (fs && !(design.sides || []).length) return [];
   const per = (item && item.size && Number(item.size.copies)) || 1;
   const cards = per * ((item && Number(item.copies)) || 1);
-  return finishWork.messageLines(design, lang, { digits, card: item && item.blanksOurs ? 'ours' : item && item.blanksOurs === false ? 'theirs' : null, cards });
+  return finishWork.messageLines(full, lang, { digits, card: item && item.blanksOurs ? 'ours' : item && item.blanksOurs === false ? 'theirs' : null, cards, ...(fs ? { step: { sides: fs.sides, last: fs.last } } : {}) });
 }
 
 /**

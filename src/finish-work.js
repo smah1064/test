@@ -65,10 +65,23 @@ const fileBase = (orderNo, design, side) => `${orderNo || 'design'}-${design.pro
  * ending in Arabic), then the files' rule, the edge band (and the fold on a folder) and whose foil it is. [] without finishes.
  * `card`: 'ours' (with `cards`, how many go with the job) or 'theirs' for a black card; `digits(n, lang)`.
  */
-function messageLines(design, lang, { digits = (v) => String(v), card = null, cards = 0 } = {}) {
-  const w = workOf(design);
-  if (!w) return [];
+function messageLines(design, lang, { digits = (v) => String(v), card = null, cards = 0, step = null } = {}) {
+  const w0 = workOf(design);
+  if (!w0) return [];
   const ar = lang === 'ar';
+  // (#340 F3, part a's step message: a work plan's step says what was done before on the sheets, then only its own work, numbered
+  // in the whole item's order of work as its file names are; the cutting goes with the last step.)
+  let w = w0;
+  let before = [];
+  if (step) {
+    const mine = new Set((step.sides || []).map((id) => (finishes.parseLayerId(id) || {}).pass).filter(Boolean));
+    const prints = (step.sides || []).some((id) => !finishes.isFinishId(id));
+    const keep = (x) => (x.kind === 'print' || x.kind === 'lam' ? prints : x.kind === 'pass' ? mine.has(x.pass) : x.kind === 'cut' ? Boolean(step.last) : false);
+    const first = w0.steps.findIndex(keep);
+    before = first > 0 ? w0.steps.slice(0, first).filter((x) => !keep(x)) : [];
+    w = { ...w0, steps: w0.steps.filter(keep), passes: w0.passes.filter((p) => mine.has(p)) };
+  }
+  const word = (x) => (x.kind === 'print' ? (ar ? 'الطباعة' : 'printing') : x.kind === 'lam' ? (ar ? 'السلوفان المط' : 'matte lamination') : finishes.passName(x.pass)[ar ? 'ar' : 'en']);
   const name = (p) => finishes.passName(p)[ar ? 'ar' : 'en'];
   const lines = [];
   if (w.black) {
@@ -76,7 +89,8 @@ function messageLines(design, lang, { digits = (v) => String(v), card = null, ca
     if (card === 'ours') lines.push(ar ? `الكارت الأسود: من عندنا، ${digits(Number(cards).toLocaleString('en-US'), lang).replace(/,/g, '٬')} كارت رايحين مع الشغلانة.` : `The black card: ours, ${Number(cards).toLocaleString('en-US')} cards go with this job.`);
     else if (card === 'theirs') lines.push(ar ? 'الكارت الأسود: من عندكم.' : 'The black card: yours.');
   }
-  lines.push(ar ? 'ترتيب الشغل:' : 'Order of work:');
+  if (before.length) lines.push(ar ? `اتعمل قبل كده على الورق: ${before.map(word).join('، ')}.` : `Done before on the sheets: ${before.map(word).join(', ')}.`);
+  lines.push(before.length ? (ar ? 'المطلوب منكم:' : 'What you do:') : ar ? 'ترتيب الشغل:' : 'Order of work:');
   for (const st of w.steps) {
     const n = ar ? `${digits(st.n, lang)}.` : `${st.n}.`;
     if (st.kind === 'print') lines.push(`${n} ${ar ? 'الطباعة' : 'Printing'}`);
