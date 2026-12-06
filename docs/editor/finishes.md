@@ -63,8 +63,8 @@ black card; every finish is refused (`finishOff`).
 |---|---|---|
 | F1 | The server's side on the one switch: `src/gloss.js`, `gloss-rules.js`, the wiring (old raised-gloss option removed) | Done |
 | F2 | The editor on `product.finishes`: parts saved with `finish`, one mask per pass per side, the price; #306's tests moved to letterheads and folders | Done |
-| F3 | Looks: the finish's tint per kind and colour, the one finish mark, text styles (parts 1 and 7) | Next |
-| F4 | The Finishes layer and pill, the product sheet's row and the packs, under 1,000 (greyed, ask, go to 1,000), kept parts (parts 1, 2, 3, 12) | |
+| F3 | Looks: the finish's tint per kind and colour, the one finish mark, text styles (parts 1 and 7) | Done |
+| F4 | The Finishes layer and pill, the product sheet's row and the packs, under 1,000 (greyed, ask, go to 1,000), kept parts (parts 1, 2, 3, 12) | Next |
 | F5 | The finish cards and foil colours (phone strip, computer panel), paper and lamination rules, the limit; the close-up on a small part (parts 4, 8) | |
 | F6 | The list, the chip, the meter, the checks before the cart, the server's recheck `finishCheck` (parts 5, 6) | |
 | F7 | The black folder card (part 11) | |
@@ -152,12 +152,73 @@ cards (F5). The tests set any pass through the hook `setFinish`.
 - **Hooks for the tests** (`window.__editor`): `finState()` → `{ copies, passes: [{ pass, parts, price }], total }`,
   `setFinish(index | object, pass | null)` (one history step), `exportFinishMask(side, pass)`.
 
+## F3: each finish's look, the one finish mark, text styles under a foil (done)
+
+The pictures `img/s1`, `f03`, `s2`, `f16` of the #340 design (build file parts 1 and 7, ds-check-customer section 2) are
+the spec; the numbers in the code are the approved design's (`mock/finish-draw.js`, `mock/finish.css`), written as ours.
+
+- **One entry point for a part's look:** `POD_GLOSS_DRAW.paintFinish(ctx, silhouette, pass, { w, h, k, paper, dark, px })`
+  in `public/js/gloss-draw.js` → `{ tier, short, box }` (`tier`: `flat` | `full` | `mark`). It draws on its own scratch
+  canvas, so its punching out never erases what the caller drew. The editor uses it now; the proof and the preview move to
+  it in F8–F9.
+  - flat spot UV: #306's look, unchanged (white halo, violet outline, tint, 45° hatch);
+  - raised gloss: the same plus the **lift edge** (the outline once more, 2 px right and down, `rgba(23,26,33,.6)`);
+  - raised foil: solid metal in its colour, the one `#4a5160` outline (1.5 px), a light rim inside the top and left, the
+    lift edge;
+  - hot foil: solid metal, the outline, no lift, a 1 px pressed-in line inside the top and left;
+  - holographic: hard bands at 60°; glitter: an 8 px tile of grains; white hot foil: white with the outline;
+  - **on the black card** (folders' `finishes.blackCard`, read from the data): no outline on a foil, the lift edge turns
+    light (`rgba(255,255,255,.35)`), a clear gloss is drawn in lilac.
+- **The size floor**, by the part's shorter side on screen (CSS px, read from the shape itself, not its box), numbers in
+  `gloss-rules.js` `SETTINGS`: `markHideUnderPx` 28 and more = full look and mark; `lookFlatUnderPx` 12 to 27 = full look,
+  no mark; under 12 = outline and a flat fill (holographic and glitter flat silver). The floor now applies on every
+  device (#306 hid the mark on phones only).
+- **The one finish mark:** new `public/js/finish-mark.js` (`window.POD_FINISH_MARK`; runs in Node for the unit tests) and
+  `public/css/finish.css` (prefixes `finish-` and `foil-` only), both loaded by `editor.html`. `parse(pass)`,
+  `name(pass, lang)` («بصمة فويل ذهبي» / "Hot foil, gold"), `svg(pass, { size, dark })`, `html(pass, lang)` (one
+  `<span class="finish-mark finish-mark--<kind> foil-<colour>" role="img" aria-label="…">`), `draw(ctx, x, y, pass, px)`,
+  `foilFill`, `FOILS`. The glyph says the material (a sparkle = a clear gloss, a dot in its colour = a foil); the disc says
+  the height (a lift crescent = raised). The proof, the cart, the order page and the invoice will load this same file: no
+  page draws its own dot. The CSS rules are two classes deep (`.finish-mark.finish-mark…`) so the site's list rules
+  (`.layers li span { flex: 1 }`) never stretch it; a foil's grey ring is two classes deep too, or the base rule's violet
+  would win (found in review, tested).
+- **The editor** (`editor.js`, section "How a finish shows"): `glossSilhouette` draws each part in its pass's look
+  (cached per object, pass, paper and zoom), `glossPaintList` draws the pictures and, from the floor up, the mark at the
+  part's top-left (`glossMarkPoint`). Both layers: on the Print layer a finished part keeps its look and mark. Never in an
+  export (exports render on another canvas; `ctx === canvas.contextContainer && !st.exporting`). Removed: `GLOSS_LOOK`,
+  `glossFilled`, `glossGrown`, `glossMark` (the "no ink" slashed mark of #306 is gone: one mark per kind).
+- **The corner overview** ("fault 10" of the build plan; `drawOverview`): it is a `toCanvasElement` picture, where the
+  looks never went, so a finished part showed only as its print. The looks are now painted on it at its scale, without
+  marks.
+- **Zoom:** the silhouette cache stretched the old picture while the zoom moved and asked for a redraw 170 ms later, but
+  that redraw found the zoom still different and asked again, for ever (a render every 170 ms, and never the true size).
+  It now redraws once the zoom rests; the size floor needs the true size.
+- **Text styles under a foil (Part 7, question 25):** only with the switch on, on a side that takes finishes. A text with
+  a FOIL is drawn plain while it has the foil: `finPlain` / `finPlainSwap` switch its shadow, stroke and fill to the plain
+  style during the draw and put them back after, so its saved `textFx`, shadow and fill never change and removing the foil
+  brings the style back. The style row (phone strip and computer panel) is greyed (`finish-fx-off`: dashed chips, plain
+  grey samples, none active, `aria-disabled`) with `finish.fxOff` under it, and a tap on it does nothing. A clear gloss
+  leaves the styles alone in this stage: its stop is F6's check (`gloss-rules.js` `SOFT_FX` / `LETTER_FX` list them; they
+  match `TEXT_FX` exactly, tested).
+  - **Plain in what is printed too** (review decision, the «editor» chat): the ink under a foil is printed (the agreed
+    data, `knockOut: false`), so a foil text's shadow or glow left in the print file would show beside the foil while the
+    screen shows plain letters. `finPlainAll` is applied in `withArtworkOnly` (every print file, finish mask, merge
+    picture, SVG and preview layer), `exportPreview` (the cart picture) and the overview. Its mask is therefore the plain
+    letters only.
+- **The gold style's name:** on letterheads and folders with the switch on, `fx.gold` reads «تدرّج ذهبي (طباعة)» / "Gold
+  gradient (print)" (`fxName`), so a printed gold is never taken for foil; «ذهبي» / "Gold" everywhere else.
+- **Words** (`public/js/i18n.js`, one block after `fx.ocean`, each line `// ed:`, in the wiring commit): `finish.<kind>`,
+  `.sub`, `.short`; `finish.plain`, `finish.withColour`, `foil.<colour>`, `paper.blackcard`, `fx.gold.print`,
+  `finish.fxOff`, `finish.only`, `finish.only.short` (the last two for F4's layers list).
+
 ## Known limits
 
 - **The masks' resolution** (above): 407 ppi on letterheads, 271 ppi on folders, because the mask is drawn in the
   customer's browser, and one picture there can't pass about 16 million pixels on a phone. Fine for spot UV and foil on
   words of a normal size; very thin lines or small text in foil would show it first. If a printer asks for 600 ppi, a
   later stage can send the mask in two halves (each under the cap) for the server to join. Not decided; not built.
+- **A foil on a group:** a text style is switched off for a foil TEXT on the canvas's top level. A text inside a group
+  that has a foil keeps its style (groups are rare on letterheads; F5's cards decide what a group's finish offers).
 
 ## Notes for the main chat (said in the `[MERGE]`)
 
@@ -183,5 +244,13 @@ cards (F5). The tests set any pass through the hook `setFinish`.
   (spot UV and hot foil gold): one layer and one mask each, each mask holding only its own parts, each finish priced once,
   the server's quote the same), `finish-checks.e2e.js`
   (the zones, the meter and the checks), `finish-proof.e2e.js`, `finish-dashboard.e2e.js`, `finish-preview.e2e.js`
-  (folders).
+  (folders), and `finish-look.e2e.js` (F3: each kind's look read from the canvas's pixels (lift edge, pressed-in line, rim,
+  bands, white with its outline), the size floor (flat silver under 12 px, no mark at 20 px, the mark at 30 px), both
+  layers; nothing of the looks in the print file or the mask; text styles under a foil in each language (drawn plain,
+  the row greyed with `finish.fxOff`, a tap ignored, the style back when the foil goes, the saved JSON unchanged); a foil
+  text prints plain and its mask is the plain letters; the mark as HTML (rings, lift, 16 px in the layers list); the black
+  card (no outline, a light lift); the corner overview; a pass change redraws the look). Unit: `test/finish-mark.test.js`
+  (every pass's name in both languages, the SVG and HTML of each kind and colour, the CSS has a rule for each) and the
+  floor settings and style lists in `test/finish-rules.test.js`.
+- **Mutation checks (F3):** each guard taken out in turn makes its test fail (see the stage's commit message).
 - Old designs: a letterhead or folder saved before #340 has none of the new keys and saves byte for byte as before (tested).

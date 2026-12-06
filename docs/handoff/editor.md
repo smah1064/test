@@ -53,7 +53,9 @@ So:
   `public/css/more-products.css`. New with raised gloss (#306), now the finishes' (#340): `gloss-rules.js` (shared with the server: its numbers
   are the printer's rules), `i18n-gloss.js`, `gloss-proof.js` (the gloss on the proof, loaded by `proof.html` and
   `cart.html`) and `gloss-draw.js` (the gloss drawing shared by the proof and the preview, loaded by `editor.html`,
-  `proof.html` and `cart.html`). New with «شوفه في مكانك» (#323): `view-room.js`, `room-draw.js`, `i18n-room.js`,
+  `proof.html` and `cart.html`). New with the finishes (#340): `finish-mark.js` (`window.POD_FINISH_MARK`, the one finish
+  mark and the foil fills, for every page that shows a finish) and `public/css/finish.css` (its look and the foil colours;
+  prefixes `finish-` / `foil-`). New with «شوفه في مكانك» (#323): `view-room.js`, `room-draw.js`, `i18n-room.js`,
   `public/css/view-room.css` and `public/css/room-draw.css` (loaded by `preview.js` only while the switch is on; the
   `/design` and `/product` pages will use the same window).
 - The editor's parts of `public/css/styles.css` (roughly lines 159–1049, 1580, 1610–1982, 2156, 2473: the editor,
@@ -175,8 +177,13 @@ pill and `#method-field`, before the quantity box on a product with finishes: `g
 (view state `st.glossLayer`, never saved; print faded 50% at render time; printed parts locked by `glossLock`); tap or
 tick row `toggleGloss` / `glossTickHtml` (sets `finish: 'spotuv'` until F5's cards); `glossKindOf` (a photo never takes a
 finish; a picture with a transparent edge is a logo); the Shapes tool adds `finishOnly` + `finish: 'spotuv'` shapes on
-the layer (~2273); the tint `glossPaint` / `glossSilhouette` inside the `canvas._renderObjects` override (main canvas
-only, never while `st.exporting`); layers tags `glossLayerTag`; the meter `renderGlossMeter` / `glossCoverage`
+the layer (~2273); each part's look `glossPaint` / `glossPaintList` / `glossSilhouette` (cached per object, pass, paper
+and zoom; drawn by `POD_GLOSS_DRAW.paintFinish`, the mark by `POD_FINISH_MARK.draw` from the size floor up) inside the
+`canvas._renderObjects` override (main canvas only, never while `st.exporting`), and on the corner overview
+(`drawOverview`, no marks); the paper the looks know `finPaper` (the black card from `finishes.blackCard`); a foil text is
+drawn plain, `finPlain` / `finPlainSwap` (screen) and `finPlainAll` (`withArtworkOnly`, `exportPreview`, the overview: what
+is printed matches the screen), its style row greyed (`finTextFoil`, `textFxGroup`, the phone `fx` strip) and `fx.gold`
+named `fx.gold.print` (`fxName`); layers tags `glossLayerTag`; the meter `renderGlossMeter` / `glossCoverage`
 (`GLOSS_METER_ROOM` in `pillRoom`); the bands `glossZones` / `glossPaintBands` (the edge hatch; the folder's spine as a
 middle band between its two dash-dot fold lines); the checks `glossIssues` (joined in `checkIssues`; a stop is
 `level: 'error'` plus `stop: true`), "Add to cart" `glossCollect` / `glossJump`, and the save `glossAddSide`: per pass used
@@ -187,7 +194,8 @@ Saved on the parts only: `finish: '<pass>'`, `finishOnly: true` (`EXTRA_PROPS`, 
 `glossObjects`, `setGlossLayer`, `toggleGloss`, `glossCoverage`, `glossZones`, `glossIssues`, `exportFinishMask`,
 `renderGlossMeter`, `glossMarkPoint`, `finState` (`{ copies, passes: [{ pass, parts, price }], total }`), `setFinish`.
 The preview: `glossPreviewData` gives each side `gloss: { mask }` (the union of its passes) at `POD_PREVIEW.open`;
-`public/js/gloss-draw.js` (`window.POD_GLOSS_DRAW`) holds the drawing (`LOOK`, `SHINE`, `overView` / `onlyView` / `shine`);
+`public/js/gloss-draw.js` (`window.POD_GLOSS_DRAW`) holds the drawing (`LOOK`, `SHINE`, `overView` / `onlyView` / `shine`, and
+`paintFinish`, the one entry point for a part's look per kind and colour, #340 F3);
 `preview.js` section "Raised gloss (#306 stage D2)" draws the «اللمعة» tab (`#pv-gviews`) and the shine in Realistic;
 `preview3d.js` section "Raised gloss" the rim, shadow and moving band (F8 replaces them with the true shine per kind).
 The proof: `public/js/gloss-proof.js` (`window.PODGlossProof`) reads each side's `finishes[]` and draws the three views
@@ -368,7 +376,8 @@ A `[MERGE]` without its documentation goes back to you, the same as one without 
    step went live at `807c4c89` ([MERGE] #341, with the main chat's own removal at `07f9a20e`). Next: the
    finishes on letterheads and folders and the black folder, after the UI/UX account's pictures (#340) and the owner's
    yes. *Status (6 Dec 2026):* the pictures are approved ("Yes and do recommended for all"); the build is under way in
-   stages F1–F9 (`docs/editor/finishes.md`), switched off.
+   stages F1–F9 (`docs/editor/finishes.md`), switched off. Stage 1 (F1–F2) is live at `cb8639da` ([MERGE] #375);
+   F3 (the looks, the one mark, text styles under a foil) is done on the branch.
 4. **New editor features the owner plans:** each one starts as a `[DESIGN] Editor: …` issue for the UI/UX account.
    Write in it what the feature must do and what you found in the code (where it fits, what it touches), so the
    picture can be drawn against the real editor.
