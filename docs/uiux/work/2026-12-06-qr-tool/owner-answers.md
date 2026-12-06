@@ -46,3 +46,8 @@ The answer arrived before questions 71 to 73 (#344) were put to him, so it does 
 
 Meaning: when the two build files are written and checked, they are posted on #343: `handoff-editor.md` for the
 «editor» chat and `handoff-main.md` for the main chat. This OK covers these two files on #343 only.
+
+**Done, 6 Dec 2026, 14:50 Cairo time:** after one check (`qa-handoff.md`: pass with fixes, all made), the two files
+are on #343: for the «editor» chat https://github.com/smah1064/test/issues/343#issuecomment-7457676424 and for the
+main chat https://github.com/smah1064/test/issues/343#issuecomment-7457676572. Next on it: the builders' questions and
+`Live at`, in the daily review.

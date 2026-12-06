@@ -13,3 +13,6 @@ Questions 71 to 73 were put to him on 6 Dec 2026 at 14:45 Cairo time, with `toda
   that one comment.
 
 These answers approve the decisions, not a design: the picture comes next, and sending needs his separate OK.
+
+**Done for 73, 6 Dec 2026, 14:49 Cairo time:** the comment is on #382:
+https://github.com/smah1064/test/issues/382#issuecomment-7457657722
