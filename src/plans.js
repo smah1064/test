@@ -56,7 +56,7 @@ const bad = (code) => Object.assign(new Error(code), { code });
  * The methods a step of this item may use (#123 3.2, #369; the dashboard's stepKeysFor): its own, and the others of its
  * kind of product. Embroidery only on cloth: a mug never gets an embroidery step.
  */
-const STEP_FAMILIES = [['dtf', 'dtg', 'embroidery', 'textile'], ['sublimation', 'uv'], ['engrave', 'lasercut', 'cnc', 'uv'], ['paper', 'photo', 'canvas', 'book', 'uv']];
+const STEP_FAMILIES = [['dtf', 'dtg', 'embroidery', 'textile', 'press'], ['sublimation', 'uv'], ['engrave', 'lasercut', 'cnc', 'uv'], ['paper', 'photo', 'canvas', 'book', 'uv']];
 function stepMethods(item) {
   const own = [...new Set([...processesOf(item), item.process, ...(item.sides || []).map((sd) => sd && sd.process)].filter(Boolean).map((p) => String(p).toLowerCase()))];
   const cloth = own.some((p) => ['dtf', 'dtg', 'textile', 'embroidery'].includes(p));
