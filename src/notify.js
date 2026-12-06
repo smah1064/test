@@ -167,7 +167,7 @@ function itemLine(it, lang) {
   // A plain item (sold unprinted, kind 'blank'): no print side, and pieces rather than copies (QA 28 Nov).
   const blank = it.kind === 'blank';
   // (A booklet's many pages: their count, «٣٢ صفحة», not 32 names. Management, 1 Dec 2026.)
-  const printed = (it.sides || []).filter((s) => !(s && s.process === 'spot-uv')); // ed: raised gloss (#306): a gloss layer is no side of the customer's (the cart and the order page leave it out too)
+  const printed = (it.sides || []).filter((s) => !(s && (s.process === 'spot-uv' || s.process === 'finish'))); // (#340: a finish layer is no side either: the finishes are listed under the item) // ed: raised gloss (#306): a gloss layer is no side of the customer's (the cart and the order page leave it out too)
   const sides = photoset || blank ? '' : printed.length > 4 ? t.pages(printed.length) : printed.map((s) => name(s && s.name)).filter(Boolean).join(t.sides); // ed: raised gloss (#306): the printed sides only
   const lines = Array.isArray(it.quantities) ? it.quantities.filter((l) => l && Number(l.qty) > 0) : [];
   const parts = [name(it.productName)];
@@ -193,6 +193,8 @@ function itemLine(it, lang) {
   // (#363: in Arabic the parts are joined with «، »: a « · » beside «٢٠٠ كارت» can read as ٢٠٠٠.)
   return parts.filter(Boolean).join(t.partSep);
 }
+/** #340: an item's finishes, one name each («بصمة فويل ذهبي»), listed under the item in the e-mails; [] without any. */
+const finishNames = (it, lang) => (Array.isArray(it && it.finishes) ? it.finishes : []).map((f) => tr(f && f.name, lang)).filter(Boolean);
 const dayOf = (ymd, lang) => {
   try {
     return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(ymd + 'T12:00:00Z'));
@@ -247,7 +249,7 @@ function adminWhatsAppText(order, links, lang) {
     deliveryText(order, lang),
     `${c.name} · ${c.phone}`,
     addressOf(c, lang),
-    ...order.items.slice(0, 10).map((it) => `- ${itemLine(it, lang)}`),
+    ...order.items.slice(0, 10).flatMap((it) => [`- ${itemLine(it, lang)}`, ...finishNames(it, lang).map((n) => `  ${n}`)]),
     order.items.length > 10 ? '…' : '',
     c.notes ? `${t.notes}: ${c.notes}` : '',
     links.admin,
@@ -261,7 +263,7 @@ function emailHtml(order, links, lang, forAdmin) {
   const c = order.customer;
   const rows = order.items.map((it, i) => `
     <tr>
-      <td style="padding:8px 0;border-bottom:1px solid #eee">${num(i + 1, lang)}. ${esc(itemLine(it, lang))}</td>
+      <td style="padding:8px 0;border-bottom:1px solid #eee">${num(i + 1, lang)}. ${esc(itemLine(it, lang))}${finishNames(it, lang).map((n) => `<br><span style="color:#555;font-size:13px">${esc(n)}</span>`).join('')}</td>
       <td style="padding:8px 0;border-bottom:1px solid #eee;white-space:nowrap;text-align:${lang === 'ar' ? 'left' : 'right'}">${esc(money(it.price, lang))}</td>
     </tr>`).join('');
   const sum = (label, value, bold) => `<tr><td style="padding:4px 0;${bold ? 'font-weight:700' : ''}">${esc(label)}</td><td style="padding:4px 0;text-align:${lang === 'ar' ? 'left' : 'right'};${bold ? 'font-weight:700' : ''}">${esc(value)}</td></tr>`;
@@ -299,7 +301,7 @@ const emailText = (order, links, lang, forAdmin) => {
   return [
     forAdmin ? `${t.newOrder} ${order.number}` : `${t.thanksHi(c.name)}\n${madeOrder(order) ? t.thanksBodyMade : t.thanksBody}\n${t.orderNo} ${custNo(order.number, lang)}${payNowText(order, lang, links.track) ? `\n\n${payNowText(order, lang, links.track)}` : ''}`,
     '',
-    ...order.items.map((it, i) => `${num(i + 1, lang)}. ${itemLine(it, lang)} · ${money(it.price, lang)}`),
+    ...order.items.flatMap((it, i) => [`${num(i + 1, lang)}. ${itemLine(it, lang)} · ${money(it.price, lang)}`, ...finishNames(it, lang).map((n) => `   ${n}`)]),
     '',
     // (The same sums as the HTML part, so the lines add up to the total: QA 25 Nov.)
     `${t.subtotal}: ${money(order.subtotal, lang)}`,
@@ -651,7 +653,7 @@ function shippedContent(order, links, lang) {
     sh.trackingNumber ? [t.trackingNumber, sh.trackingNumber] : null,
     sh.eta ? [t.eta, etaText(sh.eta, lang)] : null,
   ].filter(Boolean);
-  const items = (order.items || []).map((it, i) => `${num(i + 1, lang)}. ${safeLine(it, lang)}`);
+  const items = (order.items || []).flatMap((it, i) => [`${num(i + 1, lang)}. ${safeLine(it, lang)}`, ...finishNames(it, lang).map((n) => `   ${n}`)]); // (#340: each finish on its own line under the item)
   const end = lang === 'ar' ? 'left' : 'right';
   const guar = guarantee(order, lang, links.base);
   const button = (href, label, primary) => `<a href="${esc(href)}" style="${primary ? 'background:#ca3d1a;color:#fff;' : 'background:#fff;color:#16181d;border:1px solid #d5d8de;'}text-decoration:none;padding:11px 18px;border-radius:10px;display:inline-block;font-weight:700;margin:0 0 8px">${esc(label)}</a>`;

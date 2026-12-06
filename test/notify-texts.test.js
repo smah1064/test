@@ -219,3 +219,22 @@ test('a plain (unprinted) item: pieces, and no print side', () => {
   assert.strictEqual(notify.itemLine(it, 'ar'), 'كوباية إزاز مسحوبة ١٢ أونصة، إزاز شفاف، ١٢ أونصة، ٣ قطع');
   assert.match(notify.itemLine({ ...it, kind: undefined }, 'en'), /Front · 3 copies/, 'printed items as before');
 });
+
+test('#340: each finish on its own line under its item, in the order and shipped e-mails, both languages', async () => {
+  const fin = (pass, en, ar, price) => ({ pass, name: n(en, ar), price });
+  const lh = {
+    id: 'f', productName: n('Letterhead Paper', 'ورق مراسلات (ليترهيد)'), color: WHITE, size: { label: n('1000 sheets', '1000 ورقة') }, price: 4900,
+    sides: [{ id: 'front', name: n('Front', 'الأمام') }, { id: 'fin-spotuv-front', on: 'front', process: 'finish', pass: 'spotuv', name: n('Flat gloss (Front)', 'لمعة مسطّحة (الأمام)') }],
+    finishes: [fin('spotuv', 'Flat gloss', 'لمعة مسطّحة', 600), fin('hotfoil-gold', 'Hot foil, gold', 'بصمة فويل ذهبي', 800)],
+  };
+  const o = order({ items: [lh], subtotal: 4900, total: 5000 });
+  await notify.orderPlaced(o, { origin: 'https://shop.example.test', lang: 'ar' });
+  const toCustomer = sent.find((s) => s.kind === 'email' && s.body.to[0].email === 'mona@example.test').body;
+  assert.match(toCustomer.textContent, /١\. ورق مراسلات \(ليترهيد\)، أبيض، ١٠٠٠ ورقة، الأمام · .+\n {3}لمعة مسطّحة\n {3}بصمة فويل ذهبي/);
+  assert.doesNotMatch(toCustomer.textContent, /لمعة مسطّحة \(الأمام\)/, 'the finish layer is not a printed side');
+  assert.match(toCustomer.htmlContent, /<br><span[^>]*>بصمة فويل ذهبي<\/span>/);
+  sent = [];
+  await notify.orderShipped({ ...o, lang: 'en' }, { origin: 'https://shop.example.test' });
+  const shipped = sent.find((s) => s.kind === 'email').body;
+  assert.match(shipped.textContent, /1\. Letterhead Paper · White · 1000 sheets · Front\n {3}Flat gloss\n {3}Hot foil, gold/);
+});
