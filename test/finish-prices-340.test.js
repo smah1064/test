@@ -192,3 +192,36 @@ test('an item with finishes waits in Review with the reason «finish»; one with
     assert.ok(!(plain.review && plain.review.reasons || []).includes('finish'));
   } finally { s.stop(); }
 });
+
+// #340 F3 (part e): one charge with lines. The maker's job is set line by line (the printing, then each pass), its amount their sum;
+// the order's cost box lists one line per pass with its maker, and the item's cost parts split « + تشطيبات».
+test('a charge with finishes: set line by line; the order\'s cost box lists the passes and their sum', { timeout: 240000 }, async () => {
+  const s = await start({ finishes: true });
+  try {
+    const h = (await admin(s.base, '/api/admin/houses', 'POST', { name: 'مطبعة النور', whatsapp: '01112223344' })).json;
+    assert.strictEqual((await admin(s.base, `/api/admin/houses/${h.id}/finish-prices`, 'PUT', { prices: [{ productId: 'letterhead', sizeId: '1000', kind: 'spotuv', amount: 500 }] })).status, 200);
+    assert.strictEqual((await admin(s.base, `/api/admin/houses/${h.id}/prices`, 'PUT', { prices: [{ productId: 'letterhead', sizeId: '1000', first: 1.2 }] })).status, 200);
+    const d = await s.make(letterhead(['spotuv', 'hotfoil-gold']));
+    const q = await (await s.post('/api/cart/quote', { designIds: [d.id] })).json();
+    const o = await (await s.post('/api/orders', { customer: { name: 'Laila Samir', phone: '01055556666', governorate: 'cairo', city: 'Maadi', address: '3 Street 9' }, designIds: [d.id], expectedTotal: q.total })).json();
+    const kinds = (await admin(s.base, `/api/admin/items/${o.items[0].id}/printers`)).json.kinds;
+    await admin(s.base, '/api/admin/product-printers/letterhead', 'PUT', { printers: [{ houseId: h.id, kinds }] });
+    assert.strictEqual((await admin(s.base, `/api/admin/items/${o.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'], due: day(5) })).status, 200);
+    let job = (await admin(s.base, `/api/admin/parties/h-${h.id}`)).json.jobs[0];
+    assert.deepStrictEqual(job.finishes, [{ pass: 'spotuv', amount: 500, priced: true }, { pass: 'hotfoil-gold', amount: 0, priced: false }]);
+    assert.strictEqual(job.printAmount, 1200);
+    // Refused: a line that isn't a number.
+    assert.strictEqual((await admin(s.base, `/api/admin/job-charges/${job.id}`, 'PATCH', { amount: 1, lines: { print: 1200, finishes: { spotuv: 'x', 'hotfoil-gold': 1 } } })).json.code, 'badAmount');
+    const r = await admin(s.base, `/api/admin/job-charges/${job.id}`, 'PATCH', { amount: 2450, lines: { print: 1200, finishes: { spotuv: 500, 'hotfoil-gold': 750 } } });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    job = (await admin(s.base, `/api/admin/parties/h-${h.id}`)).json.jobs[0];
+    assert.strictEqual(job.amount, 2450);
+    assert.strictEqual(job.priced, true);
+    assert.deepStrictEqual(job.finishes.map((l) => [l.pass, l.amount, l.priced]), [['spotuv', 500, true], ['hotfoil-gold', 750, true]]);
+    // The order's cost box: one line per pass, its maker; the sum of the finishes for « + تشطيبات».
+    const rep = (await admin(s.base, '/api/admin/accounts')).json;
+    const row = rep.orders.find((x) => x.id === o.id).items[0];
+    assert.deepStrictEqual(row.finishes.map((l) => [l.pass, l.amount, l.house]), [['spotuv', 500, 'مطبعة النور'], ['hotfoil-gold', 750, 'مطبعة النور']]);
+    assert.strictEqual(row.finishSum, 1250);
+  } finally { s.stop(); }
+});

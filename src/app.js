@@ -11928,7 +11928,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   const reportFor = (req) => {
     const d = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
-    return accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, materials: store.db.materials, recipes: store.db.recipes, cashMoves: store.db.cashMoves, from: d(req.query.from), to: d(req.query.to) });
+    return accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, materials: store.db.materials, recipes: store.db.recipes, cashMoves: store.db.cashMoves, houses: store.db.printHouses, from: d(req.query.from), to: d(req.query.to) });
   };
   // ---------- «الإحصائيات» (Management's approved picture, 30 Nov): totals, four lists, every product, one product ----------
   // Money from the Accounts report (the same as «الحسابات»), counts and problems from the orders. Amounts are hidden from
@@ -12685,15 +12685,34 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return { amount, charge: c };
   };
   const jobChargeSaid = (out) => enAr(`Job ${out.orderNo ? `#${out.orderNo}` : ''} at ${(findHouse(out.houseId) || {}).name || ''}: ${moneyIn(out.amount, 'en')}`, `شغل ${out.orderNo ? `\u2066#${out.orderNo}\u2069` : ''} في ${(findHouse(out.houseId) || {}).name || ''}: ${moneyIn(out.amount, 'ar')}`);
+  /**
+   * #340 F3 (part e point 2): a charge with finishes is one charge with lines: the printing (the cutting and folding on a black card),
+   * then one line per pass. `lines: { print, finishes: { [pass]: amount } }` sets each of them; the charge's amount is their sum.
+   * Returns null when no lines were sent (the one amount, as before).
+   */
+  const jobChargeLines = (req) => {
+    const b = req.body || {};
+    if (!b.lines || typeof b.lines !== 'object') return null;
+    const c = (store.db.jobCharges || []).find((x) => x.id === req.params.id && !x.void);
+    if (!c) throw new HttpError(404, 'jobChargeGone');
+    if (!Array.isArray(c.finishes) || !c.finishes.length) throw new HttpError(400, 'badAmount');
+    const one = (v) => { const n = finance.amountOf(v, { min: 0, max: 1e7 }); if (n === undefined) throw new HttpError(400, 'badAmount'); return n; };
+    const print = one(b.lines.print);
+    const got = b.lines.finishes && typeof b.lines.finishes === 'object' ? b.lines.finishes : {};
+    const finishes = c.finishes.map((l) => ({ ...l, amount: one(got[l.pass]), priced: true }));
+    return { print, finishes, amount: finance.round2(print + finishes.reduce((n, l) => n + l.amount, 0)) };
+  };
   const saveJobCharge = (req) => {
     const b = req.body || {};
-    const { amount } = jobChargeAmount(req);
+    const lines = jobChargeLines(req);
+    const { amount } = lines ? { amount: lines.amount } : jobChargeAmount(req);
     const note = String(b.note || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200);
     return store.mutate((db) => {
       const c = (db.jobCharges || []).find((x) => x.id === req.params.id && !x.void);
       if (!c) throw new HttpError(404, 'jobChargeGone');
       c.was = c.was == null ? c.amount : c.was;
       Object.assign(c, { amount, priced: true, editedAt: new Date().toISOString(), editedBy: whoName(req) });
+      if (lines) Object.assign(c, { printAmount: lines.print, finishes: lines.finishes }); // (#340 F3 e2: the lines, their sum above)
       require('./wh-control').settleHouseCost(db, c.itemId); // wh: #267, a made piece back from a customer that took the estimate takes the real charge
       // (A note sent empty clears it.)
       if ('note' in b) { if (note) c.note = note; else delete c.note; }
@@ -13347,7 +13366,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         charges.push({
           id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,
           date: finance.dayOf(record.at), amount: redoSame ? 0 : finance.round2(listAmount + fin.total), priced: redoSame || ((finishOnlySend(item, step) || Boolean(price)) && !fin.missing.length),
-          ...(fin.lines.length ? { finishes: fin.lines, printAmount: redoSame ? 0 : listAmount } : {}),
+          ...(fin.lines.length ? { finishes: redoSame ? fin.lines.map((l) => ({ ...l, amount: 0 })) : fin.lines, printAmount: redoSame ? 0 : listAmount, ...(finishOnlySend(item, step) ? { finOnly: true } : {}) } : {}), // (#340 F3 e4: a remake at the maker's cost: every line at 0)
           // (The size's name, «٣٢ صفحة × ١٠٠ نسخة», not its id «32-100»: QA #154.)
           text: `${(item.productName && (item.productName.ar || item.productName.en)) || item.productId}${size ? ` ${(item.size.label && (item.size.label.ar || item.size.label.en)) || size}` : ''}`, productId: item.productId, sides, pieces,
           ...(redoSame ? { redo: true } : {}), ...(job ? { jobId: job.id, process: step.process, part: job.part } : {}), ...(c.lead ? { withJob: c.lead } : {}), createdAt: record.at, by: req.adminWho ? req.adminWho.id : null, byName: whoName(req),

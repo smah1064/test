@@ -1309,6 +1309,10 @@ window.AdminFinance = (() => {
   }
   /** What a job was: "25 pieces، Classic T-Shirt M، 2 sides". */
   const jobWhat = (j) => [Number(j.pieces) > 1 ? P().plural('fin.j.pieces', Number(j.pieces)) : '', j.text || productName(j.productId), P().plural('fin.j.sides', Number(j.sides) || 1)].filter(Boolean).join(SEP());
+  /** #340 F3 (part e): a job with finishes, what it was made of: «طباعة + ٥ تشطيبات» (a black card: «٣ تشطيبات»). '' without. */
+  const jobMade = (j) => (Array.isArray(j.finishes) && j.finishes.length ? P().plural(j.finOnly ? 'fin.j.madeFin' : 'fin.j.made', j.finishes.length) : '');
+  /** A pass's full name, as the price list writes it: «بصمة فويل ذهبي». */
+  const passWords = (pass) => { const [kind, colour] = String(pass).split('-'); return `${t(`fin.hp.m.${kind}`)}${colour ? ` ${t(`fin.fp.foil.${colour}`)}` : ''}`; };
   function jobTags(j) {
     const out = [];
     if (j.redo) out.push(j.amount > 0.004 ? tag(t('fin.j.redoCharged')) : tag(t('fin.j.redo'), 'red'));
@@ -1326,7 +1330,7 @@ window.AdminFinance = (() => {
     const more = [was, j.note].filter(Boolean).join(SEP());
     return `<button type="button" class="na-row fin-jrow" data-fin="job" data-id="${esc(j.id)}" data-fin-job="${esc(j.id)}">
         <span class="fin-job-main"><span class="fin-job-head"><b>${esc(orderRef(j.orderNo))}</b> ${jobTags(j)}</span>
-          <small>${esc([jobWhat(j), dayText(j.date)].filter(Boolean).join(SEP()))}</small>${more ? `<small class="fin-job-more"><bdi>${esc(more)}</bdi></small>` : ''}</span>
+          <small>${esc([jobWhat(j), dayText(j.date)].filter(Boolean).join(SEP()))}</small>${jobMade(j) ? `<small class="fin-job-made" data-fin-made>${esc(jobMade(j))}</small>` : ''}${more ? `<small class="fin-job-more"><bdi>${esc(more)}</bdi></small>` : ''}</span>
         <b class="fin-amt" data-fin-cost>${j.noPrice ? '—' : esc(money(j.amount))}</b>
       </button>`;
   }
@@ -2263,6 +2267,7 @@ window.AdminFinance = (() => {
       wasChanged(j) ? [t('fin.j.before'), esc(money(j.was))] : null,
       fromList != null && (j.noPrice || Math.abs(fromList - j.amount) > 0.004) && !j.redo ? [t('fin.j.listNow'), esc(money(fromList))] : null,
     ]);
+    if (Array.isArray(j.finishes) && j.finishes.length) return jobLinesDialog(j, body);
     const r = await modal({
       title: t('fin.l.job', { no: orderRef(j.orderNo) }),
       note: j.redo ? t('fin.j.redoNote') : j.noPrice ? t('fin.j.noPriceNote') : '',
@@ -2280,6 +2285,36 @@ window.AdminFinance = (() => {
       },
     });
     // (The numbers redrawn first, then "saved": what is said is what is on the screen.)
+    if (r) await afterChange();
+    if (r === 'saved') toast(t('fin.j.saved'));
+  }
+  /**
+   * #340 F3 (part e point 2): a job with finishes is one charge with lines: the printing (the cutting and folding on a black card),
+   * then one line per pass, one amount each, the total live under them. A line with no price yet starts empty and counts as 0.
+   */
+  async function jobLinesDialog(j, body) {
+    const lineKey = (pass) => `fin_${pass}`;
+    const fields = [
+      { key: 'print', label: t(j.finOnly ? 'fin.j.lineCut' : 'fin.j.linePrint'), type: 'amount', value: j.printAmount != null && !(j.noPrice && !j.printAmount) ? String(j.printAmount) : '' },
+      ...j.finishes.map((l) => ({ key: lineKey(l.pass), label: passWords(l.pass), type: 'amount', value: l.priced === false ? '' : String(l.amount) })),
+      { key: 'note', label: t('fin.j.costNote'), type: 'textarea', maxlength: 200, value: j.note || '', placeholder: t('fin.j.notePh') },
+    ];
+    const sum = (v) => round2([v.print, ...j.finishes.map((l) => v[lineKey(l.pass)])].reduce((n, x) => n + (amountOf(x, { min: 0, max: 1e7 }) || 0), 0));
+    const r = await modal({
+      title: t('fin.l.job', { no: orderRef(j.orderNo) }),
+      note: j.redo ? t('fin.j.redoNote') : j.noPrice ? t('fin.j.noPriceNote') : '',
+      body: `${body}<p class="small" style="font-weight:700;margin:8px 0 0">${esc(t('fin.j.lines'))}</p>`,
+      fields,
+      live: (v) => ({ html: `<span data-fin-jtotal>${esc(t('fin.j.total'))}: <b>${esc(money(sum(v)))}</b></span>` }),
+      ok: t('fin.j.save'),
+      submit: async (v) => {
+        const amt = (key) => amountOf(v[key], { min: 0, max: 1e7 });
+        for (const f of fields.filter((x) => x.type === 'amount')) if (amt(f.key) === undefined) return { error: t('fin.j.e.amount'), field: f.key };
+        const finishes = Object.fromEntries(j.finishes.map((l) => [l.pass, amt(lineKey(l.pass))]));
+        await send(`/api/admin/job-charges/${encodeURIComponent(j.id)}`, 'PATCH', { amount: sum(v), lines: { print: amt('print'), finishes }, note: String(v.note || '').trim() });
+        return 'saved';
+      },
+    });
     if (r) await afterChange();
     if (r === 'saved') toast(t('fin.j.saved'));
   }

@@ -43,6 +43,19 @@ Object.assign(window.POD_STRINGS, {
   'acc.readyBack': ['Returned made items kept in stock', 'منتجات مرتجعة دخلت المخزن'],
   'acc.readyBackSub': ['their full cost (blank + the printer’s or workshop’s price) comes back off the costs', 'تكلفتها كاملة (الخامة السادة + سعر المطبعة/الورشة) رجعت من التكاليف'],
   // (QA #325: the note on an embroidered-only item's cost, charged whole by the printer or workshop.)
+  // #340 F3 (part e): an item's finishes in its cost box.
+  'acc.src.houseFin': ['the printing and the finishes as the printer or workshop charged them', 'الطباعة والتشطيبات باللي المطبعة أو الورشة حاسبتنا عليه'],
+  'acc.partsFinish': [' + finishes {v}', ' + تشطيبات {v}'],
+  'acc.partsCutFold': ['blank {blank} + cutting and folding {v} + other {other}', 'الخامة السادة {blank} + تقطيع وتطبيق {v} + أخرى {other}'],
+  'acc.fin.title.one': ['The finish\'s cost (1)', 'تكلفة التشطيب (١)'],
+  'acc.fin.title.two': ['The finishes\' cost (2)', 'تكلفة التشطيبين (٢)'],
+  'acc.fin.title.few': ['The finishes\' cost ({n})', 'تكلفة التشطيبات ({n})'],
+  'acc.fin.title.many': ['The finishes\' cost ({n})', 'تكلفة التشطيبات ({n})'],
+  'acc.fin.src.charged': ['what the printer or workshop charged', 'اللي المطبعة أو الورشة حاسبتنا عليه'],
+  'acc.fin.noHouse': ['No printer or workshop yet: the finishes\' cost shows after it is sent.', 'لسه مفيش مطبعة أو ورشة: تكلفة التشطيبات هتظهر بعد الإرسال.'],
+  'acc.fin.noPrice': ['No price: set it', 'من غير سعر: حدده'],
+  'acc.fin.redo': ['Redone: not charged again', 'اتعادت: مش محسوبة تاني'],
+  'acc.fin.redoUs': ['Remade at our cost: {amount}', 'اتعادت على حسابنا: {amount}'],
   'acc.src.houseEmb': ['what the printer or workshop charged for embroidery', 'التطريز باللي المطبعة أو الورشة حاسبتنا عليه'],
   'acc.src.houseBoth': ['what the printers or workshops charged for printing and embroidery', 'الطباعة والتطريز باللي المطابع أو الورش حاسبتنا عليه'],
   // (QA #325 follow-up: an embroidery-only piece has no «طباعة ٠» part.)

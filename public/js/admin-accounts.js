@@ -301,7 +301,39 @@ window.AdminAccounts = (() => {
   const SRC = { actual: 'acc.src.actual', order: 'acc.src.order', current: 'acc.src.current', stock: 'acc.src.stock', house: 'acc.src.house', real: 'acc.src.real' };
   // (QA #325: an embroidered-only item's workshop charge is embroidery, not printing.)
   // (QA #325 follow-up: printing and embroidery both charged by printers or workshops: the words name both, not printing alone.)
-  const srcKey = (i) => (i.costSource === 'house' && i.costParts && Number(i.costParts.embroidery) ? (Number(i.costParts.print) ? 'acc.src.houseBoth' : 'acc.src.houseEmb') : SRC[i.costSource] || 'acc.src.current');
+  const srcKey = (i) => (i.costSource === 'house' && Array.isArray(i.finishes) && i.finishes.length ? 'acc.src.houseFin' : i.costSource === 'house' && i.costParts && Number(i.costParts.embroidery) ? (Number(i.costParts.print) ? 'acc.src.houseBoth' : 'acc.src.houseEmb') : SRC[i.costSource] || 'acc.src.current');
+  /**
+   * An item's cost parts in words: «الخامة السادة … + طباعة … + أخرى …» and its extras. #340 F3 (part e): with finishes charged by a
+   * printer or workshop, the printing part without them and « + تشطيبات {v}» (their sum); a black card reads «تقطيع وتطبيق» for it.
+   */
+  function partsText(i) {
+    const c = i.costParts;
+    const fin = Array.isArray(i.finishes) && i.finishes.length && i.costSource === 'house' ? Number(i.finishSum) || 0 : 0;
+    const print = Math.max(0, Math.round(((Number(c.print) || 0) - fin) * 100) / 100);
+    const head = fin && i.finOnly ? t('acc.partsCutFold', { blank: money(c.blank), v: money(print), other: money(c.other) })
+      : t(!Number(c.print) && Number(c.embroidery) ? 'acc.partsNoPrint' : i.costSource === 'stock' || i.costSource === 'real' ? 'acc.partsMat' : 'acc.parts', { blank: money(c.blank), print: money(fin ? print : c.print), other: money(c.other) });
+    return head + (fin ? t('acc.partsFinish', { v: money(fin) }) : '') + (Number(c.embroidery) ? t('acc.partsEmb', { emb: money(c.embroidery) }) : '') + (Number(c.supply) ? t('acc.partsSupply', { v: money(c.supply) }) : '') + (Number(c.packaging) ? t('acc.partsPack', { v: money(c.packaging) }) : '');
+  }
+  /** A pass's full name: «بصمة فويل ذهبي» (the finish words of the dashboard's price list). */
+  const passWords = (pass) => { const [kind, colour] = String(pass).split('-'); return `${t(`fin.hp.m.${kind}`)}${colour ? ` ${t(`fin.fp.foil.${colour}`)}` : ''}`; };
+  /**
+   * #340 F3 (part e point 1): under an item with finishes, a closed fold «تكلفة التشطيبات (n)» with one read-only line per pass (no
+   * numbers: a cost list is not the order of work): its name, its maker and where the amount came from, the amount at the end, and
+   * today's tags (no price, remade at the maker's cost, remade at ours). Not sent yet: one line saying so.
+   */
+  function finFold(i) {
+    if (!Array.isArray(i.finishes)) return '';
+    const n = i.finishes.length || Number(i.finishCount) || 0;
+    if (!n) return '';
+    const P = window.POD;
+    const title = t(`acc.fin.title.${n === 1 ? 'one' : n === 2 ? 'two' : n % 100 >= 3 && n % 100 <= 10 ? 'few' : 'many'}`, { n: P.num(n) });
+    const tagOf = (l) => (l.redoUs ? `<span class="na-tag" data-acc-fin-tag="redoUs">${esc(t('acc.fin.redoUs', { amount: money(l.amount) }))}</span>`
+      : l.redo ? `<span class="na-tag red" data-acc-fin-tag="redo">${esc(t('acc.fin.redo'))}</span>`
+        : !l.priced ? `<span class="na-tag amber" data-acc-fin-tag="noPrice">${esc(t('acc.fin.noPrice'))}</span>` : '');
+    const rows = i.finishes.length ? i.finishes.map((l) => `<li data-acc-fin-line="${esc(l.pass)}"><span class="acc-fin-what"><b>${esc(passWords(l.pass))}</b><small>${esc([l.house, t('acc.fin.src.charged')].filter(Boolean).join(SEP()))}</small></span>${tagOf(l)}<b class="acc-fin-amt">${l.priced || l.redo ? esc(money(l.amount)) : '—'}</b></li>`).join('')
+      : `<li class="muted small" data-acc-fin-none>${esc(t('acc.fin.noHouse'))}</li>`;
+    return `<details class="acc-fin" data-acc-fin="${esc(i.id)}"><summary>${esc(title)}</summary><ul class="acc-fin-lines">${rows}</ul></details>`;
+  }
   /** ni: «اتعمل ومفيش حساب للمطبعة/الورشة» on an order and its item (§3.3 point 3). */
   const noHouseTag = () => `<span class="na-tag amber acc-nohouse-tag" data-acc-nohouse>${esc(t('acc.noHouse.tag'))}</span>`;
   /** A real cost as typed and sent for an owner's approval (kept in its box until decided), else the saved one. */
@@ -319,9 +351,9 @@ window.AdminAccounts = (() => {
     const costsRo = can('costs.edit') ? '' : ' disabled';
     const items = o.items.map((i) => `
       <div class="acc-cost-line" data-line="item:${esc(i.id)}">
-        <span class="acc-cost-what">${i.noHouseCharge ? `${noHouseTag()} ` : ''}${line(tr(i.productName))}${i.size && i.size.label ? `${SEP()}${line(tr(i.size.label))}` : ''}${i.sides > 1 ? `${SEP()}${esc(t('acc.sides', { n: num(i.sides) }))}` : ''}${SEP()}${money(i.price)}<small>${esc(t('acc.realCostItem'))}${i.costParts ? `${SEP()}${esc(t(!Number(i.costParts.print) && Number(i.costParts.embroidery) ? 'acc.partsNoPrint' : i.costSource === 'stock' || i.costSource === 'real' ? 'acc.partsMat' : 'acc.parts', { blank: money(i.costParts.blank), print: money(i.costParts.print), other: money(i.costParts.other) }) + (Number(i.costParts.embroidery) ? t('acc.partsEmb', { emb: money(i.costParts.embroidery) }) : '') + (Number(i.costParts.supply) ? t('acc.partsSupply', { v: money(i.costParts.supply) }) : '') + (Number(i.costParts.packaging) ? t('acc.partsPack', { v: money(i.costParts.packaging) }) : ''))}` : ''} (${esc(t(srcKey(i)))})</small></span>
+        <span class="acc-cost-what">${i.noHouseCharge ? `${noHouseTag()} ` : ''}${line(tr(i.productName))}${i.size && i.size.label ? `${SEP()}${line(tr(i.size.label))}` : ''}${i.sides > 1 ? `${SEP()}${esc(t('acc.sides', { n: num(i.sides) }))}` : ''}${SEP()}${money(i.price)}<small>${esc(t('acc.realCostItem'))}${i.costParts ? `${SEP()}${esc(partsText(i))}` : ''} (${esc(t(srcKey(i)))})</small></span>
         <input type="text" inputmode="decimal" autocomplete="off" data-num data-min="0" dir="ltr" value="${esc(boxNum(typedCost('item:' + i.id, i.costSource === 'actual' ? i.cost : '')))}" placeholder="${esc(boxNum(i.cost))}" data-acc-item-cost="${esc(i.id)}" aria-label="${esc(t('acc.realCost'))}: ${esc(tr(i.productName))}"${costsRo}>
-      </div>`).join('');
+      </div>${finFold(i)}`).join('');
     return `<div class="acc-costs">${items}
       <div class="acc-cost-line" data-line="ship:${esc(o.id)}"><span class="acc-cost-what">${esc(t('acc.col.ship'))}<small>${esc(t('acc.realShipLine'))} (${esc(t(o.shippingCostSet ? 'acc.src.actual' : 'acc.src.default'))})</small></span>
         <input type="text" inputmode="decimal" autocomplete="off" data-num data-min="0" dir="ltr" value="${esc(boxNum(typedCost('ship:' + o.id, o.shippingCostSet ? o.shippingCost : '')))}" placeholder="${esc(boxNum(o.shippingCost))}" data-acc-ship="${esc(o.id)}" aria-label="${esc(t('acc.realShip'))}"${costsRo}></div>
