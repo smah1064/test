@@ -1,0 +1,123 @@
+/* db- lot (#350, S8 to S13): the new parts of ds.md section 2 (N1 to N7) as the dashboard's own tokens and classes, and nothing else.
+   Names are the ones ds.md gives (da-*), written here only so the mock pages can show them; the build writes the real ones.
+   Logical properties only. Colours are the pairs of ds.md section 0: no opacity, no new colour. */
+.da-box { flex: none; width: 24px; height: 24px; border-radius: 7px; border: 1.5px solid var(--ink-3); background: #fff; display: inline-grid; place-items: center; box-sizing: border-box; }
+.da-box::after { content: ""; display: none; }
+[aria-checked="true"] > .da-box, [aria-checked="true"].da-tick .da-box { background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E") center / 16px no-repeat; border-color: var(--ink); }
+[aria-checked="mixed"] > .da-box, [aria-checked="mixed"].da-tick .da-box { background: var(--ink); border-color: var(--ink); }
+[aria-checked="mixed"] > .da-box::after, [aria-checked="mixed"].da-tick .da-box::after { display: block; width: 12px; height: 3px; border-radius: 2px; background: #fff; }
+.is-grey > .da-box, .is-grey .da-box { border-style: dashed; }
+.da-tick { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
+.da-tick:focus-visible, .da-pick:focus-visible, .da-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* N1 group header */
+.da-group { border-top: 1px solid var(--line); }
+.da-group:first-child { border-top: 0; }
+.da-group-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; min-height: 52px; padding-inline: 6px 12px; }
+.da-toggle { display: flex; align-items: center; gap: 10px; min-height: 52px; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: var(--ink); text-align: start; cursor: pointer; }
+.da-toggle .da-gname { font-size: 15.5px; font-weight: 700; flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+.da-toggle .chev { flex: none; font-size: 18px; line-height: 1; color: var(--ink-3); transition: transform .15s; }
+.da-toggle[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.da-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #e0a100; flex: none; }
+.da-gbody[hidden] { display: none; }
+/* N2 product row */
+.da-row { border-top: 1px solid var(--line); padding-inline: 6px 16px; }
+.da-row.is-grey { background: var(--bg, #f6f7f9); }
+.da-row.is-forced { background: var(--tone-warn-note); }
+.da-pick { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 0 5px; border: 0; background: none; font: inherit; color: var(--ink); text-align: start; cursor: pointer; }
+.da-pick .da-name { font-size: 15px; font-weight: 700; min-width: 0; overflow-wrap: normal; word-break: normal; }
+.is-grey .da-pick .da-name { color: var(--ink-2); }
+.da-meta { display: grid; gap: 4px; padding: 0 0 10px; margin-inline-start: 49px; justify-items: start; }
+.da-meta:empty { display: none; }
+.da-tags { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.da-tags .na-tag { white-space: nowrap; overflow-wrap: normal; }
+.da-why { margin: 0; display: flex; gap: 6px; font-size: 13px; line-height: 1.5; color: var(--tone-warn-ink); }
+.da-why .glyph { flex: none; }
+.da-meta .link-btn { min-height: 44px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 700; color: var(--accent); }
+.da-moves { white-space: nowrap; }
+/* N3 the panel's footer line */
+.da-dirty { flex: 1 0 100%; display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 700; color: var(--tone-warn-ink); }
+.da-dirty::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #e0a100; flex: none; }
+.da-hint { flex: 1 0 100%; margin: 0; font-size: 13px; color: var(--ink-2); }
+.na-panel .na-actions .btn.da-main { flex: 1 1 60%; }
+/* N4 summary card */
+.da-sum { display: grid; gap: 4px; }
+.da-sum dl { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; }
+.da-sum dt { min-height: 32px; display: flex; align-items: center; font-size: 14.5px; color: var(--ink); overflow-wrap: normal; }
+.da-sum dd { margin: 0; justify-self: end; }
+.da-sum .da-res { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 4px; font-size: 15px; font-weight: 700; }
+.da-sum .da-names { grid-column: 1 / -1; margin: -2px 0 6px; font-size: 13.5px; color: var(--ink-2); line-height: 1.6; }
+.da-sum .da-names.warn { color: var(--tone-warn-ink); }
+/* N6 content sheet */
+dialog.da-sheet { padding: 0; border: 0; color: var(--ink); background: #fff; display: flex; flex-direction: column; }
+dialog.da-sheet:not([open]) { display: none; }
+dialog.da-sheet::backdrop { background: rgba(16, 24, 40, .38); }
+@media (max-width: 999px) {
+  dialog.da-sheet { width: 100%; max-width: none; margin: auto 0 0; max-height: 92vh; border-radius: 18px 18px 0 0; box-shadow: 0 -10px 40px rgba(16, 24, 40, .25); }
+  dialog.da-sheet.is-full { height: 100vh; max-height: 100vh; border-radius: 0; }
+}
+@media (min-width: 1000px) { dialog.da-sheet { width: min(480px, calc(100vw - 32px)); margin: auto; max-height: 86vh; border-radius: 16px; box-shadow: 0 20px 60px rgba(16, 24, 40, .35); } }
+.da-sheet .grab { width: 44px; height: 5px; border-radius: 3px; background: #d5d9e0; margin: 8px auto 0; flex: none; }
+.da-sheet-head { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 16px 6px 8px; padding-inline: 16px 8px; }
+.da-sheet-head h3 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.4; }
+.da-sheet-head .na-x { min-width: 44px; min-height: 44px; padding: 0; display: inline-grid; place-items: center; }
+.da-sheet-head .na-x svg { width: 18px; height: 18px; }
+.da-sheet-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 14px; display: grid; gap: 12px; align-content: start; }
+.da-sheet-foot { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: #fff; }
+.da-sheet-foot .btn { min-height: 44px; flex: 1 1 auto; }
+.da-sheet-foot .btn-primary { flex: 1 1 100%; }
+.da-sheet-foot .da-s1 { flex: 1 0 100%; margin: 0; font-size: 14.5px; color: var(--ink); line-height: 1.5; }
+.da-sheet-foot .da-s2 { flex: 1 0 100%; margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+.da-sheet-foot .na-note { flex: 1 0 100%; font-size: 13px; padding: 8px 10px; }
+/* the three ways in S10: today's segmented control, full width at 360 */
+.da-seg { display: flex; width: 100%; }
+.da-seg .pm-seg-opt { flex: 1 1 0; text-align: center; }
+.da-seg .pm-seg-opt span { display: flex; align-items: center; justify-content: center; padding: 6px 8px; font-size: 14px; }
+/* a plain count line and the effect lines of the panels */
+.da-count { margin: 0; padding: 12px 16px; border-top: 1px solid var(--line); font-size: 14.5px; }
+.da-count b { font-size: 15px; font-weight: 700; }
+.da-lead { margin: 0; font-size: 14px; color: var(--ink-2); line-height: 1.6; }
+.da-effect { display: grid; gap: 4px; }
+.da-effect .link-btn { min-height: 44px; display: inline-flex; align-items: center; font-weight: 700; font-size: 14px; justify-self: start; }
+.da-sub-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 52px; padding: 4px 8px 4px 16px; padding-inline: 16px 10px; border-top: 1px solid var(--line); font-size: 15px; }
+.da-sub-row:first-child { border-top: 0; }
+.da-sub-row b { font-size: 15.5px; font-weight: 700; overflow-wrap: normal; }
+.da-sub-row.da-changed { background: var(--tone-info-bg, #e7ecff); }
+.da-sub-row .rd-switch { min-height: 44px; display: grid; place-items: center; }
+.da-sub-row .rd-switch-ui { margin-top: 0; }
+.da-sec-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 0; }
+.da-sec-h h3 { margin: 0; }
+.da-hand { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); }
+.da-hand:first-child { border-top: 0; }
+.da-hand .th { width: 52px; height: 52px; border-radius: 8px; background: #f1f3f6; object-fit: cover; }
+.da-hand b { font-size: 15px; display: block; line-height: 1.5; }
+.da-hand .btn { min-width: 44px; min-height: 44px; padding: 0; }
+.db-hide { display: none !important; }
+/* S11/S10a: the row under the chips (today's .na-qline inside a .na-list) and the bar's fold */
+.db-subjrow { margin: 0 0 12px; }
+.db-subjrow .na-qline { min-height: 52px; }
+.db-subjrow .na-qline b { overflow-wrap: normal; }
+.db-subjrow .na-qline .na-tag { min-width: 0; white-space: nowrap; }
+.rd-bar .db-more { min-width: 44px; padding-inline: 12px; font-weight: 700; }
+.db-menu { position: fixed; z-index: 45; inset-inline: 16px; }
+.db-menu.rd-menu { inset-inline-end: auto; width: 220px; }
+/* S12: the approval card's lists (the card's own rules give anywhere-breaks: overridden for the new parts only) */
+.apv-card .da-dl, .apv-card .da-dl * { overflow-wrap: normal; word-break: normal; }
+.da-dl { margin: 0; display: grid; gap: 8px; font-size: 14.5px; line-height: 1.6; }
+.da-dl > div { display: grid; gap: 2px; }
+.da-dl dt { color: var(--ink-2); font-size: 13.5px; }
+.da-dl dd { margin: 0; font-weight: 700; }
+.da-dl dd .apv-old { font-weight: 400; }
+.da-dl .da-list { font-weight: 400; display: block; line-height: 1.8; }
+.da-dl .link-btn { min-height: 44px; display: inline-flex; align-items: center; font-weight: 700; font-size: 14px; }
+.da-dl .na-note { font-weight: 400; font-size: 13.5px; }
+.apv-card .apv-sum bdi, .apv-card .rd-id { overflow-wrap: anywhere; }
+/* a list with overflow:hidden inside the panel's grid body must not shrink when the body is shorter than it (build point) */
+.da-panel .na-panel-body > *, .da-sheet-body > * { min-height: min-content; }
+.da-sum dt > span:not(.glyph), .da-sum dt > b { display: inline; }
+.da-sum dt { display: block; line-height: 1.5; align-content: center; }
+.da-sum .da-res { justify-self: stretch; }
+.da-hand .rd-id { grid-column: 2 / -1; margin-top: -6px; white-space: nowrap; overflow-wrap: normal; justify-self: start; }
+/* the switch: its track colour is a variable of the library tab only: set here for the panels */
+.da-panel, .da-sheet { --rd-live: #138a4a; }
+.da-panel .na-panel-body, .da-sheet-body { grid-auto-rows: max-content; }
+.na-panel .na-actions .btn:not(.da-main):not(.btn-primary) { flex: 0 0 auto; white-space: nowrap; padding-inline: 16px; }

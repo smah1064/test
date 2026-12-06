@@ -1,0 +1,407 @@
+[
+ {
+  "fails": [],
+  "pairs": {
+   "#171a21 on #f6f7f9": 16.24,
+   "#0f5c2e on #dcf3e4": 6.94,
+   "#4a5160 on #ffffff": 7.96,
+   "#2b3140 on #eef1f6": 11.48,
+   "#ca3d1a on #ffffff": 5.01,
+   "#171a21 on #ffffff": 17.41,
+   "#ca3d1a on #f6f7f9": 4.67,
+   "#6b4a00 on #f6f7f9": 7.52,
+   "#ffffff on #ca3d1a": 5.01
+  },
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "scrollHeight": 2182,
+   "targets": 43,
+   "minTargetH": 44,
+   "minTargetW": 44,
+   "minFont": 12,
+   "ticked": 27,
+   "total": 69,
+   "summary": "معروض على ٢٧ منتج من ٦٩",
+   "groupSum": 27
+  },
+  "out": "da-s1-ar-360",
+  "files": [
+   "da-s1-ar-360-1.png (2330 px high)",
+   "da-s1-ar-360-2.png (2034 px high)"
+  ],
+  "cssHeight": 2182
+ },
+ {
+  "fails": [],
+  "pairs": {
+   "#171a21 on #f6f7f9": 16.24,
+   "#0f5c2e on #dcf3e4": 6.94,
+   "#4a5160 on #ffffff": 7.96,
+   "#2b3140 on #eef1f6": 11.48,
+   "#ca3d1a on #ffffff": 5.01,
+   "#171a21 on #ffffff": 17.41,
+   "#4a5160 on #f6f7f9": 7.43,
+   "#6b4a00 on #f6f7f9": 7.52,
+   "#ca3d1a on #f6f7f9": 4.67,
+   "#ffffff on #ca3d1a": 5.01
+  },
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "scrollHeight": 2129,
+   "targets": 41,
+   "minTargetH": 44,
+   "minTargetW": 44,
+   "minFont": 12,
+   "ticked": 27,
+   "total": 69,
+   "summary": "معروض على ٢٧ منتج من ٦٩",
+   "groupSum": 27
+  },
+  "out": "da-s2-ar-360",
+  "files": [
+   "da-s2-ar-360-1.png (2212 px high)",
+   "da-s2-ar-360-2.png (2046 px high)"
+  ],
+  "cssHeight": 2129
+ },
+ {
+  "fails": [],
+  "pairs": {
+   "#171a21 on #f6f7f9": 16.24,
+   "#0f5c2e on #dcf3e4": 6.94,
+   "#4a5160 on #ffffff": 7.96,
+   "#2b3140 on #eef1f6": 11.48,
+   "#ca3d1a on #ffffff": 5.01,
+   "#171a21 on #ffffff": 17.41,
+   "#4a5160 on #f6f7f9": 7.43,
+   "#6b4a00 on #f6f7f9": 7.52,
+   "#ca3d1a on #f6f7f9": 4.67,
+   "#ffffff on #ca3d1a": 5.01,
+   "#6b4a00 on #fff8e6": 7.61
+  },
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "scrollHeight": 780,
+   "targets": 43,
+   "minTargetH": 44,
+   "minTargetW": 44,
+   "minFont": 12,
+   "ticked": 27,
+   "total": 69,
+   "summary": "معروض على ٢٧ منتج من ٦٩",
+   "groupSum": 27
+  },
+  "out": "da-s2-ar-360-warn",
+  "files": [
+   "da-s2-ar-360-warn.png (1560 px high)"
+  ],
+  "cssHeight": 780
+ },
+ {
+  "fails": [],
+  "pairs": {
+   "#171a21 on #f6f7f9": 16.24,
+   "#0f5c2e on #dcf3e4": 6.94,
+   "#4a5160 on #ffffff": 7.96,
+   "#2b3140 on #eef1f6": 11.48,
+   "#ca3d1a on #ffffff": 5.01,
+   "#171a21 on #ffffff": 17.41,
+   "#4a5160 on #f6f7f9": 7.43,
+   "#6b4a00 on #f6f7f9": 7.52,
+   "#171a21 on #fff8e6": 16.43,
+   "#6b4a00 on #fff1c2": 7.15,
+   "#6b4a00 on #fff8e6": 7.61,
+   "#ca3d1a on #fff8e6": 4.73,
+   "#ca3d1a on #f6f7f9": 4.67,
+   "#ffffff on #ca3d1a": 5.01
+  },
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "scrollHeight": 780,
+   "targets": 42,
+   "minTargetH": 44,
+   "minTargetW": 44,
+   "minFont": 12,
+   "ticked": 28,
+   "total": 69,
+   "summary": "معروض على ٢٨ منتج من ٦٩",
+   "groupSum": 28
+  },
+  "out": "da-s2-ar-360-after",
+  "files": [
+   "da-s2-ar-360-after.png (1560 px high)"
+  ],
+  "cssHeight": 780
+ },
+ {
+  "fails": [],
+  "pairs": {
+   "#171a21 on #f6f7f9": 16.24,
+   "#0f5c2e on #dcf3e4": 6.94,
+   "#4a5160 on #ffffff": 7.96,
+   "#2b3140 on #eef1f6": 11.48,
+   "#ca3d1a on #ffffff": 5.01,
+   "#171a21 on #ffffff": 17.41,
+   "#4a5160 on #eceef3": 6.86,
+   "#4a5160 on #f6f7f9": 7.43
+  },
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "scrollHeight": 825,
+   "targets": 7,
+   "minTargetH": 44,
+   "minTargetW": 44,
+   "minFont": 12,
+   "ticked": 1,
+   "total": 3,
+   "summary": "معروض على منتج واحد من ٣",
+   "groupSum": 0
+  },
+  "out": "da-s3-ar-360",
+  "files": [
+   "da-s3-ar-360.png (1650 px high)"
+  ],
+  "cssHeight": 825
+ },
+ {
+  "fails": [],
+  "pairs": {
+   "#171a21 on #f6f7f9": 16.24,
+   "#0f5c2e on #dcf3e4": 6.94,
+   "#4a5160 on #ffffff": 7.96,
+   "#2b3140 on #eef1f6": 11.48,
+   "#ca3d1a on #ffffff": 5.01,
+   "#171a21 on #ffffff": 17.41,
+   "#6b4a00 on #fff8e6": 7.61,
+   "#4a5160 on #eceef3": 6.86,
+   "#4a5160 on #f6f7f9": 7.43,
+   "#6b4a00 on #f6f7f9": 7.52,
+   "#1f3a8a on #e7ecff": 8.79
+  },
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "scrollHeight": 2539,
+   "targets": 38,
+   "minTargetH": 44,
+   "minTargetW": 44,
+   "minFont": 12,
+   "ticked": 1,
+   "total": 69,
+   "summary": "معروض على منتج واحد من ٦٩",
+   "groupSum": 1
+  },
+  "out": "da-s4-ar-360",
+  "files": [
+   "da-s4-ar-360-1.png (1672 px high)",
+   "da-s4-ar-360-2.png (1774 px high)",
+   "da-s4-ar-360-3.png (1632 px high)"
+  ],
+  "cssHeight": 2539
+ },
+ {
+  "fails": [],
+  "pairs": {
+   "#171a21 on #f6f7f9": 16.24,
+   "#0f5c2e on #dcf3e4": 6.94,
+   "#4a5160 on #ffffff": 7.96,
+   "#2b3140 on #eef1f6": 11.48,
+   "#ca3d1a on #ffffff": 5.01,
+   "#171a21 on #ffffff": 17.41,
+   "#4a5160 on #eceef3": 6.86,
+   "#ffffff on #ca3d1a": 5.01
+  },
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "scrollHeight": 780,
+   "targets": 52,
+   "minTargetH": 44,
+   "minTargetW": 44,
+   "minFont": 12,
+   "ticked": 26,
+   "total": 69,
+   "summary": "معروض على ٢٦ منتج من ٦٩",
+   "groupSum": 26
+  },
+  "out": "da-s5-ar-360",
+  "files": [
+   "da-s5-ar-360.png (1560 px high)"
+  ],
+  "cssHeight": 780
+ },
+ {
+  "fails": [],
+  "pairs": {
+   "#171a21 on #f6f7f9": 16.24,
+   "#0f5c2e on #dcf3e4": 6.94,
+   "#4a5160 on #ffffff": 7.96,
+   "#2b3140 on #eef1f6": 11.48,
+   "#ca3d1a on #ffffff": 5.01,
+   "#171a21 on #ffffff": 17.41,
+   "#4a5160 on #eceef3": 6.86,
+   "#ffffff on #ca3d1a": 5.01
+  },
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "scrollHeight": 780,
+   "targets": 48,
+   "minTargetH": 44,
+   "minTargetW": 44,
+   "minFont": 12,
+   "ticked": 26,
+   "total": 69,
+   "summary": "معروض على ٢٦ منتج من ٦٩",
+   "groupSum": 26
+  },
+  "out": "da-s6-ar-360-a",
+  "files": [
+   "da-s6-ar-360-a.png (1560 px high)"
+  ],
+  "cssHeight": 780
+ },
+ {
+  "fails": [],
+  "pairs": {
+   "#171a21 on #f6f7f9": 16.24,
+   "#0f5c2e on #dcf3e4": 6.94,
+   "#4a5160 on #ffffff": 7.96,
+   "#2b3140 on #eef1f6": 11.48,
+   "#ca3d1a on #ffffff": 5.01,
+   "#171a21 on #ffffff": 17.41,
+   "#ffffff on #ca3d1a": 5.01
+  },
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "scrollHeight": 780,
+   "targets": 45,
+   "minTargetH": 44,
+   "minTargetW": 44,
+   "minFont": 12,
+   "ticked": 26,
+   "total": 69,
+   "summary": "معروض على ٢٦ منتج من ٦٩",
+   "groupSum": 26
+  },
+  "out": "da-s6-ar-360-b",
+  "files": [
+   "da-s6-ar-360-b.png (1560 px high)"
+  ],
+  "cssHeight": 780
+ },
+ {
+  "fails": [],
+  "pairs": {
+   "#171a21 on #f6f7f9": 16.24,
+   "#0f5c2e on #dcf3e4": 6.94,
+   "#4a5160 on #ffffff": 7.96,
+   "#2b3140 on #eef1f6": 11.48,
+   "#ca3d1a on #ffffff": 5.01,
+   "#171a21 on #ffffff": 17.41,
+   "#1f3a8a on #e7ecff": 8.79,
+   "#4a5160 on #f6f7f9": 7.43,
+   "#6b4a00 on #f6f7f9": 7.52,
+   "#ca3d1a on #f6f7f9": 4.67,
+   "#ffffff on #171a21": 17.41
+  },
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "scrollHeight": 780,
+   "targets": 36,
+   "minTargetH": 44,
+   "minTargetW": 44,
+   "minFont": 12,
+   "ticked": 27,
+   "total": 69,
+   "summary": "معروض على ٢٧ منتج من ٦٩",
+   "groupSum": 27
+  },
+  "out": "da-s7-ar-360-mgmt",
+  "files": [
+   "da-s7-ar-360-mgmt.png (1560 px high)"
+  ],
+  "cssHeight": 780
+ },
+ {
+  "fails": [],
+  "pairs": {
+   "#171a21 on #f6f7f9": 16.24,
+   "#0f5c2e on #dcf3e4": 6.94,
+   "#1f3a8a on #e7ecff": 8.79,
+   "#6b4a00 on #fff8e6": 7.61,
+   "#171a21 on #ffffff": 17.41,
+   "#4a5160 on #ffffff": 7.96,
+   "#2b3140 on #eef1f6": 11.48,
+   "#ca3d1a on #ffffff": 5.01,
+   "#ca3d1a on #f6f7f9": 4.67,
+   "#1f3a8a on #f6f7f9": 9.65,
+   "#ffffff on #171a21": 17.41
+  },
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "scrollHeight": 780,
+   "targets": 23,
+   "minTargetH": 44,
+   "minTargetW": 44,
+   "minFont": 12,
+   "ticked": 27,
+   "total": 69,
+   "summary": "معروض على ٢٧ منتج من ٦٩",
+   "groupSum": 27
+  },
+  "out": "da-s7-ar-360-cat",
+  "files": [
+   "da-s7-ar-360-cat.png (1560 px high)"
+  ],
+  "cssHeight": 780
+ },
+ {
+  "fails": [],
+  "pairs": {
+   "#171a21 on #f3f4f7": 15.83,
+   "#4a5160 on #ffffff": 7.96,
+   "#646b7a on #ffffff": 5.35,
+   "#ffffff on #171a21": 17.41,
+   "#ca3d1a on #fff0eb": 4.51,
+   "#171a21 on #ffffff": 17.41,
+   "#171a21 on #f6f7f9": 16.24,
+   "#0f5c2e on #dcf3e4": 6.94,
+   "#2b3140 on #eef1f6": 11.48,
+   "#ca3d1a on #ffffff": 5.01,
+   "#4a5160 on #f6f7f9": 7.43,
+   "#6b4a00 on #f6f7f9": 7.52,
+   "#1f3a8a on #e7ecff": 8.79,
+   "#ca3d1a on #f6f7f9": 4.67,
+   "#ffffff on #ca3d1a": 5.01
+  },
+  "info": {
+   "scrollWidth": 1366,
+   "innerWidth": 1366,
+   "scrollHeight": 3043,
+   "targets": 151,
+   "minTargetH": 44,
+   "minTargetW": 44,
+   "minFont": 12,
+   "ticked": 27,
+   "total": 69,
+   "summary": "معروض على ٢٧ منتج من ٦٩",
+   "groupSum": 27
+  },
+  "out": "da-s14-ar-1366",
+  "files": [
+   "da-s14-ar-1366-1.png (2182 px high)",
+   "da-s14-ar-1366-2.png (2144 px high)",
+   "da-s14-ar-1366-3.png (1760 px high)"
+  ],
+  "cssHeight": 3043
+ }
+]
