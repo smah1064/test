@@ -95,7 +95,7 @@ test('#286 S1 (replaces R3a) and R3b: two orders ticked go together in one panel
       await page.waitForSelector('#na-panel [data-pick-email-one]');
       assert.strictEqual(await page.isDisabled('#na-panel input[data-pick-channel][value="email"]'), true);
       assert.strictEqual(await page.isChecked('#na-panel input[data-pick-channel][value="whatsapp"]'), true);
-      assert.match(await text(page, '#na-panel [data-pick-wa-only]'), lang === 'ar' ? /القطع مع بعض بتتبعت على الواتساب دلوقتي/ : /Several pieces go by WhatsApp for now/);
+      assert.match(await text(page, '#na-panel [data-pick-wa-only]'), lang === 'ar' ? /الشغلانات مع بعض بتتبعت على الواتساب دلوقتي/ : /Several jobs go by WhatsApp for now/);
       const day = new Date(Date.now() + 2 * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
       await page.fill('#na-panel [data-pick-due]', day);
       await page.dispatchEvent('#na-panel [data-pick-due]', 'change');
