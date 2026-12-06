@@ -95,3 +95,22 @@ business card; a selected shape swaps the row for «تم · اللون · الم
 - To make it fit the picture, S6 alone was drawn with a smaller code tile (about 56 px, against 74 px on the other
   forms). That is the picture's doing. The build file says: the live code tile is one size on every form (N1 in
   `ds.md`); the form scrolls when the keyboard or the content needs the room.
+
+## Ruling 10 (chief of staff, on the build files' open points, 6 Dec)
+
+- The names at the seam are the helpers' proposals, not a design decision: the `qr` property on the code object, the
+  shared rules module, the tick sent with add-to-cart and the date the server stamps. Both files must use the same
+  names and say that the two chats agree any change on #343 before coding.
+- The server builds every "this code opens" line itself from the saved boxes; a line sent by the browser is never
+  shown to the team or the customer.
+- Revealing a Wi-Fi password: on the team's card, only for team members who can already open the print files; on the
+  customer's proof page, the holder of the proof link may reveal it (it is their own password). The password is never
+  written to logs, e-mails or notes. Both additions by the main file's writer are accepted.
+- The product flag stays off until the test print through Operations confirms the numbers ("Before it goes live").
+- Rule 27 is read with ruling 7b: nothing new in the cart list or on the order page; the proof inside a cart item
+  shows the codes block.
+- The proof page shows a heading per code (its kind) and the line of what it opens, as drawn in S15; the words it
+  needs are loaded or copied there by the builder.
+- The print-check words for the code's faults belong with the editor's file; where they live in shared files they go
+  as wiring for the main chat to review.
+- Where rule 20 or ruling 7e says «جرّبه» is in the form, ruling 8 stands: the preview only.
