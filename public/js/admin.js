@@ -2022,15 +2022,39 @@
     return { n, of, packs, list: AskPieces.listText(r.piecesView), lines: r.piecesView };
   }
   /**
+   * The queue row's amber words for a remake: «يتعاد: أسود M ×١ من ٥»; #337 R2: «يتعاد: اسمين من ٦٠ (منى سامي، يوسف عادل)» /
+   * «يتعاد: صورتين من ٣٦ (٧، ١٢)», the first 3 then «و{n} كمان». Null: the whole item (today's «يتعاد»).
+   */
+  function redoRowWords(item) {
+    const r = item && item.redo;
+    if (r && window.AskPieces && AskPieces.counted && (Array.isArray(r.rows) && r.rows.length)) {
+      return t('remake.rowTicks', { pieces: AskPieces.counted(r.rows.length, 'names'), of: POD.num((item.merge && item.merge.count) || r.rows.length), list: AskPieces.namesList(r.rows, 3) });
+    }
+    if (r && window.AskPieces && AskPieces.counted && Array.isArray(r.prints) && r.prints.length) {
+      const nums = r.prints.slice(0, 3).map((x) => POD.num(x.n)).join(POD.lang === 'ar' ? '، ' : ', ') + (r.prints.length > 3 ? `${POD.lang === 'ar' ? ' ' : ', '}${t('ticks.andMore', { n: POD.num(r.prints.length - 3) })}` : '');
+      return t('remake.rowTicks', { pieces: AskPieces.counted(r.prints.length, 'photos'), of: POD.num((item.photos || []).length || r.prints.length), list: nums });
+    }
+    const pi = redoPiecesInfo(item);
+    return pi ? t('remake.row', { list: pi.list, of: POD.num(pi.of) }) : null;
+  }
+  /**
    * #337 (part 9): the remake band on the check card: «إعادة: افحص القطعة دي بس», the pieces, the reason, who pays (no amount),
    * where it came from and, from the second remake, its number. A first making: none.
    */
   function redoBand(item) {
     const r = item && item.redo;
     if (!r || !item.house || item.house.state !== 'back') return '';
-    const info = redoPiecesInfo(item);
-    const n = info ? info.n : 0;
-    const title = info ? t(`remake.check.${AskPieces.form(n)}`, { n: POD.num(n) }) : t('remake.check.one');
+    let info = redoPiecesInfo(item);
+    let n = info ? info.n : 0;
+    let title = info ? t(`remake.check.${AskPieces.form(n)}`, { n: POD.num(n) }) : t('remake.check.one');
+    // (#337 R2: «إعادة: افحص الاسمين دول بس», «الأسماء: …» / «الصور: ٧، ١٢», the first 10.)
+    if (window.AskPieces && AskPieces.counted && ((r.rows && r.rows.length) || (r.prints && r.prints.length))) {
+      const names = Boolean(r.rows && r.rows.length);
+      n = names ? r.rows.length : r.prints.length;
+      title = t(`ticks.${names ? 'checkNames' : 'checkPhotos'}.${AskPieces.form(n)}`, { n: POD.num(n) });
+      const list = names ? AskPieces.namesList(r.rows, 10) : r.prints.slice(0, 10).map((x) => POD.num(x.n) + (x.copies > 1 ? ` (${AskPieces.counted(x.copies, 'copies')})` : '')).join(POD.lang === 'ar' ? '، ' : ', ') + (r.prints.length > 10 ? ` ${t('ticks.andMore', { n: POD.num(r.prints.length - 10) })}` : '');
+      info = { list: t(names ? 'ticks.namesLabel' : 'ticks.photosLabel', { list }), of: names ? (item.merge && item.merge.count) || n : (item.copies || n) };
+    }
     const pills = [
       `<span class="pill rm-pill">${esc(r.pays === 'us' ? t('remake.pays.us') : t('remake.pays.house', { house: r.houseName || t('house.paysHouseAny') }))}</span>`,
       `<span class="pill rm-pill">${esc(t(r.src === 'customer' || r.after ? 'remake.src.customer' : 'remake.src.check'))}</span>`,
@@ -2042,7 +2066,7 @@
     const h = item.house;
     // To be made again: it came back from a printing house with a problem (QA #66).
     // (#337: by piece, «يتعاد: أسود M ×١ من ٢٣».)
-    if (!h && item.redo && item.status === 'queued') { const pi = redoPiecesInfo(item); return `<div class="house-line"><span class="pill pay-check">${esc(pi ? t('remake.row', { list: pi.list, of: POD.num(pi.of) }) : t('house.toRedo'))}</span> <span class="muted small"><bdi>${esc(item.redo.houseName || '')}</bdi>${SEP()}<bdi dir="auto">${esc(redoWhy(item.redo))}</bdi></span></div>`; }
+    if (!h && item.redo && item.status === 'queued') { return `<div class="house-line"><span class="pill pay-check">${esc(redoRowWords(item) || t('house.toRedo'))}</span> <span class="muted small"><bdi>${esc(item.redo.houseName || '')}</bdi>${SEP()}<bdi dir="auto">${esc(redoWhy(item.redo))}</bdi></span></div>`; }
     if (!h) return '';
     if (h.state === 'back') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.back'))}</span>${glossCheckLines(item)}</div>${redoBand(item)}`; // ed: raised gloss (#306): what to check on the gloss when it is back (#337: the remake band)
     const d = daysSince(h.at);
@@ -2342,8 +2366,8 @@
         h.needsSample && !(h.sample && h.sample.ok) ? P('house-sample', t('house.waitsSample')) : '',
       ];
     } else if (!h && item.redo && item.status === 'queued') {
-      const pi = redoPiecesInfo(item); // (#337: «يتعاد: أسود M ×١ من ٢٣»)
-      second = [P('jl-redo', pi ? t('remake.row', { list: pi.list, of: POD.num(pi.of) }) : t('house.toRedo')), proc, `<bdi>${esc(item.redo.houseName || '')}</bdi>`, `<bdi dir="auto">${esc(redoWhy(item.redo))}</bdi>`];
+      // (#337: «يتعاد: أسود M ×١ من ٢٣»; R2: names or photos)
+      second = [P('jl-redo', redoRowWords(item) || t('house.toRedo')), proc, `<bdi>${esc(item.redo.houseName || '')}</bdi>`, `<bdi dir="auto">${esc(redoWhy(item.redo))}</bdi>`];
     } else second = [proc];
     second = second.filter(Boolean);
     // 3. Only when late, in red: the printer's or workshop's day and / or the customer's.
@@ -3312,12 +3336,19 @@
    *   lines: the job's pieceLines (null: one piece or one pack); remade: limited to a remake's pieces; hint: remake.whichHint;
    *   house, noBlank: for paysField; cost(pieces, pays): the server's { amount, price, count, noPrice } (POST …/remake-cost).
    */
-  function remakeCheckParts({ lines = null, remade = false, hint = true, house = '', noBlank = false, cost = null } = {}) {
+  function remakeCheckParts({ lines = null, remade = false, hint = true, house = '', noBlank = false, cost = null, ticks = null } = {}) {
     const P2 = window.AskPieces;
-    const use = Boolean(Array.isArray(lines) && lines.length && P2);
-    const packs = use && lines.every((l) => l.pack);
+    // (#337 R2: `ticks` { kind, rows }: a names list or a photo set gets the tick list instead of the counters.)
+    const tickUse = Boolean(ticks && Array.isArray(ticks.rows) && ticks.rows.length && P2 && P2.buildTicks);
+    const use = tickUse || Boolean(Array.isArray(lines) && lines.length && P2);
+    const packs = !tickUse && use && lines.every((l) => l.pack);
     const fields = [];
-    if (use) {
+    if (tickUse) {
+      fields.push({ key: 'pieces', type: 'pieces', opts: {
+        kind: ticks.kind, rows: ticks.rows, ticks: {}, legend: t(ticks.kind === 'names' ? 'ticks.remakeWhichNames' : 'ticks.remakeWhichPhotos'), hints: hint ? [t('remake.whichHint')] : [],
+        ...(remade ? { total: (n, all, words) => (n === 1 && all === 1 ? t('remake.totalRemade.oneOfOne') : t('remake.totalRemade', { pieces: words, of: POD.num(all) })) } : {}),
+      } });
+    } else if (use) {
       fields.push({
         key: 'pieces', type: 'pieces',
         opts: {
@@ -3338,7 +3369,7 @@
       const costEl = dlg.querySelector('[data-ask-line="cost"]');
       if (!pw || !costEl) return;
       const paint = () => {
-        const k = pw.total();
+        const k = tickUse ? pw.ticked() : pw.total();
         const payUs = (dlg.querySelector('[name="pays"]:checked') || {}).value === 'us';
         if (!k) { costEl.hidden = true; return; }
         costEl.hidden = false;
@@ -3360,10 +3391,10 @@
     };
     const check = (v, reasonBad) => {
       const none = use && !(v.pieces && v.pieces.length);
-      const said = [reasonBad || '', none ? t('remake.pickOne') : ''].filter(Boolean).join(' ');
+      const said = [reasonBad || '', none ? t(tickUse ? (ticks.kind === 'names' ? 'ticks.pickNames' : 'ticks.pickPhotos') : 'remake.pickOne') : ''].filter(Boolean).join(' ');
       if (said && dlgNow) {
         // (The focus on the first field that fails: the reason, else the first «+».)
-        const first = reasonBad ? dlgNow.querySelector('textarea, input[type="text"]') : dlgNow.querySelector('[data-ap-more]:not(:disabled)');
+        const first = reasonBad ? dlgNow.querySelector('textarea, input[type="text"]:not(.ap-search input)') : dlgNow.querySelector('.ap-search input, .ap-tick input, [data-ap-more]:not(:disabled)');
         if (first) setTimeout(() => first.focus(), 0);
         const ap = dlgNow.querySelector('.ask-pieces');
         if (ap) ap.classList.toggle('has-error', none);
@@ -3371,7 +3402,9 @@
       return said;
     };
     const pick = (v) => (use && v.pieces && v.pieces.length ? v.pieces : null);
-    return { fields, ready, check, pick, use };
+    // (What the request carries: redoPieces, or R2's redoRows / redoPrints.)
+    const body = (v) => { const pk = pick(v); return !pk ? {} : tickUse ? (ticks.kind === 'names' ? { redoRows: pk } : { redoPrints: pk }) : { redoPieces: pk }; };
+    return { fields, ready, check, pick, body, use, tickKind: tickUse ? ticks.kind : null };
   }
   /**
    * (#337: two more field types: `pieces`, the stepper field «أنهي قطع؟» (public/js/ask-pieces.js; `f.opts` its options; its
@@ -3398,7 +3431,8 @@
       </form>`;
       fields.forEach((f, i) => {
         if (f.type !== 'pieces' || !window.AskPieces) return;
-        const w = AskPieces.build(f.opts || {});
+        // (#337 R2: `opts.kind` 'names' | 'photos': the tick list in the same field.)
+        const w = (f.opts || {}).kind && AskPieces.buildTicks ? AskPieces.buildTicks(f.opts) : AskPieces.build(f.opts || {});
         widgets[f.key] = w;
         dlg.querySelector(`[data-ask-slot="${i}"]`).replaceWith(w.el);
         AskPieces.fit(dlg);
@@ -3474,7 +3508,11 @@
     const stateText = (a) => (a.state === 'shipped' ? t('again.shipped', { date: POD.date(a.shippedAt) }) : t(a.state === 'ready' ? 'again.ready' : 'again.making'));
     // (#337: the remade pieces in brackets after the item's name; «القطع الجديدة» when more than one.)
     const many = list.some((i) => (Number(i.again.count) || 1) > 1);
-    const piecesOf = (i) => (Array.isArray(i.again.pieces) && i.again.pieces.length && window.AskPieces ? ` (${AskPieces.listText(i.again.pieces)})` : '');
+    // (#337 R2: the remade names, or the photos as «الصور ٧، ١٢».)
+    const piecesOf = (i) => (!window.AskPieces ? ''
+      : Array.isArray(i.again.rows) && i.again.rows.length && AskPieces.namesList ? ` (${AskPieces.namesList(i.again.rows, 3)})`
+        : Array.isArray(i.again.prints) && i.again.prints.length && AskPieces.photosList ? ` (${AskPieces.photosList(i.again.prints)})`
+          : Array.isArray(i.again.pieces) && i.again.pieces.length ? ` (${AskPieces.listText(i.again.pieces)})` : '');
     return `<div class="notice again-box" data-again-box><strong>${esc(t(many ? 'again.titleMany' : 'again.title'))}</strong>${list.map((i) => `
         <div class="again-row" data-again="${esc(i.id)}"><span><bdi>${esc(tr(i.productName) + piecesOf(i))}</bdi>: ${esc(stateText(i.again))}${i.again.trackingNumber ? ` <span class="muted small" dir="ltr">${esc(i.again.trackingNumber)}</span>` : ''}</span>
         ${work && i.again.state === 'ready' ? `<button class="btn btn-sm btn-primary" type="button" data-again-ship="${esc(i.id)}" data-order="${esc(o.id)}">${esc(t('again.ship'))}</button>` : ''}
@@ -5517,7 +5555,30 @@
       const rows = it && window.AskPieces ? (pi ? pi.lines.map((l) => ({ ...l, of: l.qty })) : it.pieceLines) : null;
       const packs = Boolean(rows && rows.every((l) => l.pack));
       const fields = [{ key: 'reason', label: t('house.redoWhy'), type: 'textarea' }];
-      if (rows && rows.length) {
+      // #337 R2 (part 9): a names list or a photo set: the tick list, nothing ticked; a remake found faulty again: only its own
+      // names or photos (a photo up to its remade copies). A photo ticked here starts at 1 copy.
+      const tkind = it && window.AskPieces && AskPieces.buildTicks ? it.ticksKind || null : null;
+      let tRows = null;
+      const remadeT = Boolean(it && it.redo && (it.redo.rows || it.redo.prints));
+      if (tkind === 'names') {
+        try {
+          const all = (await adminApi(`/api/admin/items/${encodeURIComponent(it.id)}/names`)).rows || [];
+          const only = remadeT && it.redo.rows ? new Set(it.redo.rows.map((x) => x.i)) : null;
+          tRows = all.filter((x) => !only || only.has(x.i)).map((x) => ({ key: x.i, name: x.name, no: x.i + 1, details: [x.size, x.color].filter(Boolean).join(POD.lang === 'ar' ? '، ' : ' · '), cells: x.cells || [], pack: it.size && it.size.pack ? tr(it.size.label) : null }));
+        } catch (e) { tRows = null; }
+      } else if (tkind === 'photos') {
+        const lim = remadeT && it.redo.prints ? new Map(it.redo.prints.map((x) => [Number(x.n), Number(x.copies) || 1])) : null;
+        tRows = (it.photos || []).filter((ph) => !lim || lim.has(Number(ph.n))).map((ph) => ({ key: ph.n, n: ph.n, size: tr(ph.size && ph.size.label), copies: lim ? lim.get(Number(ph.n)) : Number(ph.copies) || 1, thumb: it.designId ? `/files/designs/${encodeURIComponent(it.designId)}/photos/${ph.n}.jpg` : null }));
+      }
+      if (tkind && tRows && tRows.length) {
+        fields.push({ key: 'ticks', type: 'pieces', opts: {
+          kind: tkind, rows: tRows, ticks: {}, legend: t(tkind === 'names' ? 'ticks.remakeWhichNames' : 'ticks.remakeWhichPhotos'), hints: [t('remake.whichHint')],
+          ...(remadeT ? { total: (n, all, words) => (n === 1 && all === 1 ? t('remake.totalRemade.oneOfOne') : t('remake.totalRemade', { pieces: words, of: POD.num(all) })) } : {}),
+        } });
+      } else if (tkind && !tRows) {
+        fields.push({ key: 'gone', type: 'line', cls: 'notice warn small', text: t('remake.namesGone') });
+      }
+      if (!tkind && rows && rows.length) {
         fields.push({ key: 'pieces', type: 'pieces', opts: {
           lines: rows, head: true, legend: t(packs ? 'remake.whichPacks' : 'remake.which'), hints: [t(packs ? 'remake.packsOnly' : 'remake.whichHint')],
           total: (k, all) => (pi ? (k === 1 && all === 1 ? t('remake.totalRemade.oneOfOne') : t('remake.totalRemade', { pieces: AskPieces.count(k, packs), of: POD.num(all) })) : k ? t('remake.total', { pieces: AskPieces.count(k, packs), of: POD.num(all) }) : t('remake.none', { of: AskPieces.count(all, packs) })),
@@ -5525,11 +5586,13 @@
       }
       fields.push(paysField((it && it.house && it.house.houseName) || '', { noBlank: it && it.blanksOurs === false }));
       const got = await askForm({ title: t('house.redoAsk', { house: it && it.house && it.house.houseName ? inBrackets(it.house.houseName) : '' }).trim(), fields, ok: t('house.redo'),
-        check: (v) => (!v.reason ? t('house.redoNeed') : rows && rows.length && !(v.pieces && v.pieces.length) ? t('remake.pickOne') : '') });
+        check: (v) => (!v.reason ? t('house.redoNeed') : tkind && !tRows ? t('remake.namesGone') : tkind && tRows && tRows.length && !(v.ticks && v.ticks.length) ? t(tkind === 'names' ? 'ticks.pickNames' : 'ticks.pickPhotos') : !tkind && rows && rows.length && !(v.pieces && v.pieces.length) ? t('remake.pickOne') : '') });
       if (!got) return;
       redoReason = got.reason;
       redoPays = got.pays === 'us' ? 'us' : 'house';
       if (got.pieces && got.pieces.length) btn.dataset.redoPieces = JSON.stringify(got.pieces);
+      delete btn.dataset.redoTicks;
+      if (got.ticks && got.ticks.length) btn.dataset.redoTicks = JSON.stringify(tkind === 'names' ? { redoRows: got.ticks } : { redoPrints: got.ticks });
     }
     btn.disabled = true;
     try {
@@ -5540,7 +5603,7 @@
       const got = await adminApi('/api/admin/items/' + encodeURIComponent(itemId), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang },
-        body: JSON.stringify({ status: to, ...(shown && shown.status ? { from: shown.status } : {}), ...(redoReason ? { redoReason, redoPays } : {}), ...(redoReason && btn.dataset.redoPieces ? { redoPieces: JSON.parse(btn.dataset.redoPieces) } : {}) }),
+        body: JSON.stringify({ status: to, ...(shown && shown.status ? { from: shown.status } : {}), ...(redoReason ? { redoReason, redoPays } : {}), ...(redoReason && btn.dataset.redoPieces ? { redoPieces: JSON.parse(btn.dataset.redoPieces) } : {}), ...(redoReason && btn.dataset.redoTicks ? JSON.parse(btn.dataset.redoTicks) : {}) }),
       });
       // Said, with the way back (the row vanished into another list with no word: admin review A6, QA #43).
       // Finished: where to put it and how far its order is (QA #42).

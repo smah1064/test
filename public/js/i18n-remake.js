@@ -44,6 +44,9 @@ Object.assign(window.POD_STRINGS, {
   'remake.src.check': ['After the check', 'بعد الفحص'],
   'remake.nth': ['Remake no. {n}', 'إعادة رقم {n}'],
   'remake.ofTotal': ['Of {pieces} in all', 'من أصل {pieces}'],
+  // (#337 R2: names lists and photo sets.)
+  'remake.namesGone': ['The names list could not be opened. Try again.', 'قائمة الأسماء ما اتفتحتش. حاول تاني.'],
+  'remake.rowTicks': ['To redo: {pieces} of {of} ({list})', 'يتعاد: {pieces} من {of} ({list})'],
   'house.paysHouseNoBlank': ['The printer or workshop {house}: made again free', 'على حساب المطبعة/الورشة {house}: تتعاد ببلاش'],
   // (the check page's top line: a remake can be at our cost now, so it no longer says "always at the printer's cost")
   'q.help.back': ['Check each piece: the good ones go to packing, and one with a problem is made again.', 'افحص كل قطعة: السليمة تروح للتغليف، واللي فيها مشكلة تتعاد.'],

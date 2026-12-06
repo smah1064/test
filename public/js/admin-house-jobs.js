@@ -847,9 +847,24 @@ window.AdminHouseJobs = (() => {
     const planned = isPlanned(j);
     // (#337 Part B, dialog A: which pieces go back (more than one piece or pack), «على حساب مين؟» with this job's own
     // printer or workshop, and Management's charge line. A plan's part: its own lines, no hint under the legend.)
+    // (#337 R2: a names list or a photo set, no work plan: the tick list; the remade ones only when it is itself a remake.)
+    let ticks = null;
+    if (!planned && j.ticksKind && window.AskPieces && AskPieces.buildTicks) {
+      const back = j.redoTicks || null;
+      if (j.ticksKind === 'names') {
+        try {
+          const all = (await o.api(`/api/admin/items/${enc(j.itemId)}/names`)).rows || [];
+          const only = back && back.rows ? new Set(back.rows.map((x) => x.i)) : null;
+          ticks = { kind: 'names', rows: all.filter((x) => !only || only.has(x.i)).map((x) => ({ key: x.i, name: x.name, no: x.i + 1, details: [x.size, x.color].filter(Boolean).join(P().lang === 'ar' ? '، ' : ' · '), cells: x.cells || [] })) };
+        } catch (e) { ticks = null; }
+      } else {
+        const lim = back && back.prints ? new Map(back.prints.map((x) => [Number(x.n), Number(x.copies) || 1])) : null;
+        ticks = { kind: 'photos', rows: (j.photos || []).filter((ph) => !lim || lim.has(Number(ph.n))).map((ph) => ({ key: ph.n, n: ph.n, size: P().tr(ph.size && ph.size.label), copies: lim ? lim.get(Number(ph.n)) : Number(ph.copies) || 1, thumb: j.designId ? `/files/designs/${enc(j.designId)}/photos/${ph.n}.jpg` : null })) };
+      }
+    }
     const parts = o.remakeParts ? o.remakeParts({
-      lines: j.pieceLines || null, remade: Boolean(j.pieceRemade), hint: !planned, house: (j.house && j.house.houseName) || '', noBlank: j.blanksOurs === false,
-      cost: (pieces) => send(`/api/admin/items/${enc(j.itemId)}/remake-cost`, { pieces, ...(planned ? { jobId: j.jobId } : {}) }),
+      lines: j.pieceLines || null, remade: Boolean(j.pieceRemade), hint: !planned, house: (j.house && j.house.houseName) || '', noBlank: j.blanksOurs === false, ticks,
+      cost: (pieces) => send(`/api/admin/items/${enc(j.itemId)}/remake-cost`, ticks ? (ticks.kind === 'names' ? { rows: pieces } : { prints: pieces }) : { pieces, ...(planned ? { jobId: j.jobId } : {}) }),
     }) : null;
     const withPieces = Boolean(parts && parts.use);
     const note = t(planned ? (withPieces ? 'hj.bad.notePlanPieces' : 'hj.bad.notePlan') : withPieces ? 'hj.bad.notePieces' : 'hj.bad.note');
@@ -864,7 +879,7 @@ window.AdminHouseJobs = (() => {
     } finally { asking = false; }
     if (!got) return;
     const why = String(got.why).trim().slice(0, 300);
-    const extra = { ...(parts ? { redoPays: got.pays === 'us' ? 'us' : 'house' } : {}), ...((pk) => (pk ? { redoPieces: pk } : {}))(parts && parts.pick(got)) };
+    const extra = { ...(parts ? { redoPays: got.pays === 'us' ? 'us' : 'house' } : {}), ...(parts ? parts.body(got) : {}) };
     if (planned) return act(() => send(checkUrl(j), { ok: false, reason: why, ...extra }), 'hj.done.jobRedo', { id: keyOf(j) });
     await act(() => o.api(`/api/admin/items/${enc(j.itemId)}`, { method: 'PATCH', headers: JSONH(), body: JSON.stringify({ status: 'queued', redoReason: why, ...extra }) }), 'hj.done.redo', { id: keyOf(j) });
   }

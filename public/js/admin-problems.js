@@ -647,7 +647,32 @@ window.AdminProblems = (() => {
     let ok = t('prb.remakeOk');
     let note = t('prb.remakeNote');
     const P2 = window.AskPieces;
-    if (lines && P2) {
+    // #337 R2: a names list or a photo set: the tick list, opened with her names or photos ticked and her copies set.
+    const tkind = P2 && P2.buildTicks ? item.ticksKind || null : null;
+    let tRows = null;
+    if (tkind === 'names') {
+      try {
+        const r = await o.api(`/api/admin/items/${enc(item.id)}/names`);
+        tRows = (r.rows || []).map((x) => ({ key: x.i, name: x.name, no: x.i + 1, details: [x.size, x.color].filter(Boolean).join(POD.lang === 'ar' ? '، ' : ' · '), cells: x.cells || [], pack: item.size && item.size.pack ? P().tr(item.size.label) : null }));
+      } catch (e) { tRows = null; }
+    } else if (tkind === 'photos') {
+      tRows = (item.photos || []).map((ph) => ({ key: ph.n, n: ph.n, size: P().tr(ph.size && ph.size.label), copies: Number(ph.copies) || 1, thumb: item.designId ? `/files/designs/${encodeURIComponent(item.designId)}/photos/${ph.n}.jpg` : null }));
+    }
+    if (tkind && !tRows) {
+      // (The names can't be read: said in the field's place, and the step's button is off.)
+      fields.push({ key: 'gone', type: 'line', cls: 'notice warn small', text: t('remake.namesGone') });
+    } else if (tkind) {
+      note = t(noBlank ? 'prb.remakeNoteNoBlank' : 'prb.remakeNotePieces');
+      const her = tkind === 'names' ? Object.fromEntries((p.rows || []).map((x) => [x.i, 1])) : Object.fromEntries((p.prints || []).map((x) => [x.n, x.copies]));
+      const pick = tkind === 'names' ? (p.rows && p.rows.length ? t('remake.customerPick', { list: P2.namesList(p.rows, 10) }) : t('prb.piecesNone'))
+        : p.prints && p.prints.length ? t('remake.customerPick', { list: P2.photosList(p.prints) }) : t('prb.piecesNone');
+      fields.push({ key: 'pieces', type: 'pieces', opts: { kind: tkind, rows: tRows, ticks: her, legend: t(tkind === 'names' ? 'ticks.remakeWhichNames' : 'ticks.remakeWhichPhotos'), hints: [t('remake.whichHint'), pick] } });
+      const before = item.redoBefore;
+      if (before && item.redoCount > 0) {
+        const k = item.redoCount;
+        fields.push({ key: 'before', type: 'line', cls: 'muted small', text: t(`remake.before.${P2.form(k)}`, { n: P().num(k), date: P().date ? P().date(before.at) : String(before.at || '').slice(0, 10), reason: redoReason(before.kind ? kindLabel(before.kind) : before.reason || '', before.note || '') }) });
+      }
+    } else if (lines && P2) {
       note = t(noBlank ? 'prb.remakeNoteNoBlank' : 'prb.remakeNotePieces');
       const her = Object.fromEntries((p.pieces || []).map((x) => [x.key, x.qty]));
       const pick = p.pieces && p.pieces.length ? t('remake.customerPick', { list: P2.listText(p.pieces) }) : t('prb.piecesNone');
@@ -671,8 +696,11 @@ window.AdminProblems = (() => {
       fields.push({ key: 'onePack', type: 'line', text: t('remake.onePack', { copies: P().tr(item.size.label) }) });
     }
     if (pays) fields.push(pays);
-    if (lines && P2 && owner) fields.push({ key: 'cost', type: 'line', cls: 'na-note', text: '', hidden: true });
-    const label = (k) => (k ? t('prb.remakeOkN', { pieces: P2.count(k, packs) }) : t('prb.remakeOk'));
+    const ticking = Boolean(tkind && tRows);
+    if (((lines && P2) || ticking) && owner) fields.push({ key: 'cost', type: 'line', cls: 'na-note', text: '', hidden: true });
+    // (Counted in names or photos for a tick list: «اعمل اسمين تاني».)
+    const many = (k) => (ticking ? P2.counted(k, tkind) : P2.count(k, packs));
+    const label = (k) => (k ? t('prb.remakeOkN', { pieces: many(k) }) : t('prb.remakeOk'));
     // The charge (R4): asked of the server for the chosen pieces as they change, to Management only.
     let costTimer = null;
     let seq = 0;
@@ -681,8 +709,9 @@ window.AdminProblems = (() => {
       if (!pw) return;
       const btn = dlg.querySelector('.ask-form-btns [value="ok"]');
       const costEl = dlg.querySelector('[data-ask-line="cost"]');
+      if (tkind && !tRows && btn) btn.disabled = true;
       const paint = () => {
-        const k = pw.total();
+        const k = ticking ? pw.ticked() : pw.total();
         if (btn) btn.textContent = label(k);
         if (!costEl) return;
         const payUs = (dlg.querySelector('[name="pays"]:checked') || {}).value === 'us';
@@ -694,7 +723,7 @@ window.AdminProblems = (() => {
         const mine = ++seq;
         costTimer = setTimeout(async () => {
           try {
-            const r = await send(`/api/admin/items/${enc(item.id)}/remake-cost`, 'POST', { pieces: pw.pieces() });
+            const r = await send(`/api/admin/items/${enc(item.id)}/remake-cost`, 'POST', ticking ? (tkind === 'names' ? { rows: pw.picks() } : { prints: pw.picks() }) : { pieces: pw.pieces() });
             if (mine !== seq) return;
             costEl.textContent = r.noPrice ? t('remake.cost.noPrice', { house: house || t('house.paysHouseAny') }) : t('remake.cost.us', { amount: o.money(r.amount), n: P().num(r.count), price: o.money(r.price) });
           } catch (e) { if (mine === seq) costEl.hidden = true; }
@@ -706,17 +735,18 @@ window.AdminProblems = (() => {
     };
     const sure = await o.ask({
       title: t('prb.remakeAsk', { item: P().tr(item.productName), n }), note, fields, ok, ready,
-      check: (v) => (lines && P2 && !(v.pieces && v.pieces.length) ? t('remake.pickOne') : ''),
+      check: (v) => (ticking && !(v.pieces && v.pieces.length) ? t(tkind === 'names' ? 'ticks.pickNames' : 'ticks.pickPhotos') : lines && P2 && !ticking && !(v.pieces && v.pieces.length) ? t('remake.pickOne') : ''),
     });
     if (!sure) return;
     const chosen = sure.pieces && sure.pieces.length ? sure.pieces : null;
-    const count = chosen ? chosen.reduce((s2, x) => s2 + x.qty, 0) : 0;
+    const count = !chosen ? 0 : ticking ? chosen.length : chosen.reduce((s2, x) => s2 + x.qty, 0);
+    const pickBody = !chosen ? {} : ticking ? (tkind === 'names' ? { redoRows: chosen } : { redoPrints: chosen }) : { redoPieces: chosen };
     await act(async () => {
       // (Back to Production; the remade pieces' blanks were spoiled: recorded as waste by the server.)
       // (QA #334: the kind as a key and her note apart, so each reader sees the kind in their own language.)
-      await send(`/api/admin/items/${enc(item.id)}`, 'PATCH', { status: 'queued', redoReason: redoReason(kindLabel(p.kind), p.note), redoKind: KINDS.includes(p.kind) ? p.kind : 'other', redoNote: String(p.note || ''), redoPays: sure.pays === 'us' ? 'us' : 'house', ...(chosen ? { redoPieces: chosen } : {}) });
+      await send(`/api/admin/items/${enc(item.id)}`, 'PATCH', { status: 'queued', redoReason: redoReason(kindLabel(p.kind), p.note), redoKind: KINDS.includes(p.kind) ? p.kind : 'other', redoNote: String(p.note || ''), redoPays: sure.pays === 'us' ? 'us' : 'house', ...pickBody });
       await patchProblem(p, { status: 'solved', resolution: 'remade' });
-    }, chosen ? ['prb.done.remadeN', { pieces: P2.count(count, packs) }] : 'prb.done.remade');
+    }, chosen ? ['prb.done.remadeN', { pieces: many(count) }] : 'prb.done.remade');
   }
   /** The cash book's places, for "paid back from": read once; none (no access) and the server goes by how they paid. */
   async function cashPlaces() {

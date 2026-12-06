@@ -7172,6 +7172,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             // the blanks, for «على حساب مين؟».)
             ...((pl) => (pl ? { pieceLines: pl } : {}))(job ? jobPieceLines(item, plan, job) : itemCheckLines(item)),
             ...((job ? jobPick(job) : item.redo && item.redo.pieces) ? { pieceRemade: true } : {}),
+            // (#337 R2: a names list or a photo set sent whole: its tick list at «فيها مشكلة», and a remake's own ticks.)
+            ...(!job && remakeTicks.kindOf(item) ? { ticksKind: remakeTicks.kindOf(item), designId: item.designId, ...(item.photos ? { photos: item.photos.map((ph) => ({ n: ph.n, size: ph.size, copies: ph.copies })) } : {}), ...(item.redo && (item.redo.rows || item.redo.prints) ? { redoTicks: { ...(item.redo.rows ? { rows: item.redo.rows } : {}), ...(item.redo.prints ? { prints: item.redo.prints } : {}) } } : {}) } : {}),
             blanksOurs: Boolean(view.blanksOurs),
             ...(order.cancelled ? { cancelled: true } : {}),
             // (One job of a plan: which step of how many, its method, and its part.)
@@ -10934,12 +10936,24 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const priced = Boolean(cost && cost.priced);
       return res.json({ count, amount: priced ? cost.amount : null, price: priced ? round2(cost.amount / Math.max(1, count)) : null, noPrice: !priced, houseName: h ? h.houseName || null : null });
     }
-    const c = remakePieces.takesPieces(item) ? remakePieces.clean(item, (req.body || {}).pieces, { within: item.house && item.house.state === 'back' && item.redo && item.redo.pieces ? item.redo.pieces : null }) : { pieces: null };
+    // (#337 R2: a names list's `rows` or a photo set's `prints`, as the remake will take them.)
+    const tkind = remakeTicks.kindOf(item);
+    let c;
+    if (tkind === 'names' && Array.isArray((req.body || {}).rows)) {
+      const all = listRows(item) || [];
+      const r = remakeTicks.cleanRows(req.body.rows, all.length);
+      if (r.error) throw new HttpError(409, 'remakePieces', { button: REMAKE_BUTTON.problems[langOf(req) === 'ar' ? 'ar' : 'en'] });
+      c = { pieces: rowsToPieces(item, r.rows, all) };
+    } else if (tkind === 'photos' && Array.isArray((req.body || {}).prints)) {
+      const r = remakeTicks.cleanPhotos(item, req.body.prints);
+      if (r.error) throw new HttpError(409, 'remakePieces', { button: REMAKE_BUTTON.problems[langOf(req) === 'ar' ? 'ar' : 'en'] });
+      c = { pieces: null, prints: r.photos };
+    } else c = remakePieces.takesPieces(item) ? remakePieces.clean(item, (req.body || {}).pieces, { within: item.house && item.house.state === 'back' && item.redo && item.redo.pieces ? item.redo.pieces : null }) : { pieces: null };
     if (c.error) throw new HttpError(409, 'remakePieces', { button: REMAKE_BUTTON.problems[langOf(req) === 'ar' ? 'ar' : 'en'] });
     const maker = lastMaker(item);
-    const cut = c.pieces ? remakePieces.cutItem(item, c.pieces) : item;
+    const cut = c.prints ? cutForRedo(item, { prints: c.prints }) : c.pieces ? remakePieces.cutItem(item, c.pieces) : item;
     const cost = maker && maker.houseId ? jobListCost(cut, maker.houseId, null, null, null) : null;
-    const count = c.pieces ? remakePieces.count(c.pieces) : remakePieces.units(item);
+    const count = c.prints ? remakeTicks.photoCopies(c.prints) : c.pieces ? remakePieces.count(c.pieces) : remakePieces.units(item);
     const priced = Boolean(cost && cost.priced);
     // (`price`: one piece's (or pack's) share, for «(١ × ٧٠ ج.م.)».)
     res.json({ count, amount: priced ? cost.amount : null, price: priced ? round2(cost.amount / Math.max(1, count)) : null, noPrice: !priced, houseName: maker ? maker.houseName : null });
