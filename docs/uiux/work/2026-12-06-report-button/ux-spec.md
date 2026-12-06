@@ -24,7 +24,7 @@ Rulings 3 and 4 are applied (`rulings.md`, `ds.md`). Arabic at 360 wide first; c
 4. **Menu entries (decided for you, ruling 1.3; both add to the #293 order):** «بلاغاتي» for every role at the account end: on a computer a row of its own under the menu and above the person's name, outside the work groups; on a phone in the sheet under the name line; «بلاغات الفريق» for Management only, in «التقارير والإعداد», with its count; plus a card on «اليوم» for Management.
 
 **The form (the dashboard's sheet on both widths: full screen on a phone, a side sheet on a computer)**
-5. Opening it never leaves the screen: it covers it. Under the title one line says where the report comes from: the screen's name and, when one is open, the order or job number only (never the customer).
+5. Opening it never leaves the screen: it covers it. Under the title one line says where the report comes from: the screen's name and, when one is open, the order or job number only, written as the dashboard shows it today («POD-1007»), never the customer.
 6. **Kind, required, none chosen at first:** «حاجة مش شغالة»، «سؤال»، «كلام أو رقم غلط»، «فكرة» as four radio rows (44 px, words wrap).
 7. **«ده موقّف شغلك؟», required, none chosen at first:** «أيوه، مش قادر أكمل» / «لا، أقدر أكمل». Choosing yes shows one line: Management gets a WhatsApp message right away. **The WhatsApp nudge goes only when this is yes**, never for a kind alone.
 8. **«حصل إيه؟», required:** one box that grows; its hint changes with the kind (rep.what.hint*); counter «٣٢ / ٢٠٠٠»; the text keeps its own direction (`dir="auto"`).
@@ -37,8 +37,8 @@ Rulings 3 and 4 are applied (`rulings.md`, `ds.md`). Arabic at 360 wide first; c
 **Sending, sent, failed, refused**
 14. **Sending:** the button says «بنبعت…» and is busy (one tap sends once); with pictures: «بنبعت الصورة ٢ من ٣…». The form can't be closed by a tap outside meanwhile; Back and ✕ still can: the draft stays and the report finishes sending or fails as below.
 15. **Sent:** the form is replaced by a card: «بلاغ ١٢ وصل ✓», what happens next (the tech team reads it; the answer comes in «بلاغاتي» and a small number shows when something is new), and, only if "stopping" was yes, «بلّغنا الإدارة على واتساب إن ده موقّف شغلك.» Buttons: «افتح بلاغاتي» and «تمام». No promise of a time.
-16. **Failed to send (no connection, server error):** the form stays; a `.na-note.bad` says what happened and that the text is saved on this device; «جرّب تاني» retries and sends only what did not go (a picture that failed says its number).
-17. **Refused** (the server says no; each says why and what to do, the text is kept): text too long; more than 3 pictures; a picture too big or not a picture; **too many reports in a short time** («بعتّ بلاغات كتير في وقت قصير. استنى كام دقيقة»; the numbers are proposals the main chat sets: 2,000 letters, 3 pictures, a size in MB, 5 reports in 10 minutes); signed out (the draft comes back after sign-in); the login has no right (should not happen: «قول للإدارة»).
+16. **Failed to send (no connection, server error):** the form stays; a `.na-note.bad` in the form's footer, so it stays in view, says what happened and that the text is saved on this device; «جرّب تاني» retries and sends only what did not go (a picture that failed says its number).
+17. **Refused** (the server says no; each says why and what to do in a note in the footer, the text is kept): text too long; more than 3 pictures; a picture too big or not a picture; **too many reports in a short time** («بعتّ بلاغات كتير في وقت قصير. استنى كام دقيقة»; the numbers are proposals the main chat sets: 2,000 letters, 3 pictures, a size in MB, 5 reports in 10 minutes); signed out (the draft comes back after sign-in); the login has no right (should not happen: «قول للإدارة»).
 18. Offline: opening the form works; sending says there is no connection and keeps the draft (rule 16).
 
 **«بلاغاتي»**
@@ -51,7 +51,7 @@ Rulings 3 and 4 are applied (`rulings.md`, `ds.md`). Arabic at 360 wide first; c
 
 **Management's list «بلاغات الفريق»**
 25. The same list parts: help line, chips by status with counts («الكل · وصل · بنبص عليه · فيه رد · اتصلح») and a chip «موقّفة الشغل», then two selects: kind and person (names with their roles; the emergency login as «الإدارة (دخول الطوارئ)»). Newest first, stopping-work first within a status. The menu entry carries the count of open reports.
-26. **The card:** number, kind, status, person and role, when; what they wrote; **what was sent by itself, in words**: the screen, the order or job number, language, device, browser, site version, the last actions as a numbered list of names (refusals with their reason), the errors (each one line) or «مفيش»; the screenshots (open large); the answers. Management only reads: no reply box; a line says the tech team answers here and team messaging (#384) comes later. a line: pictures and these details are deleted on {date}.
+26. **The card:** number, kind, status, person and role, when; what the report says (under the heading `rpl.wrote`, «اللي اتكتب في البلاغ»); **what was sent by itself, in words**: the screen, the order or job number as the dashboard shows it («POD-1007»), language, device, browser, site version, the last actions as a numbered list of names (refusals with their reason), the errors (each one line) or «مفيش»; the screenshots (open large); the answers. Management only reads: no reply box; a line says the tech team answers here and team messaging (#384) comes later. **The deletion line:** on an open report the card shows the rule's sentence, `rep.fold.keep` («الصور والتفاصيل دي بتتمسح بعد ٩٠ يوم من وقت ما البلاغ يتقفل»); only once the report is closed does it show the dated line, `rpl.deleteOn` («هتتمسح يوم …»).
 27. **On «اليوم» (Management):** a card «بلاغات الفريق» with the count of open reports and «{n} موقّف الشغل». It sits in «محتاج منك دلوقتي» (tinted) only when a report stops someone's work, and among the quiet numbers otherwise; nothing open shows the quiet dashed card «مفيش بلاغات مفتوحة».
 
 **Privacy: what the person is told, and what is never sent**
@@ -64,11 +64,11 @@ Rulings 3 and 4 are applied (`rulings.md`, `ds.md`). Arabic at 360 wide first; c
 |---|---|---|---|---|
 | R1 | Top bar with the icon button | normal, and with news (number «٢») | 360 | Logo, search with the short placeholder «دوّر», the 44 px icon button; the bottom bar of the Operations role (4 + «المزيد», the last carrying «٢» in the news variant). Beside it, the head of a job panel with the same icon next to its ✕ (rule 2a); a dialog shows none. |
 | R2 | «المزيد» with the two entries | normal | 360 | The groups as today, then the name line («التشغيل»), «بلّغ الفريق التقني», «بلاغاتي» with «٢», change password, language, sign out. Management's variant adds «بلاغات الفريق» under «التقارير والإعداد». |
-| R3 | The form, empty | empty | 360 | Sheet: title, «بتبلّغ من: كل الطلبات، طلب ١٠٠٧», four kind rows, the stopping question, the box with the kind's hint, «ضيف صورة», the folded line, «ابعت…» greyed with «اختار نوع البلاغ.». |
+| R3 | The form, empty | empty | 360 | Sheet: title, «بتبلّغ من: كل الطلبات، طلب POD-1007», four kind rows, the stopping question, the box with the kind's hint, «ضيف صورة», the folded line, «ابعت…» greyed with «اختار نوع البلاغ.». |
 | R4 | The form, filled | filled, fold open, one picture | 360 | Kind «حاجة مش شغالة», stopping «أيوه» with the WhatsApp line, text of report 12, one picture tile with open large / remove, the picture warning, the open fold list and the "never sent" line, the send button active. |
 | R5 | Sending | sending, partly sent | 360 | The same form dimmed, «بنبعت الصورة ١ من ١…», the button busy. |
 | R6 | Sent | success | 360 | «بلاغ ١٢ وصل ✓», what next, «بلّغنا الإدارة على واتساب…», «افتح بلاغاتي» and «تمام». |
-| R7 | Failed and refused | failed (no connection); refused (too many reports) | 360 | Two states on one sheet: the red note with «اللي كتبته محفوظ» and «جرّب تاني»; and the refusal note with its reason, the button greyed for a refusal that needs waiting. |
+| R7 | Failed and refused | failed (no connection); refused (too many reports) | 360 | Two states on one sheet: the red note in the footer with «اللي كتبته محفوظ» and «جرّب تاني»; and the refusal note, also in the footer, with its reason, the button greyed for a refusal that needs waiting. |
 | R8 | «بلاغاتي», empty | empty, loading, error | 360 | Help line, chips (all zero), the dashed empty card «لسه ما بعتّش أي بلاغ» and «بلّغ دلوقتي»; loading and error lines as variants. |
 | R9 | «بلاغاتي», three reports | normal, with news | 360 | The Operations member's: بلاغ ١٢ «بنبص عليه» «موقّف الشغل» «جديد»; بلاغ ٩ «فيه رد» (a question); بلاغ ٤ «اتصلح». Chips with counts. |
 | R10 | One report opened | answered | 360 | بلاغ ٩ (kind سؤال, status فيه رد): what was written, the answer from «الفريق التقني», «ابعت بلاغ جديد عن ده». A fixed one shows «اتصلح وبقى شغّال على الموقع». |
@@ -82,7 +82,7 @@ Not drawn, described: loading, sign-in at the end of a session (draft returns), 
 ## 4. Words
 
 Keys: `sh.*` for the menu (the dashboard's shell keys), `rep.*` for the team member's side (form, «بلاغاتي»), `rpl.*` for Management's list, as `apv.*` and `prb.*` name their screens. Placeholders `{no}` the report's number, `{n}` a count, `{when}` a date from `POD.date`.
-Dropped by ruling 4: `rep.shots.crop`. Existing words reused: `sh.close` «إغلاق», `me.emergencyName`, `sh.role.*`, `sh.today`. Two plural rows are shown whole as a model; every count key below needs the same four forms.
+**Data, not interface words:** the language, device and browser values and the names of the last actions are data from the site's own labels (the activity log's), shown as they are; they are not new keys. Two examples kept: «فتحت طلب» and «اترفض: مفيش صلاحية». Dropped by ruling 4: `rep.shots.crop`. Existing words reused: `sh.close` «إغلاق», `me.emergencyName`, `sh.role.*`, `sh.today`. Two plural rows are shown whole as a model; every count key below needs the same four forms.
 
 **Menu and button**
 | Key | English | Arabic |
@@ -208,7 +208,8 @@ Dropped by ruling 4: `rep.shots.crop`. Existing words reused: `sh.close` «إغ�
 | `rpl.errors` / `rpl.errors.none` | Errors on the page / None | الأخطاء في الصفحة / مفيش |
 | `rpl.pics` | Pictures | الصور |
 | `rpl.readOnly` | You can read it here. The tech team answers; team messaging comes later. | تقدر تقراه هنا. الفريق التقني هو اللي بيرد، والمحادثات بين الفريق جاية بعدين. |
-| `rpl.deleteOn` | Pictures and details are deleted on {when}. | الصور والتفاصيل هتتمسح يوم {when}. |
+| `rpl.wrote` | What the report says | اللي اتكتب في البلاغ |
+| `rpl.deleteOn` (shown only once the report is closed; an open report shows `rep.fold.keep`) | Pictures and details are deleted on {when}. | الصور والتفاصيل هتتمسح يوم {when}. |
 | `rpl.today.title` | Team reports | بلاغات الفريق |
 | `rpl.today.open.one` / `.two` / `.few` / `.many` | 1 open report / 2 open reports / {n} open reports / {n} open reports | بلاغ واحد مفتوح / بلاغين مفتوحين / {n} بلاغات مفتوحة / {n} بلاغ مفتوح |
 | `rpl.today.stop.one` / `.two` / `.few` / `.many` | 1 stops work / 2 stop work / {n} stop work / {n} stop work | واحد موقّف الشغل / اتنين موقّفين الشغل / {n} موقّفين الشغل / {n} موقّف الشغل |

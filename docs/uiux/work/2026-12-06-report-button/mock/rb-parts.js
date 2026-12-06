@@ -216,7 +216,7 @@
       (inline ? '' : '<button type="button" class="btn btn-sm na-x" aria-label="' + esc(window.POD.t('sh.close')) + '">' + I.x + '</button>') +
       '<div class="na-job-sub">' + tags(r) + '</div><p style="grid-column:1/-1;margin:0;color:var(--ink-2);font-size:14.5px">' + (mgmt ? mgmtLine(r) + '، ' : '') + T('rep.sentOn', { when: when(r.at) }) + '</p></header>';
     var mineB = '<ul class="na-msgs"><li class="na-msg mine"><p dir="auto">' + esc(r.text) + '</p></li></ul>' + (r.pics ? '<div style="margin-top:10px">' + pics(r.pics) + '</div>' : '');
-    var body = '<div class="na-card"><h3>' + T('rep.mine.yours') + '</h3>' + mineB + '</div>';
+    var body = '<div class="na-card"><h3>' + (mgmt ? 'اللي اتكتب في البلاغ' : T('rep.mine.yours')) + '</h3>' + mineB + '</div>';
     if (r.ans && r.ans.length) body += '<div class="na-card"><h3>' + T('rep.answers') + '</h3><ul class="na-msgs">' + r.ans.map(function (a) {
       return '<li class="na-msg"><div class="na-msg-who"><b>' + T('rep.team') + '</b><small>' + when(a.at) + '</small></div><p dir="auto">' + esc(a.text) + '</p></li>';
     }).join('') + '</ul></div>';
@@ -236,7 +236,7 @@
       } else {
         body += '<div class="na-card"><h3>' + T('rpl.errors') + '</h3><p style="margin:0">' + T('rpl.errors.none') + '</p></div>';
       }
-      body += '<p class="muted small rb-ro">' + T('rpl.readOnly') + '</p><p class="muted small rb-ro">' + T('rpl.deleteOn', { when: '٦ مارس ٢٠٢٧' }) + '</p>';
+      body += '<p class="muted small rb-ro">' + T('rpl.readOnly') + '</p><p class="muted small rb-ro">' + (r.st === 'fixed' ? T('rpl.deleteOn', { when: '٦ مارس ٢٠٢٧' }) : T('rep.fold.keep', { days: num(90) })) + '</p>';
       foot = '';
     } else {
       foot = r.st === 'answered' || r.st === 'fixed' ? '<div class="na-actions"><button type="button" class="btn">' + T('rep.again') + '</button></div>' : '';
