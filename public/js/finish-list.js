@@ -40,7 +40,7 @@
     const lg = langOf(lang);
     const folded = fold && list.length > FOLD;
     const row = (l, i) => `<li class="fin-line"${folded && i >= FOLD ? ' data-fin-extra hidden' : ''} data-fin-pass="${esc(l.pass)}">${markOf(l.pass, lg)}<span class="fin-name">${esc(nameOf(l, lg))}</span>${price && typeof l.price === 'number' ? `<span class="fin-price">${esc(money(l.price))}</span>` : ''}</li>`;
-    const more = folded ? `<button type="button" class="fin-more" data-fin-more data-more="${esc(moreWords(list.length - FOLD))}" data-fewer="${esc(t('fin.p.fewer'))}" aria-expanded="false"${key ? ` aria-controls="fin-${esc(key)}"` : ''}>${esc(moreWords(list.length - FOLD))}</button>` : '';
+    const more = folded ? `<button type="button" class="fin-more" data-fin-more data-fin-words="${esc(moreWords(list.length - FOLD))}" data-fin-fewer="${esc(t('fin.p.fewer'))}" aria-expanded="false"${key ? ` aria-controls="fin-${esc(key)}"` : ''}>${esc(moreWords(list.length - FOLD))}</button>` : '';
     return `<div class="fin-block" data-fin-list><b class="fin-head">${esc(t('fin.p.words'))}</b><ul class="fin-lines"${key ? ` id="fin-${esc(key)}"` : ''}>${list.map(row).join('')}</ul>${more}</div>`;
   }
   /** Open or close: the extra lines show or hide, the button says the other word, focus stays on it. */
@@ -50,7 +50,7 @@
     const open = btn.getAttribute('aria-expanded') !== 'true';
     box.querySelectorAll('[data-fin-extra]').forEach((li) => { li.hidden = !open; });
     btn.setAttribute('aria-expanded', String(open));
-    btn.textContent = open ? btn.dataset.fewer : btn.dataset.more;
+    btn.textContent = open ? btn.dataset.finFewer : btn.dataset.finWords;
     btn.focus();
   }
   const api = { html, toggle, moreWords, FOLD };

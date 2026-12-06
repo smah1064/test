@@ -592,7 +592,7 @@
           if (finOpen.has(k) && b.getAttribute('aria-expanded') !== 'true') {
             b.closest('[data-fin-list]').querySelectorAll('[data-fin-extra]').forEach((li) => { li.hidden = false; });
             b.setAttribute('aria-expanded', 'true');
-            b.textContent = b.dataset.fewer;
+            b.textContent = b.dataset.finFewer;
           }
           if (focusKey && k === focusKey) b.focus({ preventScroll: true });
         });
