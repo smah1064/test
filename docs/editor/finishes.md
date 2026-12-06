@@ -65,7 +65,7 @@ black card; every finish is refused (`finishOff`).
 | F2 | The editor on `product.finishes`: parts saved with `finish`, one mask per pass per side, the price; #306's tests moved to letterheads and folders | Done |
 | F3 | Looks: the finish's tint per kind and colour, the one finish mark, text styles (parts 1 and 7) | Done |
 | F4 | The Finishes layer and pill, the product sheet's row and the packs, under 1,000 (greyed, ask, go to 1,000), kept parts (parts 1, 2, 3, 12) | Done |
-| F5 | The finish cards and foil colours (phone strip, computer panel), paper and lamination rules, the limit; the close-up on a small part (parts 4, 8) | Next |
+| F5 | The finish cards and foil colours (phone strip, computer panel), paper and lamination rules, the limit (part 4: done); the close-up on a small part (part 8: next) | Part 4 done |
 | F6 | The list, the chip, the meter, the checks before the cart, the server's recheck `finishCheck` (parts 5, 6) | |
 | F7 | The black folder card (part 11) | |
 | F8 | The live preview: Realistic, the 3D shine, the chips, the finishes tab (part 9) | |
@@ -289,6 +289,67 @@ f16), `f01`, `f11`, `f22`, `f23`, `f24`, `fb-s3` and `f04`. All of it is in `edi
 - **Words** (`i18n.js`, one block after `finish.only.short`, each line `// ed:`, in the wiring commit): the Part 14 keys
   used here, and `panel.packs`.
 
+## F5, part 4: choosing a finish and a foil colour (done)
+
+Management's approval (6 Dec 2026, on the #340 pictures): "Yes and do recommended for all". The spec: the build file's Part 4
+(its states table) and Part 14, the UX spec's line "tapping a part selects it and opens the finish row" (it replaces
+#306's tap that turned spot UV on or off) and its story steps 5 to 11, and the pictures `f04`, `f05`, `f06`, `f11`, `f30`,
+`f40` and `f04-ar-360-640`. All of it is in `editor.js`, section "F5 (#340 part 4)" where #306's tap and tick row were.
+
+- **A tap selects.** #306's tap that turned spot UV on or off (`toggleGloss`, its `mouse:down/move/up` listeners) and its
+  tick row (`glossTickHtml`, `[data-gloss-tick]`) are gone, and `toggleGloss` is gone from `window.__editor`. A tap on a
+  part on the Finishes layer only selects it (printed parts stay locked); its cards open.
+- **The cards** (`finishCardsHtml(o)` with `finModel`, `finCardHtml`, `finColoursHtml`): in `#el-strip` on a phone, the first
+  thing in the properties panel on a computer (`#props > .finish-pick { order: -2 }`, before a text's own settings, which
+  styles.css lifts to the top for the Print layer). Title `finish.pick` with the part's name in quotes; one radio group
+  named by it: «عادي» (`finish.plain`) and the kinds the product allows, each with its name, and on line 2 its mark and
+  its price for the copies now (`+{price}`), or `finish.inUse.short` when another part uses it (accessible name adds
+  `finish.inUse`). Phone: three columns by two rows; computer: two columns. A foil card opens its colours (a second radio
+  group `foil.colour`, 28 px discs, raised foil 5, hot foil 6 with white last): on a phone they take the cards' place with
+  a back link `finish.back` (f05); on a computer they open under the cards, no back link (f11). Nothing is applied until
+  a colour is tapped; after it the colours stay with it checked (f06). A colour another part uses carries a tick and
+  costs nothing more. The line under the colours: `foil.pick`, then `finish.logoFoil` (a logo), `foil.tickNote` (a tick
+  shows) or `finish.foilNote`.
+- **One function for every choice, `chooseFinish(o, pass|null)`**: one history step; the hook `setFinish` calls it. Toasts
+  with «تراجع» (`finUndoStep`: an inverse step and a new commit): the first use of a pass on the design → `finish.added`
+  ({for}: `finish.for.sheets` / `.folders`); the last part of a pass leaving it → `finish.gone`; a change from A to a new B
+  → `finish.added`. Refused: a photo, a kind the paper rules out, a new pass past the limit, «عادي» on a finish-only part.
+- **Photos**: the whole grid greyed (dashed, `aria-disabled` on the group and the cards), `finish.photo`, a tap does
+  nothing. **A finish-only part**: no «عادي»; a bin card (today's delete word and icon, outside the radio group).
+- **Paper** (folders' `notOn`): a kind that does not go on the paper is greyed with `finish.tag.paper.<paper>` (regular
+  weight, whole, never cut); under the cards `finish.notWith` (the greyed kind tapped last, else the first) and the 44 px
+  link `finish.changePaper` (`finChangePaper`: the product sheet on a phone, the swatches on a computer). Choosing a paper
+  some USED finishes do not go with asks first (`finPaperAsk`, at the top of `pickColour`): No changes nothing; Yes
+  removes those finishes on every side (printed parts back to «عادي», finish-only parts removed) as one step of the side
+  shown, then the paper changes.
+- **Lamination** (folders' `lamination`): a kind that needs matte, chosen while the lamination is not matte, sets it to
+  matte (`st.options`, as a tap on the chip) with the toast `finish.lamChanged`, whose «تراجع» puts back BOTH the
+  lamination and the finish. The canvas history does not hold the options, so the main Undo button puts back the finish
+  only (said in the code). While such a kind is used the other lamination chips are greyed (`finLamLock`, `aria-disabled`,
+  `finish.tag.not`) and a tap on one only shows that tag as a toast.
+- **The limit** (`maxPasses`, none in the data yet): counted on the OTHER parts (so a part that alone uses pass A may still
+  switch to B at the limit); the unused cards and colours greyed with `finish.tag.max` and the line `finish.max.*`.
+- **Keyboard**: a roving tab stop per group; arrows only MOVE the focus (every choice changes the price and shows a toast:
+  my reading), Left/Right follow the page's direction, Up/Down by row, Home/End; Space or Enter chooses. The arrows stop
+  there (`stopImmediatePropagation`), so they never move the part. The focus goes to the first (or checked) colour when the
+  colours open, and back to the foil's card from the back link.
+- **The page's room on a phone with the cards open** (#340 fact 1, review of F5): with the 158 px cards a 360 × 640 phone
+  kept a page 98 px tall (the approved f04-ar-360-640 has about 125). Fixed in `finRoom` / `fit()`: with the row open the
+  label keeps only its line (`FIN_LABEL_ROOM_OPEN` 20 px), the foot keeps an 8 px gap (nothing floats there then), and a
+  canvas shorter than the stage is moved down by its top margin so the page sits in the room (the stage's flex centred
+  the whole canvas, so the page could not go lower than its edge). Fabric reads the canvas's place on every pointer event
+  (`getPointer` → `calcOffset`, read in the vendored 5.3.0 file), so taps land where they are drawn. Now 123 px.
+- **The bubble on a phone** (review of F5): on the Finishes layer a printed part shows no floating bubble on a phone (it
+  covered the page at 640 px; the phone pictures f04, f06 and f04-ar-360-640 show none; f30 shows copy and delete under a
+  printed logo, the only picture that does: I followed the three). A finish-only shape keeps copy and delete; the
+  computer keeps its bubble (f11).
+
+Words (in `i18n.js`, each line `// ed:`): `finish.added`, `finish.back`, `finish.back.aria`, `finish.changePaper`,
+`finish.foilNote`, `finish.for.folders`, `finish.for.sheets`, `finish.gone`, `finish.inUse`, `finish.inUse.short`,
+`finish.lamChanged`, `finish.logoFoil`, `finish.max.few`, `finish.max.many`, `finish.notWith`, `finish.paperAsk.*` (five),
+`finish.photo`, `finish.pick`, `finish.tag.max`, `finish.tag.not`, `finish.tag.paper.*` (five), `foil.colour`, `foil.pick`,
+`foil.tickNote`, `foil.title`.
+
 ## Known limits
 
 - **The masks' resolution** (above): 407 ppi on letterheads, 271 ppi on folders, because the mask is drawn in the
@@ -301,6 +362,13 @@ f16), `f01`, `f11`, `f22`, `f23`, `f24`, `fb-s3` and `f04`. All of it is in `edi
   never draw looks). Tests read the 1 px bands (the pressed-in line, the rim) on a grid-aligned shape instead.
 - **A small phone with the note and the meter** (360 × 640, the Finishes layer with nothing used): the room above and
   below leaves the page small (about 80 px tall), as it was before F4. Once a part is used the note goes and the page grows.
+- **F5: a paper change and kept parts.** `finPaperAsk` looks at the finishes in use, not at parts kept from a bigger order
+  (`finishKept`); one brought back later onto a paper its finish does not go on is caught by the checks before the cart
+  (F6) and the server (`finishPaper`).
+- **F5: the words.** Part 14 gives `finish.max` only its «few» and «many» forms, so 1 to 10 take «few» (no limit is set
+  yet). `foil.title.one` (a colour priced differently) is not built: prices are per kind in the data, so it cannot happen.
+- **F5: the main Undo and the lamination.** The canvas history does not hold the product's options: the main Undo puts back
+  a finish but not the lamination it set; the toast's «تراجع» puts back both.
 - **A foil on a group:** a text style is switched off for a foil TEXT on the canvas's top level. A text inside a group
   that has a foil keeps its style (groups are rare on letterheads; F5's cards decide what a group's finish offers).
 
@@ -344,8 +412,21 @@ f16), `f01`, `f11`, `f22`, `f23`, `f24`, `fb-s3` and `f04`. All of it is in `edi
   `fin-` layer in the cart, `finishKept` after a reload, the print file unchanged, Undo); the kept row (back, drop, each
   Undo); a typed box; a box left with no change; each Undo exact; revise after paying; the page clear of the pill row,
   its note, the meter and the buttons (letterhead and folders, three states); facts 1, 2, 3.
+- `finish-pick.e2e.js` (F5, part 4): the cards (radio group named by the part, «عادي» checked, five cards, 44 px, no sideways
+  scroll at 360, the strip's height); the colours (5 and 6, the focus, the back link on a phone); a colour applies its
+  pass, the price and `finish.added`, a second part adds 0 with «مستخدم» and the tick; «تراجع» and the main Undo;
+  `finish.gone`; a photo; a finish-only part's bin card; kraft folders (greyed, `finish.notWith`, «غيّر الورق», the paper
+  question: no / yes); the lamination (set, the toast's Undo restoring both, the other chips greyed); the limit; the
+  keyboard (arrows move only, Enter chooses, swapped in Arabic, a finish-only part never moves); saved and reopened, an
+  old design's flat gloss checked; no bubble on a printed part on a phone (copy and delete on a finish-only shape), the
+  computer's bubble kept and its cards first in the panel; the paper tag whole. `finish-editor.e2e.js` and
+  `finish-layer.e2e.js` now choose with the cards (the phone story waits for the first use's toast to go before its next
+  tap: with the row open the page reaches the toast's place, as f06 shows).
 - **Mutation checks:** each guard taken out in turn makes its test fail (see each stage's commit message). F4: copies from
   the first line only, the gate without the dialog, the button keeping her other lines, Undo restoring one colour,
   finish-only parts printed after "yes", each review fix undone, the page's room turned off; and for F3's reads: no
   pressed-in line, no rim, a pressed-in line on the black card, the mark at every size.
+  F5 (part 4): the lamination left out of the toast's Undo, a colour tap that applies nothing, an arrow key that also
+  chooses; and the review's fixes undone one by one: the bubble kept on a phone, the cards not first on a computer, the
+  paper tag cut with an ellipsis, the page's room with the row open (the page back to 98 px at 360 × 640).
 - Old designs: a letterhead or folder saved before #340 has none of the new keys and saves byte for byte as before (tested).

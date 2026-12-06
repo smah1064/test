@@ -86,6 +86,8 @@ const pointOf = (page, name) => page.evaluate((n) => {
   return { x: r.left + p.x * v[0] + v[4], y: r.top + p.y * v[3] + v[5] };
 }, name);
 const tap = async (page, name, phone) => { const p = await pointOf(page, name); if (phone) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); await page.waitForTimeout(200); };
+/** #340 F5: a tap on a part only SELECTS it; the finish is chosen on a card of the row (strip on a phone, panel on a computer). */
+const pickCard = async (page, kind) => { await page.locator(`[data-finish-row] [data-fcard="${kind}"]:visible`).first().click(); await page.waitForTimeout(250); };
 const flags = (page, name) => page.evaluate((n) => { const o = window.__editor.canvas.getObjects().find((x) => x.name === n); return { gloss: o.finish, finishOnly: o.finishOnly, left: o.left, top: o.top, scaleX: o.scaleX, angle: o.angle }; }, name);
 const arDigits = (s) => Number(String(s).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d]/g, ''));
 const openSheet = async (page) => { if (!(await page.isVisible('#prod-options'))) await page.click('[data-sheet="product"]'); await page.waitForSelector('#prod-options', { state: 'visible' }); await page.waitForTimeout(250); };
@@ -178,6 +180,8 @@ async function priceStory(browser, srv, product, extra, lang) {
   const base = await money();
   await page.click('#method-chips [data-method="gloss"]');
   await tap(page, 'name', false);
+  assert.strictEqual((await flags(page, 'name')).gloss, undefined, 'a tap only selects (#340 F5: it no longer turns the finish on)');
+  await pickCard(page, 'spotuv'); // (the «لمعة مسطّحة» / "Flat gloss" card applies spot UV)
   assert.strictEqual((await flags(page, 'name')).gloss, 'spotuv');
   const st = await page.evaluate(() => window.__editor.finState());
   assert.deepStrictEqual(st.passes.map((p) => [p.pass, p.parts, p.price]), [['spotuv', 1, extra]]);
@@ -186,6 +190,7 @@ async function priceStory(browser, srv, product, extra, lang) {
   // A second part of the same pass costs nothing more (each pass once per item).
   await page.evaluate(() => { const c = window.__editor.canvas; c.discardActiveObject(); c.requestRenderAll(); c.upperCanvasEl.scrollIntoView({ block: 'center' }); }); // (the folder canvas is taller than the window; the first part's handles are dropped so the tap reaches the logo)
   await tap(page, 'Logo', false);
+  await pickCard(page, 'spotuv');
   assert.strictEqual(await page.evaluate(() => window.__editor.finState().total), extra);
   assert.strictEqual((await money()) - base, extra, 'the same pass on two parts is one price');
   const shown = await money();
@@ -225,21 +230,26 @@ async function glossLayerStory(browser, srv, { phone, lang }) {
   assert.strictEqual(await real(), beforeVisit, 'visiting the Gloss layer changes nothing that would be saved');
   assert.strictEqual(await E(() => window.__editor.canvas.getObjects().every((o) => (o.opacity === undefined || o.opacity === 1))), true);
 
-  // A tap on a text turns its gloss on (the same object), another tap turns it off.
+  // (#340 F5: a tap SELECTS the text and opens the finish cards; the «لمعة مسطّحة» / "Flat gloss" card turns its gloss on, «عادي» / "Plain" off.)
   const idx = await E(() => window.__editor.canvas.getObjects().findIndex((o) => o.name === 'name'));
   await tap(page, 'name', phone);
+  assert.strictEqual((await flags(page, 'name')).gloss, undefined, 'a tap only selects');
+  const cards = phone ? '#el-strip [data-finish-row]' : '#props [data-finish-row]';
+  await page.waitForSelector(`${cards} [data-fcard="spotuv"]`);
+  assert.strictEqual(await E(() => window.__editor.canvas.getActiveObject().name), 'name', 'the tap selected the text');
+  assert.strictEqual(await page.locator(`${cards} [data-fcard="plain"]`).getAttribute('aria-checked'), 'true', 'nothing chosen: «عادي» is checked');
+  await pickCard(page, 'spotuv');
   assert.strictEqual((await flags(page, 'name')).gloss, 'spotuv');
   assert.strictEqual(await E((i) => window.__editor.canvas.getObjects().findIndex((o) => o.name === 'name') === i, idx), true, 'the same object, not a copy');
   assert.strictEqual(await E(() => window.__editor.canvas.getObjects().length), 4);
-  const tickSel = phone ? '#el-strip [data-gloss-tick]' : '#props [data-gloss-tick]';
-  await page.waitForSelector(tickSel);
-  assert.strictEqual(await page.locator(tickSel).isChecked(), true, 'the tick row shows its state');
-  if (phone) assert.ok((await page.locator('#el-strip .gl-switch').boundingBox()).height >= 43.5, 'the tick row is 44 px');
-  assert.ok((await page.textContent(phone ? '#el-strip' : '#props')).includes(lang === 'ar' ? 'اللمعة على ده' : 'Gloss on this'));
-  // The tick box does the same as the tap.
-  await page.locator(tickSel).uncheck();
+  const flat = page.locator(`${cards} [data-fcard="spotuv"]`);
+  assert.strictEqual(await flat.getAttribute('aria-checked'), 'true', 'the card shows its state');
+  assert.ok((await flat.boundingBox()).height >= 43.5, 'a card is at least 44 px');
+  assert.ok((await page.textContent(cards)).includes(lang === 'ar' ? 'لمعة مسطّحة' : 'Flat gloss'));
+  // «عادي» does what the old tick box's uncheck did.
+  await pickCard(page, 'plain');
   assert.strictEqual((await flags(page, 'name')).gloss, undefined, 'off again: the property is gone, never false');
-  await page.locator(tickSel).check();
+  await pickCard(page, 'spotuv');
   assert.strictEqual((await flags(page, 'name')).gloss, 'spotuv');
   // A tint is drawn: the canvas has violet pixels where the name is (and the print there is faded).
   const violet = await E(() => {
@@ -271,18 +281,29 @@ async function glossLayerStory(browser, srv, { phone, lang }) {
   assert.strictEqual(await E(() => window.__editor.canvas.getObjects().find((o) => o.name === 'name').lockMovementX), true);
 
   // A PNG logo with a transparent border can be glossed; a photo cannot.
+  // (#340 F5 review: with the finish row open the page reaches down to the toast's place above the buy bar, as the approved f06 shows; the
+  // first use's toast and its «تراجع» lie over the page's foot for 6 to 10 s. A finger waits for it to go, and so does the test.)
+  await page.waitForFunction(() => !document.querySelector('#toast-root .toast-action'), null, { timeout: 12000 });
   await tap(page, 'Logo', phone);
+  await pickCard(page, 'spotuv');
   assert.strictEqual((await flags(page, 'Logo')).gloss, 'spotuv', 'a logo with a transparent border can shine');
   assert.strictEqual(await E(() => window.__editor.glossKindOf(window.__editor.canvas.getObjects().find((o) => o.name === 'Logo'))), 'logo');
-  assert.ok((await page.textContent(phone ? '#el-strip' : '#props')).includes(lang === 'ar' ? 'اللوجو ده بخلفية شفافة' : 'This logo has a transparent background'));
+  // (The old tick row said under itself that a logo's whole solid shape shines; the cards say it in the colours' line, finish.logoFoil, once the logo has a foil.)
+  await pickCard(page, 'hotfoil');
+  await page.locator('[data-finish-row] [data-fcol="hotfoil-gold"]:visible').first().click();
+  assert.ok((await page.textContent(phone ? '#el-strip' : '#props')).includes(lang === 'ar' ? 'اللوجو كله هيبقى فويل بلون واحد' : 'The whole logo becomes foil in one colour'));
+  await E(() => { const E2 = window.__editor; E2.setFinish(E2.canvas.getObjects().find((o) => o.name === 'Logo'), 'spotuv'); });
   await E(() => { const E2 = window.__editor; E2.canvas.setActiveObject(E2.canvas.getObjects().find((o) => o.name === 'Photo')); E2.canvas.fire('selection:created'); E2.canvas.requestRenderAll(); });
-  await page.waitForSelector(tickSel);
+  await page.waitForSelector(`${cards} [data-fcard="spotuv"]`);
   await page.waitForTimeout(200);
   assert.strictEqual(await E(() => window.__editor.glossKindOf(window.__editor.canvas.getObjects().find((o) => o.name === 'Photo'))), 'photo');
-  assert.strictEqual(await page.locator(tickSel).isDisabled(), true, 'the photo tick is disabled');
-  assert.strictEqual(await page.locator(`${tickSel}`).evaluate((e) => e.getAttribute('aria-disabled')), 'true');
-  assert.ok((await page.textContent(phone ? '#el-strip' : '#props')).includes(lang === 'ar' ? 'الصور مش بتاخد لمعة بارزة' : "Photos can't take raised gloss"));
-  assert.strictEqual(await page.locator(`${tickSel}`).evaluate((e) => parseFloat(getComputedStyle(e.closest('.gl-switch')).opacity)), 0.5);
+  // (The tick box's «disabled, aria-disabled, 50%» became the whole grid greyed: aria-disabled on the group and each card, a dashed look, never half strength.)
+  assert.strictEqual(await page.locator(`${cards} [role="radiogroup"]`).getAttribute('aria-disabled'), 'true', 'the photo grid is disabled');
+  assert.strictEqual(await page.locator(`${cards} [data-fcard]`).evaluateAll((l) => l.every((e) => e.getAttribute('aria-disabled') === 'true')), true, 'every card of it');
+  assert.ok((await page.textContent(phone ? '#el-strip' : '#props')).includes(lang === 'ar' ? 'الصور مش بتاخد تشطيبات' : "Photos can't take a finish"));
+  assert.strictEqual(await page.locator(`${cards} [data-fcard="spotuv"]`).evaluate((e) => getComputedStyle(e).borderTopStyle), 'dashed');
+  await page.locator(`${cards} [data-fcard="spotuv"]`).click({ force: true }); // (Playwright refuses an aria-disabled element unless forced)
+  assert.strictEqual((await flags(page, 'Photo')).gloss, undefined, 'a tap on a photo card changes nothing');
   await tap(page, 'Photo', phone);
   assert.strictEqual((await flags(page, 'Photo')).gloss, undefined, 'tapping a photo changes nothing');
 
@@ -406,6 +427,7 @@ test('#340 add to cart: the fin-spotuv-front layer and its mask are sent and sto
     const inkPlain = await inkOf();
     await page.click('#method-chips [data-method="gloss"]');
     await tap(page, 'name', false);
+    await pickCard(page, 'spotuv');
     assert.strictEqual((await flags(page, 'name')).gloss, 'spotuv');
     assert.strictEqual(await inkOf(), inkPlain, 'a part with a finish prints exactly as before');
     // A group (two shapes grouped) counts as ONE part; a finish-only bar sits over a clear area of the print.

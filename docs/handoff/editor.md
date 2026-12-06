@@ -183,8 +183,13 @@ the kept parts `finKeepAll(list)` / `finBringBack(list)` / `finDropKept()` (each
 exact), `finKeptMap`, `finPlaced`; the page's room on a phone with the finishes pill `finRoom` (used by `fit()`, which
 moves the page inside the canvas when the scroll cannot place it); fact 1 `syncFinishRowOpen` (`finish-row-open`); the
 label over the packs `panel.packs`; the layer `setGlossLayer` (also `setFinishLayer`)
-(view state `st.glossLayer`, never saved; print faded 50% at render time; printed parts locked by `glossLock`); tap or
-tick row `toggleGloss` / `glossTickHtml` (sets `finish: 'spotuv'` until F5's cards); `glossKindOf` (a photo never takes a
+(view state `st.glossLayer`, never saved; print faded 50% at render time; printed parts locked by `glossLock`; on a phone a
+printed part has no bubble there, `renderFloatBar`); a tap only selects (#340 F5: #306's tap toggle and tick row are gone);
+F5's section "F5 (#340 part 4)": the cards `finishCardsHtml` (`finModel`, `finCardHtml`, `finColoursHtml`; in `#el-strip` on a
+phone, first in `#props` on a computer), the one choice `chooseFinish(o, pass|null)` (one history step, the toasts, the
+rules), the lamination lock `finLamLock`, the paper question `finPaperAsk` (top of `pickColour`) and `finChangePaper`, the
+view state `finUi`; with the row open on a phone `finRoom` / `fit()` give the page the room (`FIN_LABEL_ROOM_OPEN`, the
+canvas's top margin); `glossKindOf` (a photo never takes a
 finish; a picture with a transparent edge is a logo); the Shapes tool adds `finishOnly` + `finish: 'spotuv'` shapes on
 the layer (~2273); each part's look `glossPaint` / `glossPaintList` / `glossSilhouette` (cached per object, pass, paper
 and zoom; drawn by `POD_GLOSS_DRAW.paintFinish`, the mark by `POD_FINISH_MARK.draw` from the size floor up) inside the
@@ -202,9 +207,10 @@ on a side, in `finishes.passes` order, `sides['fin-<pass>-<side>'] = { parts }` 
 `fin-<pass>-<side>-print.png` (`withPassOnly(pass, …)`, `exportFinishMask(side, pass)`); loading skips `fin-…` sides.
 Saved on the parts only: `finish: '<pass>'`, `finishOnly: true` (`EXTRA_PROPS`, never false or empty; `finishKept` and
 `blackHidden` are listed for F6/F7). Hooks on `window.__editor`: `glossCfg`, `glossSidesNow`, `glossKindOf`,
-`glossObjects`, `setGlossLayer`, `toggleGloss`, `glossCoverage`, `glossZones`, `glossIssues`, `exportFinishMask`,
+`glossObjects`, `setGlossLayer`, `glossCoverage`, `glossZones`, `glossIssues`, `exportFinishMask`,
 `renderGlossMeter`, `glossMarkPoint`, `finState` (`{ copies, passes: [{ pass, parts, price }], total }`), `setFinish`,
-and from F4 `setFinishLayer`, `beforeCopiesChange`, `renderQty`, `finRowKinds`, `finKeptMap`, `finPlaced`.
+from F4 `setFinishLayer`, `beforeCopiesChange`, `renderQty`, `finRowKinds`, `finKeptMap`, `finPlaced`, and from F5
+`chooseFinish`, `finishCardsHtml`, `finLamLock` (`toggleGloss` is gone).
 The preview: `glossPreviewData` gives each side `gloss: { mask }` (the union of its passes) at `POD_PREVIEW.open`;
 `public/js/gloss-draw.js` (`window.POD_GLOSS_DRAW`) holds the drawing (`LOOK`, `SHINE`, `overView` / `onlyView` / `shine`, and
 `paintFinish`, the one entry point for a part's look per kind and colour, #340 F3);
@@ -390,7 +396,8 @@ A `[MERGE]` without its documentation goes back to you, the same as one without 
    yes. *Status (6 Dec 2026):* the pictures are approved ("Yes and do recommended for all"); the build is under way in
    stages F1–F9 (`docs/editor/finishes.md`), switched off. Stage 1 (F1–F2) is live at `cb8639da` ([MERGE] #375);
    F3 (the looks, the one mark, text styles under a foil) and F4 (the layer and pill, the sheet's row and packs, under
-   1,000, kept parts) are done on the branch; F5 (the cards) is next.
+   1,000, kept parts) and F5's part 4 (the finish cards and foil colours, paper, lamination, limit) are done on the
+   branch; F5's part 8 (the close-up on a small part) is next.
 4. **New editor features the owner plans:** each one starts as a `[DESIGN] Editor: …` issue for the UI/UX account.
    Write in it what the feature must do and what you found in the code (where it fits, what it touches), so the
    picture can be drawn against the real editor.

@@ -836,11 +836,16 @@
    * print-area label under the pill row, and on the Finishes layer under the note (found in the F4 review at 360 px; the pictures s1,
    * f03 and f16 show them clear). Above: down to the pill row's or the note's foot, plus FIN_LABEL_ROOM for the label over the page
    * and a gap. Below: the meter's room when it shows, else the floating buttons' row (52 px and a gap).
+   * With the finish row open (#340 fact 1, F5): the buttons and the meter have stepped aside, so nothing is below (0), and the label keeps
+   * only its own line (FIN_LABEL_ROOM_OPEN): the 158 px cards of F5 left a 360 × 640 phone a page 98 px tall, where the approved
+   * picture f04-ar-360-640 has about 125.
    */
   const FIN_LABEL_ROOM = 30;
+  const FIN_LABEL_ROOM_OPEN = 20;
   const finRoom = () => {
     if (!MOBILE.matches || st.sheet || st.product.paged || st.product.embroidery || !glossPillOn()) return null;
     const note = glossNoteOn() ? Math.max(56, $('gloss-note') ? $('gloss-note').offsetHeight : 0) : 0;
+    if (st.finRowOpen) return { top: (note ? 112 + note : 104) + FIN_LABEL_ROOM_OPEN, bottom: 0, open: true };
     return { top: (note ? 112 + note : 104) + FIN_LABEL_ROOM, bottom: glossMeterOnStage() ? GLOSS_METER_ROOM : 64 };
   };
   function fit() {
@@ -862,6 +867,8 @@
     // (#340 fact 1: with the finish row open on a phone the foot of the design area has nothing floating over it (the buttons and the meter
     // step aside), so only the top keeps its room: the page box is as tall as the strip leaves it, never the 36 × 51 px of row 18.)
     const roomB = st.finRowOpen && MOBILE.matches && !focus ? 0 : fr ? fr.bottom : room;
+    // (#340 fact 1, F5: with the finish row open nothing floats at the foot, so the page keeps only an 8 px gap there, not the 24 px margin.)
+    const marginY = fr && fr.open ? 8 : 24;
     // (The room beside a docked panel only: the stage's padding makes way for it, stage 7.)
     const scs = getComputedStyle(stage);
     const padL = parseFloat(scs.paddingLeft) || 0;
@@ -870,12 +877,29 @@
     const base = focus
       ? Math.min((sw - 16) / (a.w + 48), (stage.clientHeight - 16 - room - roomB) / (a.h + 48 + (zoneOf() ? 40 : 0))) / k
       : prod
-        ? Math.min((sw - 24) / prod.w, (stage.clientHeight - 24 - room - roomB) / prod.h, 2.6)
+        ? Math.min((sw - 24) / prod.w, (stage.clientHeight - marginY - room - roomB) / prod.h, 2.6)
         : Math.min((sw - 32) / W, (stage.clientHeight - 32 - room - roomB) / H, 1.6);
     const z = Math.max(0.15, base) * st.zoom;
     canvas.setDimensions({ width: Math.round(W * z), height: Math.round(H * z) });
     canvas.setViewportTransform([z * k, 0, 0, z * k, (W * z * (1 - k)) / 2, (H * z * (1 - k)) / 2]);
     if (!focus && st.zoom > 1.01 && typeof centerOnPrint === 'function') requestAnimationFrame(centerOnPrint); // (QA 26 Nov)
+    // (#340 fact 1, F5: a canvas shorter than the stage is centred whole by the stage's flex (`.canvas-container { margin: auto }`), and the
+    // page can move inside it only as far as its edge, so with the finish row open the page stayed high, its foot 45 px over an empty
+    // stage. Here the canvas itself goes down: its top margin puts the page's middle in the middle of the room; the shift below does the
+    // rest. Only on a phone with the finish row open, at the editor's own zoom; anywhere else the margin is the stylesheet's again. Fabric
+    // reads the canvas's place on every pointer event (getPointer → calcOffset), so taps still land where they are drawn.)
+    const wrap = canvas.wrapperEl;
+    const chNow = Math.round(H * z);
+    if (fr && fr.open && prod && !focus && st.zoom <= 1.01 && chNow < stage.clientHeight) {
+      const padT = parseFloat(scs.paddingTop) || 0;
+      const want = (stage.clientHeight + room - roomB) / 2 - padT - (prod.y + prod.h / 2) * z;
+      const mt = Math.round(Math.max(0, Math.min(stage.clientHeight - padT - (parseFloat(scs.paddingBottom) || 0) - chNow, want)));
+      wrap.style.marginTop = `${mt}px`;
+      wrap.style.marginBottom = 'auto';
+    } else if (wrap.style.marginTop) {
+      wrap.style.marginTop = '';
+      wrap.style.marginBottom = '';
+    }
     if (prod && !focus && st.zoom <= 1.01) {
       // The product in the middle of the room left between the buttons above and below it.
       const pad = parseFloat(scs.paddingTop) || 0;
@@ -3694,9 +3718,9 @@
   function renderStrip(o) {
     const strip = $('el-strip');
     if (!strip) return;
-    // Raised gloss (#306 point 5): on the Gloss layer the tick row «اللمعة على ده» sits at the top of this strip, under the element
-    // bar, whatever tool is open (and alone when none is).
-    const gl = st.sheet === 'props' ? '' : glossTickHtml(o);
+    // (#340 F5: on the Finishes layer the finish cards sit at the top of this strip, under the element bar, whatever tool is open (and
+    // alone when none is); #306's tick row is gone.)
+    const gl = st.sheet === 'props' ? '' : finishCardsHtml(o);
     if (!EL.tool || st.sheet === 'props') {
       strip.hidden = !gl;
       strip.innerHTML = gl;
@@ -3797,6 +3821,10 @@
     const o = active();
     // Phones: the settings sheet has the same actions and the design area is small.
     if (!o || crop || st.preview || st.exporting || st.dragging || o.isEditing || (MOBILE.matches && st.sheet)) return hideFloatBar();
+    // (#340 F5: on a phone on the Finishes layer a PRINTED part has no bubble: it cannot be edited or moved there, its finish cards are the
+    // strip, and the bubble covered the page on a 640 px phone. The approved phone pictures f04, f06 and f04-ar-360-640 show none; a
+    // finish-only shape keeps its copy and delete (f30). The computer keeps it, as f11 shows.)
+    if (MOBILE.matches && st.glossLayer && glossHere() && !o.finishOnly && o.type !== 'activeSelection') return hideFloatBar();
     const multi = o.type === 'activeSelection';
     const items = [];
     if (isText(o)) items.push(['edit-text', 'edit', 'fb.editText', true]);
@@ -4094,7 +4122,7 @@
     const image = o.type === 'image';
     const sticker = isSticker(o);
     $('props-title').textContent = text ? t('panel.text') : image ? t('panel.image') : layerName(o);
-    let html = (MOBILE.matches ? '' : glossTickHtml(o)) + quickActions(); // (#306: on a computer the tick row is also the first thing in this panel; phones have it in the strip)
+    let html = (MOBILE.matches ? '' : finishCardsHtml(o)) + quickActions(); // (#340 F5: on a computer the finish cards are the first thing in this panel; phones have them in the strip)
 
     if (text) {
       const arabic = D.ARABIC_RE.test(o.text);
@@ -5164,6 +5192,7 @@
    * second line about it is always hidden.)
    */
   let glossRoomKey = '';
+  let finLamWas = 'null'; // (#340 F5: the kind that locks the lamination chips at the last refresh, so they are drawn again when it changes)
   let glossOnWas = false; // (#340: whether the finishes were on at the last refresh, see glossRefresh)
   function renderGlossNote() {
     const note = $('gloss-note');
@@ -5190,6 +5219,8 @@
     // and the layer come or go, so the options are drawn again once.)
     const onNow = Boolean(G && G.on);
     if (onNow !== glossOnWas) { glossOnWas = onNow; renderOptions(); renderLayers(); renderProps(); }
+    const lamNow = String(finLamLock());
+    if (lamNow !== finLamWas) { finLamWas = lamNow; renderOptions(); } // (the main Undo can put a finish back or take it away without a word from us)
     if (!G) { if ($('gloss-note') && !$('gloss-note').hidden) renderGlossNote(); renderFinishChip(); renderFinishRow(); return; }
     renderGlossNote();
     if (st.glossLayer && glossHere() && !$('method-field').hidden) $('method-note').textContent = finLayerNote();
@@ -5641,12 +5672,11 @@
    * #340 fact 1 (qa-final row 18; Management's picture f04): on a phone while the finish row is open in the strip, the editor carries the class
    * `finish-row-open` (on <body>) and `st.finRowOpen`: the undo, redo, more-products and live-preview buttons and the meter step aside
    * (css) so the design area keeps its height (fit() gives it back the room of the bottom), and the line under the pill goes. They come
-   * back when the row closes. The row is the strip's tick row today (F5's cards take its place and keep this: any element with
-   * `data-finish-row` in the strip counts).
+   * back when the row closes. The row is the finish cards (F5): any element with `data-finish-row` in the strip counts.
    */
   function syncFinishRowOpen() {
     const strip = $('el-strip');
-    const open = Boolean(MOBILE.matches && st.glossLayer && strip && !strip.hidden && strip.querySelector('.gl-tick, [data-finish-row]'));
+    const open = Boolean(MOBILE.matches && st.glossLayer && strip && !strip.hidden && strip.querySelector('[data-finish-row]'));
     if (open === Boolean(st.finRowOpen)) return;
     st.finRowOpen = open;
     document.body.classList.toggle('finish-row-open', open);
@@ -5704,62 +5734,324 @@
     return kind;
   }
 
+  // ==========================================================================================================================
+  // F5 (#340 part 4; Management's approval, 6 Dec 2026, "Yes and do recommended for all"): CHOOSING a finish and a foil colour. A tap on a
+  // part on the Finishes layer only SELECTS it (Fabric already does; #306's tap that turned spot UV on or off, and its tick row, are
+  // gone: the approved design replaces both). The finish CARDS open for the selected part: in #el-strip on a phone, at the top of the
+  // properties panel on a computer (pictures f04 to f06, f11, f30, f40). One part has one finish (`o.finish`), chosen through ONE
+  // function, chooseFinish(), which is one history step, shows the toast that says what it did to the price and carries every rule
+  // that goes with a choice: the paper a kind does not go on, the lamination a kind needs, the limit of passes.
+  // ==========================================================================================================================
+  var finUi = { o: null, kind: null, grey: null }; // eslint-disable-line no-var
+  // (the colours open for this part (`kind`), and the greyed kind she tapped last (`grey`): view state, never saved; var: the cards can be drawn while the editor starts)
+  function finUiFor(o) {
+    if (finUi.o !== o) finUi = { o, kind: null, grey: null };
+    return finUi;
+  }
+  canvas.on('selection:cleared', () => { finUi = { o: null, kind: null, grey: null }; });
+
+  /** The part's name for the title: as the layers list shows it, in «» quotes (a text's name already carries its own). */
+  function finPartName(o) {
+    const n = layerName(o);
+    if (isText(o)) return n;
+    const [qo, qc] = POD.lang === 'ar' ? ['«', '»'] : ['“', '”'];
+    return `${qo}${n}${qc}`;
+  }
+  /** The passes used by the parts OTHER than `o` (every side), Map pass -> parts: what makes a card «مستخدم» and a colour ticked. */
+  function finOthers(o) {
+    const out = new Map();
+    finEach((x) => { if (x !== o && x.finish && x.visible !== false && x.name !== '__cropper') out.set(x.finish, (out.get(x.finish) || 0) + 1); });
+    return out;
+  }
+  /** «مش على كرافت»: the tag of a kind that does not go on the paper (its own word; the paper's name when a paper has none). */
+  function finPaperTag(id = st.colorId) {
+    const k = 'finish.tag.paper.' + id;
+    const v = t(k);
+    return v !== k ? v : tr((st.product.colors.find((c) => c.id === id) || { name: id }).name);
+  }
+  /** The text of the limit line; the data has only a «few» and a «many» form (finish.max.*), so 1 to 10 take the first. */
+  const finMaxText = (n) => t(n <= 10 ? 'finish.max.few' : 'finish.max.many', { n: POD.num(n) });
   /**
-   * Turns the finish of a printed element on or off (the tap on the Gloss layer, and the tick row «اللمعة على ده»). The flag is on
-   * the object itself (`o.finish`), so it is one history step and Undo brings it back; set off, the property is deleted (never
-   * `false`) so the design stays small and old designs stay identical. A photo is refused (nothing changes). Returns the new state.
+   * What the cards show for the part `o`: one entry per kind the product allows, with its price for the copies now, whether another part
+   * already uses it (`inUse`), whether the paper rules it out (`paper`) or the limit does (`limit`), and the part's own pass of that kind (`cur`).
    */
-  function toggleGloss(o) {
-    if (!o || o.finishOnly || o.type === 'activeSelection' || !glossCfg() || !glossHere()) return false;
-    if (glossKindOf(o) === 'photo') return false;
-    if (o.finish) delete o.finish; else o.finish = 'spotuv'; // (#340: spot UV until the cards choose a pass, a later stage)
+  function finModel(o) {
+    const G = glossCfg();
+    const copies = finCopies();
+    const others = finOthers(o);
+    const max = G.fin.maxPasses || null;
+    const full = Boolean(max && others.size >= max); // (E: the design already uses that many passes; the part's own pass and the ones in use stay choosable)
+    const kinds = FIN_KINDS.filter((kind) => G.fin.passes.some((p) => POD_GLOSS.passKind(p) === kind)).map((kind) => {
+      const passes = G.fin.passes.filter((p) => POD_GLOSS.passKind(p) === kind);
+      const cur = o.finish && POD_GLOSS.passKind(o.finish) === kind ? o.finish : null;
+      const inUse = passes.some((p) => others.has(p));
+      const paper = (G.fin.notOn[kind] || []).includes(st.colorId);
+      const foil = finIsFoil(kind);
+      const pass = cur || (foil ? passes.find((p) => POD_GLOSS.passColour(p) === 'gold') || passes[0] : passes[0]);
+      return { kind, passes, pass, cur, inUse, paper, limit: !paper && full && !inUse && !cur, foil, price: POD_GLOSS.passPrice(G.fin.prices, st.product.sizes, passes[0], copies, G.fin.min) };
+    });
+    return { kinds, others, full, max };
+  }
+  const finJoin = (parts) => parts.filter(Boolean).join(POD.lang === 'ar' ? '، ' : ', ');
+  /** The tabindex of a roving group: the checked one is the stop, else the first. */
+  const finStop = (list) => { const i = list.findIndex(Boolean); return i < 0 ? 0 : i; };
+
+  /** One finish card (a radio): the name on line 1; its mark and its price (or «مستخدم», or the reason it is greyed) on line 2. */
+  function finCardHtml(m, tab, grey) {
+    const name = t('finish.' + m.kind);
+    const off = Boolean(grey || m.paper || m.limit);
+    const why = m.paper || m.limit; // (a reason to show; a photo's grid is greyed with no tag, finish.photo says why)
+    const tag = m.paper ? finPaperTag() : m.limit ? t('finish.tag.max') : '';
+    const price = m.price == null ? '' : `+${money(m.price)}`;
+    const state = why ? tag : m.inUse ? t('finish.inUse') : m.foil && m.price != null ? t('finish.perColour', { price: money(m.price) }) : price;
+    const mark = `<span aria-hidden="true">${POD_FINISH_MARK.html(m.pass, POD.lang)}</span>`;
+    const line2 = why ? `<span class="finish-card-tag">${esc(tag)}</span>` : `${mark}<span class="finish-card-p">${esc(m.inUse ? t('finish.inUse.short') : price)}</span>`;
+    return `<button type="button" class="finish-card${m.cur ? ' on' : ''}${off ? ' off' : ''}" role="radio" aria-checked="${Boolean(m.cur)}"${off ? ' aria-disabled="true"' : ''} tabindex="${tab ? 0 : -1}" data-fcard="${m.kind}" aria-label="${esc(finJoin([name, state]))}"><b class="finish-card-n">${esc(name)}</b><span class="finish-card-s">${line2}</span></button>`;
+  }
+  /** The colours of one foil kind (the second radio group, named «لون الفويل»): a 28 px disc and its name; a tick on a colour already in the design. */
+  function finColoursHtml(o, m, model) {
+    const G = glossCfg();
+    const lang = POD.lang;
+    const has = Boolean(m.cur);
+    const colour = (p) => POD_GLOSS.passColour(p);
+    const stop = finStop(m.passes.map((p) => o.finish === p));
+    const cards = m.passes.map((p, i) => {
+      const used = model.others.has(p);
+      const on = o.finish === p;
+      const limit = model.full && !used && !on;
+      const label = finJoin([t('foil.' + colour(p)), used ? t('finish.inUse') : '', limit ? t('finish.tag.max') : '']);
+      return `<button type="button" class="foil-card foil-${colour(p)}${on ? ' on' : ''}${limit ? ' off' : ''}" role="radio" aria-checked="${on}"${limit ? ' aria-disabled="true"' : ''} tabindex="${i === stop ? 0 : -1}" data-fcol="${esc(p)}" aria-label="${esc(label)}"><span class="foil-disc">${used ? '<span class="foil-tick" aria-hidden="true"></span>' : ''}</span><span class="foil-name">${esc(t('foil.' + colour(p)))}</span></button>`;
+    }).join('');
+    const ticks = m.passes.some((p) => model.others.has(p));
+    const lines = [!has ? t('foil.pick') : glossKindOf(o) === 'logo' ? t('finish.logoFoil') : ticks ? t('foil.tickNote') : t('finish.foilNote')];
+    if (model.full && m.passes.some((p) => !model.others.has(p) && o.finish !== p)) lines.push(finMaxText(model.max));
+    const back = MOBILE.matches
+      ? `<button type="button" class="finish-back" data-fback aria-label="${esc(t('finish.back.aria'))}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>${esc(t('finish.back'))}</span></button>`
+      : '';
+    return `<div class="finish-colours" data-finish-row="colours"><div class="finish-head">${back}<p class="finish-title">${esc(t('foil.title', { finish: t('finish.' + m.kind), price: money(m.price == null ? 0 : m.price) }))}</p></div><div class="finish-grid finish-grid--colours" role="radiogroup" aria-label="${esc(t('foil.colour'))}">${cards}</div>${lines.map((l) => `<p class="finish-note">${esc(l)}</p>`).join('')}</div>`;
+  }
+  /**
+   * The finish cards for the selected part, as HTML ('' when they do not apply): the title `finish.pick`, then ONE radio group: «عادي» and the
+   * kinds the product allows. A foil card opens the colours (on a phone they take the cards' place at the same height, f05; on a computer they
+   * open under the cards, f11). A photo: the whole grid greyed (dashed look, aria-disabled) and `finish.photo`. A finish-only part: no «عادي»,
+   * a bin card in its place (an action, outside the group). A kind the paper rules out: greyed with the paper's tag, `finish.notWith` and
+   * the link that changes the paper. The limit (`maxPasses`): the unused ones greyed with `finish.tag.max` and the line `finish.max.*`.
+   */
+  function finishCardsHtml(o) {
+    if (!st.glossLayer || !o || o.type === 'activeSelection' || !glossCfg() || !glossHere() || st.preview || !window.POD_FINISH_MARK) return '';
+    const ui = finUiFor(o);
+    const photo = glossKindOf(o) === 'photo';
+    const model = finModel(o);
+    const open = !photo && ui.kind ? model.kinds.find((k) => k.kind === ui.kind && !k.paper && !k.limit) : null;
+    if (!open) ui.kind = null;
+    const colours = open ? finColoursHtml(o, open, model) : '';
+    const title = t('finish.pick', { name: finPartName(o) });
+    if (colours && MOBILE.matches) return `<div class="finish-pick finish-pick--colours" data-finish-row="pick">${colours}</div>`;
+    const plain = !o.finishOnly;
+    const stop = finStop([...(plain ? [!o.finish] : []), ...model.kinds.map((k) => Boolean(k.cur))]);
+    const cards = [];
+    if (plain) cards.push(`<button type="button" class="finish-card${o.finish ? '' : ' on'}${photo ? ' off' : ''}" role="radio" aria-checked="${!o.finish}"${photo ? ' aria-disabled="true"' : ''} tabindex="${stop === 0 ? 0 : -1}" data-fcard="plain" aria-label="${esc(t('finish.plain'))}"><b class="finish-card-n">${esc(t('finish.plain'))}</b></button>`);
+    model.kinds.forEach((k, i) => cards.push(finCardHtml(k, stop === i + (plain ? 1 : 0), photo)));
+    const bin = o.finishOnly ? `<button type="button" class="finish-card finish-card--del" data-fdel><span class="finish-del-i" aria-hidden="true">${ICON.del}</span><b class="finish-card-n">${esc(t('props.delete'))}</b></button>` : '';
+    const greyPaper = photo ? null : model.kinds.find((k) => k.kind === ui.grey && k.paper) || model.kinds.find((k) => k.paper);
+    const notes = [];
+    if (photo) notes.push(`<p class="finish-note">${esc(t('finish.photo'))}</p>`);
+    else {
+      if (greyPaper) notes.push(`<div class="finish-paper"><p class="finish-note">${esc(t('finish.notWith', { finish: t('finish.' + greyPaper.kind), paper: tr(color().name) }))}</p><button type="button" class="finish-link" data-fpaper>${esc(t('finish.changePaper'))}</button></div>`);
+      if (model.kinds.some((k) => k.limit)) notes.push(`<p class="finish-note">${esc(finMaxText(model.max))}</p>`);
+    }
+    return `<div class="finish-pick" data-finish-row="pick"><p class="finish-title">${esc(title)}</p><div class="finish-grid">${bin}<div class="finish-group" role="radiogroup" aria-label="${esc(title)}"${photo ? ' aria-disabled="true"' : ''}>${cards.join('')}</div></div>${notes.join('')}${colours}</div>`;
+  }
+
+  // ---- Choosing (B4): ONE function for every choice ----
+  /**
+   * Sets (or, with null, removes) the finish of one part: ONE history step (commit() once), redrawn as every change of the design is. It is
+   * what a tap on a card does and what the test hook setFinish calls. Refused (false) for a photo, a kind the paper rules out, a new pass
+   * past the limit (`maxPasses`), and «عادي» on a finish-only part. The toasts (each with «تراجع», which puts this one step back):
+   *  - the first use of a pass on the design (no part on any side had it): `finish.added` with the price it adds;
+   *  - the last part of a pass leaving it (to «عادي», or for another finish): `finish.gone` with the price it took away; a change from pass A
+   *    to a NEW pass B shows `finish.added` (its undo restores A);
+   *  - a folder's kind that needs matte lamination while the lamination is not matte: the lamination is set to matte, exactly as a tap on the
+   *    option's chip does (st.options, then the same redraws), and the toast is `finish.lamChanged`. Its Undo puts BOTH back (the lamination
+   *    and the finish) in one go. The canvas history (snapshot) does not hold the options, so the main Undo button restores the finish only:
+   *    the toast's Undo is the one that restores both (#340 part 4, Management's approval, 6 Dec 2026).
+   * Later uses of a pass already in the design: no toast. Returns the part's finish afterwards.
+   */
+  function chooseFinish(o, pass) {
+    const G = glossCfg();
+    pass = pass || null;
+    if (!o || !G || !glossHere() || o.type === 'activeSelection' || glossKindOf(o) === 'photo') return false;
+    if (pass && !G.fin.passes.includes(pass)) return false;
+    const prev = o.finish || null;
+    if (pass === prev) return prev;
+    if (!pass && o.finishOnly) return false;
+    const kind = pass ? POD_GLOSS.passKind(pass) : null;
+    if (pass && (G.fin.notOn[kind] || []).includes(st.colorId)) return false;
+    if (pass && G.fin.maxPasses) {
+      const others = finOthers(o);
+      if (!others.has(pass) && others.size >= G.fin.maxPasses) return false;
+    }
+    const usedBefore = new Set(finPassesRaw().keys());
+    const copies = finCopies();
+    const lam = G.fin.lamination;
+    const needLam = Boolean(pass && lam && G.lamOpt && lam.kinds.includes(kind) && chosenOption(G.lamOpt).id !== lam.value);
+    const lamWas = needLam ? (st.options || {})[lam.option] : undefined;
+    if (pass) o.finish = pass; else delete o.finish;
     o.dirty = true;
+    if (needLam) st.options = { ...(st.options || {}), [lam.option]: lam.value };
     commit();
     canvas.requestRenderAll();
     renderLayers();
     renderProps();
     renderElBar();
-    renderOptions(); // (the desktop note under the switch changes with "something glossed")
-    return Boolean(o.finish);
+    renderOptions();
+    const usedAfter = new Set(finPassesRaw().keys());
+    const inverse = () => {
+      if (prev) o.finish = prev; else delete o.finish;
+      o.dirty = true;
+      if (needLam) {
+        if (lamWas === undefined) { const { [lam.option]: gone, ...rest } = st.options || {}; st.options = rest; } else st.options = { ...(st.options || {}), [lam.option]: lamWas };
+      }
+    };
+    const action = { label: t('cp.undo'), run: finUndoStep(inverse, null) };
+    if (needLam) toast(t('finish.lamChanged', { finish: POD_FINISH_MARK.name(pass, POD.lang) }), undefined, action);
+    else if (pass && !usedBefore.has(pass)) {
+      const price = finPassesPrice([pass], copies);
+      toast(t('finish.added', { finish: POD_FINISH_MARK.name(pass, POD.lang), price: money(price == null ? 0 : price), for: t('finish.for.' + finUnitKey(), { n: POD.num(copies) }) }), undefined, action);
+    } else if (prev && !usedAfter.has(prev)) {
+      const price = finPassesPrice([prev], copies);
+      toast(t('finish.gone', { finish: POD_FINISH_MARK.name(prev, POD.lang), price: money(price == null ? 0 : price) }), undefined, action);
+    }
+    return o.finish || null;
   }
-  // A TAP on a printed text, shape or logo while the Gloss layer is shown turns its gloss on or off and selects it (Fabric has
-  // already selected it by mouse:down), so the tick row shows its state. A photo: nothing changes (the tick row says why). It
-  // is a tap, not a press: the toggle happens at mouse:up, on the same element, when the pointer moved less than 8 px, so a
-  // finger that starts a scroll or a pinch over a text never turns its gloss on or off by accident.
-  let glossTapAt = null;
-  const glossPointer = (e) => { try { const p = canvas.getPointer(e.e, true); return { x: p.x, y: p.y }; } catch (err) { return { x: 0, y: 0 }; } };
-  canvas.on('mouse:down', (e) => {
-    const o = e.target;
-    glossTapAt = st.glossLayer && !st.exporting && !crop && o && !o.finishOnly && o.type !== 'activeSelection' && o.name !== '__cropper' && o.selectable !== false ? { o, ...glossPointer(e) } : null;
-  });
-  canvas.on('mouse:move', (e) => {
-    if (!glossTapAt || glossTapAt.moved) return;
-    const p = glossPointer(e);
-    if (Math.hypot(p.x - glossTapAt.x, p.y - glossTapAt.y) >= 8) glossTapAt.moved = true; // (a touch's end carries no position, so the moves are what we watch)
-  });
-  canvas.on('mouse:up', (e) => {
-    const down = glossTapAt;
-    glossTapAt = null;
-    if (down && !down.moved && st.glossLayer && (e.target === down.o || !e.target)) toggleGloss(down.o);
-  });
 
-  /**
-   * The tick row «اللمعة على ده» (point 5) for the selected element, as HTML ('' when it does not apply): 44 px, `accent-color`
-   * green (CSS), on phones in #el-strip under the element bar, on a computer at the top of the properties panel. A photo: the
-   * box disabled (50%, `aria-disabled`) with `gloss.photo` under it; a logo that shines: `gloss.logo` under it. A gloss-only
-   * shape has no row (it always shines; nothing to switch: our reading).
-   */
-  function glossTickHtml(o) {
-    if (!st.glossLayer || !o || o.type === 'activeSelection' || o.finishOnly || !glossCfg() || !glossHere() || st.preview) return '';
-    const kind = glossKindOf(o);
-    const photo = kind === 'photo';
-    const line = photo ? t('gloss.photo') : kind === 'logo' && o.finish ? t('gloss.logo') : '';
-    return `<div class="gl-tick"><label class="gl-switch${photo ? ' off' : ''}"><input type="checkbox" data-gloss-tick${o.finish && !photo ? ' checked' : ''}${photo ? ' disabled aria-disabled="true" aria-describedby="gl-line"' : ''}><span>${esc(t('gloss.toggle'))}</span></label>${line ? `<p class="gl-line" id="gl-line">${esc(line)}</p>` : ''}</div>`;
+  // ---- Lamination (D): a kind that needs matte lamination greys the other lamination chips while a part uses it ----
+  /** The first kind in use that needs the matte lamination (the product's `finishes.lamination.kinds`), or null. */
+  function finLamLock() {
+    const G = glossCfg();
+    if (!G || !G.on || !G.fin.lamination || !G.lamOpt) return null;
+    const used = finPassesRaw();
+    const p = G.fin.passes.find((x) => used.has(x) && G.fin.lamination.kinds.includes(POD_GLOSS.passKind(x)));
+    return p ? POD_GLOSS.passKind(p) : null;
   }
-  document.addEventListener('change', (e) => {
-    if (!e.target.matches || !e.target.matches('[data-gloss-tick]')) return;
+
+  // ---- Paper (C) ----
+  /**
+   * Before a paper is chosen: do some of the finishes IN USE (any side) not go on it? Then ask (finish.paperAsk.*); No changes nothing, Yes
+   * takes those finishes off the design (printed parts back to «عادي», finish-only parts removed) on every side as ONE step of the side shown
+   * (the other sides' kept designs change too), and the paper change goes on. Resolves true when the paper may change.
+   */
+  async function finPaperAsk(colorId) {
+    const G = glossCfg();
+    if (!G) return true;
+    const used = finPassesRaw();
+    const bad = G.fin.passes.filter((p) => used.has(p) && (G.fin.notOn[POD_GLOSS.passKind(p)] || []).includes(colorId));
+    if (!bad.length) return true;
+    const paper = tr((st.product.colors.find((c) => c.id === colorId) || { name: colorId }).name);
+    const names = bad.map((p) => POD_FINISH_MARK.name(p, POD.lang));
+    const yes = await POD.ask({
+      title: t('finish.paperAsk.title', { paper }),
+      text: bad.length === 1 ? t('finish.paperAsk.body.one', { finish: names[0], paper }) : t('finish.paperAsk.body.many', { list: finJoin(names), paper }),
+      yes: t('finish.paperAsk.yes'),
+      no: t('finish.paperAsk.no', { paper: tr(color().name) }),
+    });
+    if (!yes) return false;
+    const set = new Set(bad);
+    st.silent = true;
+    try {
+      canvas.getObjects().slice().forEach((x) => {
+        if (!x.finish || !set.has(x.finish)) return;
+        if (x.finishOnly) { if (canvas.getActiveObjects().includes(x)) canvas.discardActiveObject(); canvas.remove(x); } else { delete x.finish; x.dirty = true; }
+      });
+    } finally { st.silent = false; }
+    for (const [sid, list] of Object.entries(st.designs)) {
+      if (sid === st.side || !Array.isArray(list)) continue;
+      st.designs[sid] = list.filter((x) => !(x && x.finish && set.has(x.finish) && x.finishOnly)).map((x) => { if (x && x.finish && set.has(x.finish)) { const { finish, ...rest } = x; return rest; } return x; });
+    }
+    commit();
+    canvas.requestRenderAll();
+    renderLayers();
+    renderProps();
+    renderElBar();
+    return true;
+  }
+  /** «غيّر الورق»: opens where the paper is chosen (a phone: the product sheet; a computer: the colour swatches in the panel). */
+  function finChangePaper() {
+    if (MOBILE.matches) setSheet('product');
+    requestAnimationFrame(() => {
+      const sw = $('swatches');
+      const target = sw && (sw.querySelector('.swatch.active') || sw.querySelector('.swatch'));
+      if (target) { target.scrollIntoView({ block: 'center' }); target.focus(); }
+    });
+  }
+
+  // ---- The taps and the keys on the cards ----
+  /** The visible element of a selector inside the finish row (the strip on a phone, the panel on a computer). */
+  const finFind = (sel) => [...document.querySelectorAll(`[data-finish-row] ${sel}`)].find((el) => el.offsetParent !== null) || null;
+  const finFocus = (sel) => { const el = finFind(sel); if (el) el.focus(); };
+  function finRerender() { renderElBar(); renderProps(); }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-fcard], [data-fcol], [data-fback], [data-fdel], [data-fpaper]');
+    if (!b || !b.closest('[data-finish-row]')) return;
     const o = active();
-    if (!toggleGloss(o)) e.target.checked = Boolean(o && o.finish && glossKindOf(o) !== 'photo');
+    const G = glossCfg();
+    if (!o || !G) return;
+    if (b.matches('[data-fpaper]')) return finChangePaper();
+    if (b.matches('[data-fdel]')) return removeSelected();
+    if (b.closest('[role="radiogroup"][aria-disabled="true"]')) return; // (a photo: nothing happens)
+    const ui = finUiFor(o);
+    if (b.matches('[data-fback]')) {
+      const kind = ui.kind;
+      ui.kind = null;
+      finRerender();
+      finFocus(`[data-fcard="${kind}"]`);
+      return;
+    }
+    if (b.matches('[data-fcol]')) {
+      if (b.getAttribute('aria-disabled') === 'true') return;
+      const pass = b.dataset.fcol;
+      chooseFinish(o, pass);
+      finFocus(`[data-fcol="${pass}"]`);
+      return;
+    }
+    const key = b.dataset.fcard;
+    if (b.getAttribute('aria-disabled') === 'true') {
+      ui.grey = key; // (the line under the cards names the kind she tapped last)
+      finRerender();
+      finFocus(`[data-fcard="${key}"]`);
+      return;
+    }
+    if (key === 'plain') { ui.kind = null; chooseFinish(o, null); finRerender(); finFocus('[data-fcard="plain"]'); return; }
+    if (finIsFoil(key)) {
+      ui.kind = key; // (a foil: the colours open; nothing is applied until a colour is tapped)
+      finRerender();
+      const first = finFind('[data-fcol][aria-checked="true"]') || finFind('[data-fcol]');
+      if (first) first.focus(); // (focus goes to the first colour, or the checked one)
+      return;
+    }
+    ui.kind = null;
+    chooseFinish(o, G.fin.passes.find((p) => POD_GLOSS.passKind(p) === key));
+    finFocus(`[data-fcard="${key}"]`);
+  });
+  // Arrows only MOVE the focus (every choice changes the price and shows a toast): Left and Right follow the page's direction, Up and Down go
+  // by row, Home and End go to the ends; Space or Enter chooses (a button's own click). Not past the ends. One card of a group is a tab stop.
+  document.addEventListener('keydown', (e) => {
+    const b = e.target.closest && e.target.closest('[data-fcard], [data-fcol]');
+    if (!b || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+    const group = b.closest('[role="radiogroup"]');
+    if (!group) return;
+    e.preventDefault();
+    e.stopImmediatePropagation(); // (the editor's own arrow keys would move a finish-only part)
+    const items = [...group.querySelectorAll('[role="radio"]')];
+    const rtl = getComputedStyle(group).direction === 'rtl';
+    const cols = Math.max(1, items.filter((x) => x.offsetTop === items[0].offsetTop).length);
+    const at = items.indexOf(b);
+    const to = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, ArrowDown: cols, ArrowUp: -cols }[e.key];
+    let next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : at + to;
+    next = Math.max(0, Math.min(items.length - 1, next));
+    items.forEach((x) => { x.tabIndex = -1; });
+    items[next].tabIndex = 0;
+    items[next].focus();
   });
 
   /**
@@ -6541,10 +6833,16 @@
     $('color-name').textContent = tr(color().name);
     $('color-label').textContent = p.colorLabel ? `${tr(p.colorLabel)}:` : t('panel.colour');
     // Options such as lamination (business cards), with what each adds to the chosen size.
+    const lamLock = finLamLock();
     $('prod-options').innerHTML = (p.options || []).map((opt) => {
       const cur = chosenOption(opt);
       return `<div class="field"><label>${esc(tr(opt.name))}</label>
-        <div class="chips">${opt.choices.map((c) => { const pr = choicePrice(c, st.sizeId); return `<button class="chip ${c === cur ? 'active' : ''}" data-opt="${esc(opt.id)}" data-choice="${esc(c.id)}">${esc(tr(c.name))}${pr ? ` <span style="opacity:.7">+${esc(money(pr))}</span>` : ''}</button>`; }).join('')}</div>
+        <div class="chips">${opt.choices.map((c) => {
+          const pr = choicePrice(c, st.sizeId);
+          // (#340 F5, D: while a part uses a kind that needs matte lamination, the other laminations are greyed with the tag finish.tag.not; a tap does nothing)
+          const lock = G && lamLock && G.fin.lamination.option === opt.id && c.id !== G.fin.lamination.value;
+          return `<button class="chip ${c === cur ? 'active' : ''}${lock ? ' finish-grey' : ''}" data-opt="${esc(opt.id)}" data-choice="${esc(c.id)}"${lock ? ' aria-disabled="true"' : ''}>${esc(tr(c.name))}${pr ? ` <span style="opacity:.7">+${esc(money(pr))}</span>` : ''}${lock ? ` <span class="finish-from">${esc(t('finish.tag.not', { finish: t('finish.' + lamLock) }))}</span>` : ''}</button>`;
+        }).join('')}</div>
         ${opt.help ? `<p class="muted small" style="margin:6px 0 0;line-height:1.5">${esc(tr(opt.help))}</p>` : ''}</div>`;
     }).join('');
     // Clothes sizes that only cost more (2XL +50…): the extra on the label line, so the chips fit one row (they wrapped
@@ -6599,6 +6897,7 @@
   $('prod-options').addEventListener('click', (e) => {
     const b = e.target.closest('[data-opt]');
     if (!b) return;
+    if (b.getAttribute('aria-disabled') === 'true') { toast(t('finish.tag.not', { finish: t('finish.' + finLamLock()) })); return; } // (#340 F5, D: a lamination a finish in use does not go with)
     st.options = { ...(st.options || {}), [b.dataset.opt]: b.dataset.choice };
     renderOptions();
     refreshChrome();
@@ -6669,6 +6968,7 @@
    */
   const pickColour = serial(async (colorId) => {
     if (!colorId || colorId === st.colorId) return;
+    if (!(await finPaperAsk(colorId))) return; // (#340 F5, C: finishes in use that this paper does not go with: asks first, before anything changes)
     const oldInk = inkFor(surfaceHex());
     const fromColor = st.colorId;
     const fromSize = st.sizeId; // (before a sold-out size is switched below: the pieces follow from here)
@@ -10877,20 +11177,11 @@
   }
   /**
    * Hook for the tests (#340): sets (or, with null, removes) the finish of one part of the side shown, given by its index in the canvas
-   * or the object itself, as one history step like the tick row does. Returns the part's finish afterwards, or false when it was refused.
+   * or the object itself, as one history step (chooseFinish). Returns the part's finish afterwards, or false when it was refused.
    */
   function setFinish(which, pass) {
     const o = typeof which === 'number' ? canvas.getObjects()[which] : which;
-    if (!o || !glossCfg() || !glossHere() || glossKindOf(o) === 'photo') return false;
-    if (pass) o.finish = pass; else delete o.finish;
-    o.dirty = true;
-    commit();
-    canvas.requestRenderAll();
-    renderLayers();
-    renderProps();
-    renderElBar();
-    renderOptions();
-    return o.finish || null;
+    return chooseFinish(o, pass); // (#340 F5: the same function a tap on a card runs, with its toasts and rules)
   }
-  window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy, useTemplateEntry, glossCfg, glossSidesNow, glossKindOf, glossObjects, setGlossLayer, setFinishLayer, beforeCopiesChange, renderQty, finRowKinds, finKeptMap, finPlaced, toggleGloss, glossCoverage, glossZones, glossIssues, exportFinishMask, renderGlossMeter, glossMarkPoint, sideDef, area, finState, setFinish }; // (finishes, #306/#340: the hooks for the tests; exportFinishMask(side, pass) is the printer's mask of one finish; area: #361's) // handy for debugging in the console
+  window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy, useTemplateEntry, glossCfg, glossSidesNow, glossKindOf, glossObjects, setGlossLayer, setFinishLayer, beforeCopiesChange, renderQty, finRowKinds, finKeptMap, finPlaced, glossCoverage, glossZones, glossIssues, exportFinishMask, renderGlossMeter, glossMarkPoint, sideDef, area, finState, setFinish, chooseFinish, finishCardsHtml, finLamLock }; // (finishes, #306/#340: the hooks for the tests; exportFinishMask(side, pass) is the printer's mask of one finish; area: #361's) // handy for debugging in the console
 })();

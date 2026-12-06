@@ -679,11 +679,11 @@ test('#340 fact 1: on a 360 × 640 phone with the finish row open the page box i
     assert.strictEqual(closed.cls, false);
     assert.deepStrictEqual(closed.vis, ['visible', 'visible', 'visible']);
     await shot(page, 'f04-before-ar-360-640');
-    // select a part: the finish row (the strip's tick row) opens
+    // select a part: the finish row (the strip's finish cards, F5) opens
     const p = await page.evaluate(() => { const c = window.__editor.canvas; const o = c.getObjects().find((x) => x.name === 'name'); const pt = o.getCenterPoint(); const v = c.viewportTransform; const r = c.upperCanvasEl.getBoundingClientRect(); return { x: r.left + pt.x * v[0] + v[4], y: r.top + pt.y * v[3] + v[5] }; });
     await page.touchscreen.tap(p.x, p.y);
     await page.waitForTimeout(700);
-    assert.strictEqual(await page.evaluate(() => Boolean(document.querySelector('#el-strip .gl-tick'))), true, 'the finish row is open');
+    assert.strictEqual(await page.evaluate(() => Boolean(document.querySelector('#el-strip [data-finish-row]'))), true, 'the finish row is open');
     const open_ = await box();
     assert.strictEqual(open_.cls, true, 'finish-row-open is on');
     assert.ok(open_.h >= 120, `the page box is at least 120 px tall: ${open_.w} x ${open_.h}`);
