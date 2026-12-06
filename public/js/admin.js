@@ -2837,7 +2837,7 @@
     if (e.key !== 'Escape' || !panel.kind || document.querySelector('dialog[open], .na-zoom, #na-sheet')) return;
     closePanel();
   });
-  const panelX = () => `<button type="button" class="btn btn-sm na-x na-rep-in" data-report-open aria-label="${esc(t('sh.report'))}" title="${esc(t('sh.report'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.4A8 8 0 1121 12z"/><path d="M12 8v4.5"/><path d="M12 16h.01"/></svg></button><button type="button" class="btn btn-sm na-x" data-panel-close aria-label="${esc(t('sh.close'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+  const panelX = () => `<button type="button" class="btn btn-sm na-rep-in" data-report-open aria-label="${esc(t('sh.report'))}" title="${esc(t('sh.report'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.4A8 8 0 1121 12z"/><path d="M12 8v4.5"/><path d="M12 16h.01"/></svg></button><button type="button" class="btn btn-sm na-x" data-panel-close aria-label="${esc(t('sh.close'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
 
   /**
    * A job's card (QA #67, approved «التفاصيل والملفات»): the design large (opens larger), what to make, the print files

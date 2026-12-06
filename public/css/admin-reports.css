@@ -12,7 +12,8 @@
   .na-top .na-rep .na-rep-word { display: none; }
 }
 /* the panel heads' icon beside ✕ */
-.na-panel-head .na-rep-in { min-width: 44px; min-height: 44px; }
+.na-panel-head .na-rep-in { min-width: 44px; min-height: 44px; padding: 0; display: inline-grid; place-items: center; }
+.na-panel-head .na-rep-in svg { width: 18px; height: 18px; }
 .na-panel-head .na-rep-in + .na-x { margin-inline-start: 4px; }
 /* «المزيد»: the count on the bar's own button */
 .na-bottom [data-more] { position: relative; }
