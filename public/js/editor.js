@@ -1012,10 +1012,12 @@
     overview.scale = k;
     overview.busy = true;
     let pic;
+    const plainBack = finPlainAll(canvas.getObjects()); // (#340 part 7: a foil text is plain here too, as on the canvas)
     try {
       // The whole canvas (product, design, print-area guides), small.
       pic = canvas.toCanvasElement(k);
     } finally {
+      plainBack();
       overview.busy = false;
     }
     const cv = $('overview-canvas');
@@ -1023,6 +1025,14 @@
     cv.height = pic.height;
     const c2 = cv.getContext('2d');
     c2.drawImage(pic, 0, 0);
+    // (#340 "fault 10": the picture is drawn on another canvas, where the finishes' looks never go, so a finished part showed only as its
+    // print. They are painted here too, the same pictures as the main canvas at the overview's scale, without marks.)
+    if (glossCfg() && glossHere()) {
+      c2.save();
+      c2.scale(k, k);
+      glossPaintList(c2, glossShown(canvas.getObjects()), canvas.viewportTransform, false);
+      c2.restore();
+    }
     // Where the design goes (the print area), so it can be found on the whole item.
     const a = area();
     const vt = canvas.viewportTransform;
@@ -3671,7 +3681,8 @@
       html = `<div class="strip-scroll strip-dots">${PALETTE.map((c) => `<button type="button" class="pal${now === c ? ' active' : ''}" data-pal="fill" data-c="${c}" style="background:${c}" aria-label="${c}" aria-pressed="${now === c}"></button>`).join('')}<button type="button" class="strip-more" data-el="more-colours" aria-label="${esc(t('el.moreColours'))}">${ICON.plus}</button></div>`;
     } else if (EL.tool === 'fx') {
       const sample = D.ARABIC_RE.test(o.text) ? 'أبج' : 'Abc';
-      html = `<div class="strip-scroll">${TEXT_FX.map((id) => `<button type="button" class="fx-chip${(o.textFx || 'none') === id ? ' active' : ''}" data-fx="${id}" aria-pressed="${(o.textFx || 'none') === id}"><span class="fx-sample fx-${id}" style="font-family:'${esc(o.fontFamily)}'">${sample}</span><small>${esc(t('fx.' + id))}</small></button>`).join('')}</div>`;
+      const off = finTextFoil(o); // (#340 part 7: under a foil the styles do not show; the row is greyed and says why)
+      html = `<div class="strip-scroll${off ? ' finish-fx-off' : ''}">${TEXT_FX.map((id) => `<button type="button" class="fx-chip${!off && (o.textFx || 'none') === id ? ' active' : ''}" data-fx="${id}" aria-pressed="${!off && (o.textFx || 'none') === id}"${off ? ' aria-disabled="true"' : ''}><span class="fx-sample fx-${id}" style="font-family:'${esc(o.fontFamily)}'">${sample}</span><small>${esc(fxName(id))}</small></button>`).join('')}</div>${off ? `<p class="gloss-why finish-fx-note">${esc(t('finish.fxOff'))}</p>` : ''}`;
     } else if (EL.tool === 'format') {
       const b = o.fontWeight === 'bold' || Number(o.fontWeight) >= 600;
       html = `<div class="strip-row strip-format"><div class="btn-group">${['bold', 'italic', 'underline'].map((k) => { const on = k === 'bold' ? b : k === 'italic' ? o.fontStyle === 'italic' : o.underline; return `<button type="button" class="btn btn-sm${on ? ' active' : ''}" data-toggle="${k}" aria-pressed="${Boolean(on)}" aria-label="${esc(t('props.' + k))}">${{ bold: '<b>B</b>', italic: '<i>I</i>', underline: '<u>U</u>' }[k]}</button>`; }).join('')}</div><div class="btn-group" dir="ltr">${['left', 'center', 'right'].map((al) => `<button type="button" class="btn btn-sm${o.textAlign === al ? ' active' : ''}" data-align="${al}" aria-pressed="${o.textAlign === al}" aria-label="${esc(t('props.align' + al[0].toUpperCase() + al.slice(1)))}">${ICON['al' + al]}</button>`).join('')}</div></div>`;
@@ -4230,11 +4241,18 @@
       default: return plain;
     }
   }
+  /**
+   * The name of a text style (#340 part 7, Management 6 Dec 2026, question 25): on a product that has finishes (letterheads and folders,
+   * the switch on) the style «ذهبي» reads «تدرّج ذهبي (طباعة)» / "Gold gradient (print)", so a printed gold is never taken for foil.
+   * Everywhere else (the switch off, a mug...) it keeps `fx.gold`.
+   */
+  function fxName(id) { return t(id === 'gold' && glossCfg() ? 'fx.gold.print' : 'fx.' + id); }
   function textFxGroup(o) {
     const sample = D.ARABIC_RE.test(o.text) ? 'أبج' : 'Abc';
+    const off = finTextFoil(o); // (#340 part 7: under a foil the styles do not show; the row is greyed and says why)
     return group('fx', t('grp.textFx'), `
-      <div class="fx-grid">${TEXT_FX.map((id) => `<button type="button" class="fx-chip ${(o.textFx || 'none') === id ? 'active' : ''}" data-fx="${id}" title="${esc(t('fx.' + id))}">
-        <span class="fx-sample fx-${id}" style="font-family:'${esc(o.fontFamily)}'">${sample}</span><small>${esc(t('fx.' + id))}</small></button>`).join('')}</div>`);
+      <div class="fx-grid${off ? ' finish-fx-off' : ''}">${TEXT_FX.map((id) => `<button type="button" class="fx-chip ${!off && (o.textFx || 'none') === id ? 'active' : ''}" data-fx="${id}" title="${esc(fxName(id))}"${off ? ' aria-disabled="true"' : ''}>
+        <span class="fx-sample fx-${id}" style="font-family:'${esc(o.fontFamily)}'">${sample}</span><small>${esc(fxName(id))}</small></button>`).join('')}</div>${off ? `<p class="gloss-why finish-fx-note">${esc(t('finish.fxOff'))}</p>` : ''}`);
   }
   // ---------- Colour single words ----------
   function wordsOf(o) {
@@ -4767,6 +4785,7 @@
     }
     const fxBtn = e.target.closest('[data-fx]');
     if (fxBtn && isText(o)) {
+      if (finTextFoil(o)) return; // (#340 part 7: the styles are switched off while the text has a foil; the row is greyed)
       const fx = textFxProps(o, fxBtn.dataset.fx);
       o.set({ shadow: null, stroke: null, strokeWidth: 0 });
       setProp(fx, { commitNow: true });
@@ -5322,15 +5341,61 @@
     return list.filter((o) => o && (o.finishOnly === true || o.finish) && o.visible !== false);
   }
 
-  // ---------- How gloss shows ----------
-  // The tint is drawn on screen only, on the main canvas, inside canvas._renderObjects (so the selection handles stay above it) and
+  // ---------- How a finish shows ----------
+  // The finish is drawn on screen only, on the main canvas, inside canvas._renderObjects (so the selection handles stay above it) and
   // never into an export: exports render on another canvas (toCanvasElement), and `ctx !== canvas.contextContainer` skips them.
-  // The look is the approved one (build file point 6, "Look"): violet 45 degree hatch over rgba(107,47,179,.16), a 1.5 px #6b2fb3
-  // outline hugging the real shape (glyphs; the logo's solid pixels) with a white halo under it, and a 16 px mark at the top-left.
-  const GLOSS_LOOK = { violet: '#6b2fb3', tint: 'rgba(107,47,179,.16)', hatchStep: 5.5, hatchLine: 1.5, outline: 1.5, halo: 2.5, haloAlpha: 0.95, mark: 8 };
-  const glossSil = new WeakMap(); // object -> its picture (kept until its shape or the zoom changes)
+  // #340, stage F3 (Management, 6 Dec 2026, "Yes and do recommended for all"): each part is drawn in ITS pass's look, by the one
+  // entry point POD_GLOSS_DRAW.paintFinish (public/js/gloss-draw.js: flat spot UV is #306's approved violet hatch, unchanged; raised
+  // gloss adds the lift edge; foils are solid metal in their colour; the numbers are the approved design's). The size floor goes by
+  // the part's shorter side on screen (POD_GLOSS.SETTINGS lookFlatUnderPx / markHideUnderPx). The finish mark is POD_FINISH_MARK
+  // (public/js/finish-mark.js), drawn only from the second floor up.
+  const glossSil = new WeakMap(); // object -> its picture (kept until its shape, its finish, the paper or the zoom changes)
   let glossHoldUntil = 0; // while the zoom is changing (a pinch) the last picture is stretched instead of redrawn for every frame
   let glossHoldTimer = null;
+  /** The paper the design sits on, as the looks know it: 'white' | 'cream' | 'kraft' | 'black' (the black card, a real black card). */
+  function finPaper() {
+    const id = st.colorId;
+    const fin = st.product && st.product.finishes;
+    if (fin && fin.blackCard && id === fin.blackCard) return 'black'; // (the black card's colour id is the data's, src/finishes.js BLACK_CARD)
+    return id === 'cream' ? 'cream' : id === 'kraft' ? 'kraft' : 'white';
+  }
+  /** Is this part a text with a FOIL (raised or hot, any colour) on a side where the finishes are on? (#340 part 7) */
+  function finTextFoil(o) {
+    if (!o || !isText(o) || !o.finish || !glossCfg() || !glossCfg().on || !glossHere() || !window.POD_FINISH_MARK) return false;
+    const p = POD_FINISH_MARK.parse(o.finish);
+    return Boolean(p && !p.clear);
+  }
+  /**
+   * Runs fn() with the text styles of a foil text switched off, then puts every property back (#340 part 7, question 25: "the style is
+   * switched off while it has the foil, and comes back when the foil is removed"). A text style is a shadow, a stroke or a gradient
+   * on the fabric object; the saved design keeps them untouched (and `textFx`), only what is DRAWN is plain, so removing the foil brings
+   * the style back. Any other part: fn() as it is. Used by the canvas, the finish pictures and the masks, never by the print file.
+   */
+  function finPlain(o, fn) {
+    const back = finPlainSwap(o);
+    if (!back) return fn();
+    try { return fn(); } finally { back(); }
+  }
+  /** Switches the text style of a foil text off and returns the function that puts it back, or null when there is nothing to switch (finPlain's half, also used by the masks). */
+  function finPlainSwap(o) {
+    if (!o || !o.textFx || !finTextFoil(o)) return null;
+    const plain = textFxProps(o, 'none');
+    const keys = ['shadow', 'stroke', 'strokeWidth', 'fill'];
+    const was = keys.map((k) => o[k]);
+    o.set({ shadow: plain.shadow, stroke: plain.stroke, strokeWidth: plain.strokeWidth, fill: plain.fill });
+    return () => keys.forEach((k, i) => o.set(k, was[i]));
+  }
+  /**
+   * finPlainSwap for every foil text of `objs`; returns the function that puts them all back. Used where a picture is made of the
+   * design: withArtworkOnly() (every print file, mask, merge picture, SVG and preview layer), exportPreview() (the cart picture) and
+   * the corner overview. Why (#340 part 7): the style is off while the text has the foil, in what is PRINTED too: the ink under a foil
+   * is printed (the agreed data, knockOut false), so a shadow or a glow left in the print file would show beside the foil while the
+   * screen shows plain letters. The saved design keeps the style (it comes back when the foil is removed).
+   */
+  function finPlainAll(objs) {
+    const backs = objs.map(finPlainSwap).filter(Boolean);
+    return () => backs.forEach((back) => back());
+  }
   /** What makes the silhouette of an object different: its content and the 2x2 part of its matrix (not its position). */
   function glossSig(o) {
     const m = o.calcTransformMatrix();
@@ -5347,43 +5412,35 @@
     cx.scale(k, k);
     return { cv, cx };
   }
-  /** `mask` filled with one colour (its shape, in that colour). */
-  function glossFilled(mask, cssW, cssH, k, color) {
-    const { cv, cx } = glossCanvas(cssW, cssH, k);
-    cx.fillStyle = color;
-    cx.fillRect(0, 0, cssW, cssH);
-    cx.globalCompositeOperation = 'destination-in';
-    cx.drawImage(mask, 0, 0, cssW, cssH);
-    return cv;
-  }
-  /** `src` grown by `r` css pixels in every direction (drawn 16 times round a circle, and once in place). */
-  function glossGrown(src, cssW, cssH, k, r) {
-    const { cv, cx } = glossCanvas(cssW, cssH, k);
-    for (let i = 0; i < 16; i++) cx.drawImage(src, r * Math.cos((i * Math.PI) / 8), r * Math.sin((i * Math.PI) / 8), cssW, cssH);
-    cx.drawImage(src, 0, 0, cssW, cssH);
-    return cv;
-  }
   /**
-   * The picture of one glossed element's tint: [halo + outline outside the shape] then [hatch over the tint inside it], all
-   * clipped to what the element really draws (its alpha: glyphs, a logo's solid pixels). Returns { cv, pad, cssW, cssH, zoom,
-   * key } or null (too big). Cached per object by content and zoom, so moving it or panning costs a drawImage; typing or
-   * resizing redraws it once. At most 2 pixels per css pixel (a phone's 3x would cost 9x the memory for no visible gain).
+   * The picture of one finished element: its look in its pass (halo, outline, wash and hatch for a clear gloss; solid metal, outline,
+   * rim or pressed-in line and lift edge for a foil), clipped to what the element really draws (its alpha: glyphs, a logo's solid
+   * pixels). Returns { cv, pad, cssW, cssH, zoom, key, pass, paper, tier } or null (too big). `tier` is the size floor
+   * (POD_GLOSS_DRAW.paintFinish): 'mark' lets glossPaint add the finish mark. Cached per object by content, finish, paper and zoom, so
+   * moving it or panning costs a drawImage; typing, resizing or changing its finish redraws it once. At most 2 pixels per css pixel (a
+   * phone's 3x would cost 9x the memory for no visible gain). A part that is finish-only but has no finish yet shows flat spot UV.
    */
   function glossSilhouette(o) {
     const vt = canvas.viewportTransform;
     const k = Math.min(2, canvas.getRetinaScaling ? canvas.getRetinaScaling() : 1);
-    const sig = glossSig(o) + '|' + k + '|' + (o._element ? 1 : 0);
+    const pass = window.POD_FINISH_MARK && POD_FINISH_MARK.parse(o.finish) ? o.finish : 'spotuv';
+    const paper = finPaper();
+    const sig = glossSig(o) + '|' + k + '|' + (o._element ? 1 : 0) + '|' + pass + '|' + paper + '|' + (finTextFoil(o) && o.textFx ? 1 : 0);
     const hit = glossSil.get(o);
     if (hit && hit.sig === sig && hit.el === o._element) {
       if (Math.abs(hit.zoom - vt[0]) < 0.002) return hit;
-      // The zoom is moving: stretch the old picture while it moves (a pinch), redraw once it rests.
-      glossHoldUntil = Date.now() + 150;
-      clearTimeout(glossHoldTimer);
-      glossHoldTimer = setTimeout(() => canvas.requestRenderAll(), 170);
-      return hit;
+      // The zoom is moving: stretch the old picture while it moves (a pinch), redraw once it rests (the size floor goes by the size on
+      // screen, so the picture must be drawn again at the new zoom: #340).
+      if (!hit.held || Date.now() < glossHoldUntil) {
+        hit.held = true;
+        glossHoldUntil = Date.now() + 150;
+        clearTimeout(glossHoldTimer);
+        glossHoldTimer = setTimeout(() => canvas.requestRenderAll(), 170);
+        return hit;
+      }
     }
     const br = o.getBoundingRect(false, true);
-    const pad = 6;
+    const pad = 6; // (the halo 2.5 px and the lift edge 2 px stay inside it)
     const cssW = Math.ceil(br.width + pad * 2);
     const cssH = Math.ceil(br.height + pad * 2);
     if (cssW < 2 || cssH < 2 || cssW * cssH * k * k > 16e6) return null;
@@ -5391,66 +5448,20 @@
     const ink = glossCanvas(cssW, cssH, k);
     ink.cx.translate(pad - br.left, pad - br.top);
     ink.cx.transform(vt[0], vt[1], vt[2], vt[3], vt[4], vt[5]);
-    o.render(ink.cx);
+    finPlain(o, () => o.render(ink.cx)); // (a foil text is its plain letters: its style is off while it has the foil)
     const img = ink.cx.getImageData(0, 0, ink.cv.width, ink.cv.height);
     for (let i = 0; i < img.data.length; i += 4) { img.data[i] = img.data[i + 1] = img.data[i + 2] = 0; img.data[i + 3] = img.data[i + 3] > 24 ? 255 : 0; }
     ink.cx.setTransform(1, 0, 0, 1, 0, 0);
     ink.cx.putImageData(img, 0, 0);
-    // 2. the hatch and tint, only where the element is.
-    const hatch = glossCanvas(cssW, cssH, k);
-    hatch.cx.fillStyle = GLOSS_LOOK.tint;
-    hatch.cx.fillRect(0, 0, cssW, cssH);
-    hatch.cx.strokeStyle = GLOSS_LOOK.violet;
-    hatch.cx.lineWidth = GLOSS_LOOK.hatchLine;
-    hatch.cx.beginPath();
-    for (let c = -cssH; c < cssW; c += GLOSS_LOOK.hatchStep * Math.SQRT2) { hatch.cx.moveTo(c, 0); hatch.cx.lineTo(c + cssH, cssH); } // (45 degrees, top-left to bottom-right, as the drawing's CSS)
-    hatch.cx.stroke();
-    hatch.cx.globalCompositeOperation = 'destination-in';
-    hatch.cx.drawImage(ink.cv, 0, 0, cssW, cssH);
-    // 3. halo (white) and outline (violet) outside the shape, then the hatch inside it.
+    // 2. the look of the pass on that shape.
     const out = glossCanvas(cssW, cssH, k);
-    out.cx.globalAlpha = GLOSS_LOOK.haloAlpha;
-    out.cx.drawImage(glossGrown(glossFilled(ink.cv, cssW, cssH, k, '#ffffff'), cssW, cssH, k, GLOSS_LOOK.halo), 0, 0, cssW, cssH);
-    out.cx.globalAlpha = 1;
-    out.cx.drawImage(glossGrown(glossFilled(ink.cv, cssW, cssH, k, GLOSS_LOOK.violet), cssW, cssH, k, GLOSS_LOOK.outline), 0, 0, cssW, cssH);
-    out.cx.globalCompositeOperation = 'destination-out';
-    out.cx.drawImage(ink.cv, 0, 0, cssW, cssH);
-    out.cx.globalCompositeOperation = 'source-over';
-    out.cx.drawImage(hatch.cv, 0, 0, cssW, cssH);
-    const made = { cv: out.cv, pad, cssW, cssH, zoom: vt[0], sig, el: o._element };
+    const res = POD_GLOSS_DRAW.paintFinish(out.cx, ink.cv, pass, { w: cssW, h: cssH, k, paper });
+    const made = { cv: out.cv, pad, cssW, cssH, zoom: vt[0], sig, el: o._element, pass, paper, tier: res ? res.tier : 'flat' };
     glossSil.set(o, made);
     return made;
   }
-  /** The 16 px mark: a white disc with a 1.5 px violet ring and a sparkle, or for a gloss-only shape a ring with one slash ("no ink"). */
-  function glossMark(ctx, x, y, noInk) {
-    const r = GLOSS_LOOK.mark;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fillStyle = '#fff';
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = GLOSS_LOOK.violet;
-    ctx.stroke();
-    ctx.fillStyle = GLOSS_LOOK.violet;
-    ctx.lineCap = 'round';
-    if (noInk) {
-      ctx.beginPath();
-      ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
-      ctx.moveTo(-2.6, 2.6);
-      ctx.lineTo(2.6, -2.6);
-      ctx.stroke();
-    } else {
-      ctx.beginPath(); // a four-pointed sparkle
-      for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4 - Math.PI / 2; const rr = i % 2 ? 1.5 : 4.6; ctx[i ? 'lineTo' : 'moveTo'](rr * Math.cos(a), rr * Math.sin(a)); }
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-  }
   /**
-   * Where an element's gloss mark is drawn, in canvas units: the box's top-left corner, as drawn in the approved pictures, EXCEPT on the
+   * Where an element's finish mark is drawn, in canvas units: the box's top-left corner, as drawn in the approved pictures, EXCEPT on the
    * selected picture, whose "297 DPI" badge sits above that same corner: the mark then moves to the box's bottom-left corner so neither
    * covers the other (#306 B2, found in g06b: the badge hid the logo's 16 px mark; the badge is not moved). Takes the object and its
    * bounding box (getBoundingRect(false, true)); returns { x, y }. Called by glossPaint(); also a hook for the tests.
@@ -5460,28 +5471,41 @@
     return { x: br.left, y: badge ? br.top + br.height : br.top };
   }
   /**
-   * Paints the tint of every glossed element and its mark onto the canvas (css-pixel space; the caller is inside the viewport
-   * transform, so it is undone here). Only on a side that takes gloss, on both layers, never in preview mode (the eye button hides
-   * guides, and the violet is a guide: "violet only marks the gloss on screen"). The mark is hidden on an element narrower than
-   * POD_GLOSS.SETTINGS.markHideUnderPx on a phone (design-system check C). Called by the canvas's _renderObjects override below.
+   * Draws the finish pictures of `list` (each part in its pass's look) onto a context that is in css-pixel space (screen pixels of the
+   * canvas), and, when `marks` is set, the finish mark of each part whose shorter side reaches POD_GLOSS.SETTINGS.markHideUnderPx
+   * (the size floor: under it the part is drawn in full but without the mark, #340 part 1). Shared by glossPaint (the canvas) and
+   * the corner overview (looks, no marks).
    */
-  function glossPaint(ctx, objects) {
-    if (!glossHere() || st.preview) return;
-    const list = objects.filter((o) => o && o.visible !== false && o.name !== '__cropper' && (o.finishOnly || (o.finish && glossKindOf(o) !== 'photo')));
-    if (!list.length) return;
-    const vt = canvas.viewportTransform;
-    const inv = fabric.util.invertTransform(vt);
-    ctx.save();
-    ctx.transform(inv[0], inv[1], inv[2], inv[3], inv[4], inv[5]);
+  function glossPaintList(ctx, list, vt, marks) {
     for (const o of list) {
       const sil = glossSilhouette(o);
       if (!sil) continue;
       const br = o.getBoundingRect(false, true);
       const ratio = vt[0] / sil.zoom;
       ctx.drawImage(sil.cv, br.left - sil.pad * ratio, br.top - sil.pad * ratio, sil.cssW * ratio, sil.cssH * ratio);
-      const at = glossMarkPoint(o, br);
-      if (!(MOBILE.matches && br.width < POD_GLOSS.SETTINGS.markHideUnderPx)) glossMark(ctx, at.x, at.y, Boolean(o.finishOnly));
+      if (marks && sil.tier === 'mark' && window.POD_FINISH_MARK) {
+        const at = glossMarkPoint(o, br);
+        POD_FINISH_MARK.draw(ctx, at.x, at.y, sil.pass, 16, { dark: sil.paper === 'black' });
+      }
     }
+  }
+  /** The parts that take a finish picture now: shown, a finish-only shape or a printed part with a finish that is not a photo. */
+  function glossShown(objects) { return objects.filter((o) => o && o.visible !== false && o.name !== '__cropper' && (o.finishOnly || (o.finish && glossKindOf(o) !== 'photo'))); }
+  /**
+   * Paints every finished element in its look, and its mark, onto the canvas (css-pixel space; the caller is inside the viewport
+   * transform, so it is undone here). Only on a side that takes a finish, on both layers (on the Print layer a finished part keeps its
+   * look and mark), never in preview mode (the eye button hides guides: the looks are guides, "they mark the finish on screen only").
+   * Called by the canvas's _renderObjects override below.
+   */
+  function glossPaint(ctx, objects) {
+    if (!glossHere() || st.preview) return;
+    const list = glossShown(objects);
+    if (!list.length) return;
+    const vt = canvas.viewportTransform;
+    const inv = fabric.util.invertTransform(vt);
+    ctx.save();
+    ctx.transform(inv[0], inv[1], inv[2], inv[3], inv[4], inv[5]);
+    glossPaintList(ctx, list, vt, true);
     ctx.restore();
   }
   /**
@@ -5504,9 +5528,9 @@
       if (st.glossLayer && o.name !== '__cropper') {
         ctx.save();
         ctx.globalAlpha *= 0.5;
-        o.render(ctx);
+        finPlain(o, () => o.render(ctx)); // (#340 part 7: a foil text shows no text style)
         ctx.restore();
-      } else o.render(ctx);
+      } else finPlain(o, () => o.render(ctx));
     }
     glossPaint(ctx, objects);
   };
@@ -5916,6 +5940,8 @@
     const opa = all.map((o) => o.opacity);
     return withArtworkOnly(() => {
       all.forEach((o) => { if (keep.has(o)) { o.visible = true; o.opacity = 1; } else o.visible = false; });
+      // (#340 part 7: a foil text is its plain letters in the mask too, so a shadow or a glow can never widen the printer's mask:
+      // withArtworkOnly has already switched its style off, finPlainAll)
       try { return fn(); } finally { all.forEach((o, i) => { o.visible = vis[i]; o.opacity = opa[i]; }); }
     }, clip);
   }
@@ -8706,9 +8732,11 @@
     // Raised gloss (#306): a gloss-only shape prints nothing. Every print file, merge picture, SVG and preview goes through here, so
     // it is hidden here, once, and given back in `finally` (never saved invisible).
     const unhide = hideGlossOnly(objs);
+    const plainBack = finPlainAll(objs); // (#340 part 7: a foil text prints plain, as the screen shows it; its saved style is kept)
     try {
       return fn();
     } finally {
+      plainBack();
       unhide();
       objs.forEach((o, i) => { o.clipPath = clips[i]; o.dirty = true; });
       canvas.backgroundImage = bg;
@@ -8813,9 +8841,11 @@
     objs.forEach((o) => { o.clipPath = clipRect(r); o.dirty = true; });
     canvas.setViewportTransform([z, 0, 0, z, 0, 0]);
     const unhide = hideGlossOnly(objs); // (#306: this picture does not go through withArtworkOnly; a gloss-only shape prints nothing)
+    const plainBack = finPlainAll(objs); // (#340 part 7: a foil text is plain here too, as on screen and in the print file)
     try {
       return canvasBlob(canvas.toCanvasElement(1.2 / z));
     } finally {
+      plainBack();
       unhide();
       canvas.setViewportTransform(vt);
       objs.forEach((o, i) => { o.clipPath = clips[i]; o.dirty = true; });

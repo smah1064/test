@@ -16,6 +16,7 @@
  * src/finishes.js, never a new code path per product.
  *
  *   SETTINGS                          every number in one place
+ *   SOFT_FX / LETTER_FX               text styles a clear gloss stops (F6) / lets through (#340 part 7)
  *   PRODUCTS                          per-product data (letterhead, folders)
  *   config(id)                        the product's entry, or null
  *   edgeMm(product, sideId?)          the no-finish edge band
@@ -47,13 +48,16 @@
     gapWarnMm: 2, // two gloss areas closer than this warn: they would join (request and research)
     // OPEN POINT: edge band 3 mm (request) or the product's own safe line when that is larger (research); we use the larger.
     edgeMm: 3, // the no-gloss band along the trim (request; see edgeMm())
-    lookFlatUnderPx: 12, // under this size on screen a part shows only its outline and flat fill, no shine (#340 part 1, the size floor)
+    // The size floor of a finish's look, by the part's SHORTER side on screen in CSS px (#340 part 1; ds-check-customer 2.1):
+    // lookFlatUnderPx and more: the full look; markHideUnderPx and more: the full look and the finish mark; under lookFlatUnderPx: the
+    // outline and a flat fill only (holographic and glitter become flat silver). Management's approval, 6 Dec 2026.
+    lookFlatUnderPx: 12, // under this size on screen a part shows only its outline and flat fill, no shine
     foldBandMm: 6, // no gloss within this of a card's fold (build file, ruling 1: ours)
     coverageWarnPct: 30, // gloss over this share of a side warns: the cards can stick together (request and research)
     coverageStopPct: 50, // ...over this it stops (request and research)
     bigSolidMm: [25, 25], // a solid gloss area bigger than this in both directions warns (request and research)
     sameKindListed: 3, // checks of one kind listed before "and {n} more" (UX spec 4.4)
-    markHideUnderPx: 28, // the editor's gloss mark is hidden on elements narrower than this on a phone (design-system check C)
+    markHideUnderPx: 28, // the finish mark is hidden on a part whose shorter side is under this on screen, on every device (#340 part 1; was phone-only in #306)
     maskPpi: 600, // resolution of the printer's mask file (research; the printer's test may change it)
     maskFormat: 'k100', // the mask is one colour, black only (research; the printer's test may change it)
   };
@@ -69,6 +73,15 @@
     letterhead: { sides: ['front'], spine: null, coverage: 'side' },
     folders: { sides: ['front'], spine: { x0: 216 / 440, x1: 224 / 440, bandMm: 6 }, coverage: 'panel' },
   };
+
+  /*
+   * The text styles of the editor (editor.js TEXT_FX) by what they do to a finish (#340 part 7, Management 6 Dec 2026). Under a FOIL every
+   * style is switched off at render time (F3, editor.js). Under a CLEAR gloss (flat spot UV, raised gloss) the build file says: styles
+   * that are letters only (LETTER_FX) stay; the others (SOFT_FX: a gradient, a shadow, a glow) are a stop, `finish.check.soft`. That stop
+   * is the checks stage (F6): F3 only keeps the two lists here so the editor and the server read the same one.
+   */
+  const SOFT_FX = ['shadow', 'neon', 'extrude', 'retro', 'sunset', 'gold', 'ocean'];
+  const LETTER_FX = ['outline', 'sticker'];
 
   // Small helpers: own-property test (so 'constructor' is not a product), rounding to 1 decimal, and a tolerance for
   // comparing millimetres.
@@ -289,5 +302,5 @@
     return out;
   }
 
-  return { SETTINGS, PRODUCTS, config, edgeMm, zones, passKind, passColour, passPrice, lamIncluded, textPt, coverageLevel, checkElements, group };
+  return { SETTINGS, SOFT_FX, LETTER_FX, PRODUCTS, config, edgeMm, zones, passKind, passColour, passPrice, lamIncluded, textPt, coverageLevel, checkElements, group };
 }));

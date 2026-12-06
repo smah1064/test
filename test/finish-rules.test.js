@@ -243,3 +243,17 @@ test('group keeps three of a kind and counts the rest', () => {
   assert.deepStrictEqual(G.group(five.slice(0, 3)).length, 3, 'three are listed in full');
   assert.deepStrictEqual(G.group([]), []);
 });
+
+test('the size floor numbers of the finish looks are settings (#340 F3: 12 px and 28 px, by the part\'s shorter side on screen)', () => {
+  assert.strictEqual(G.SETTINGS.lookFlatUnderPx, 12);
+  assert.strictEqual(G.SETTINGS.markHideUnderPx, 28);
+  assert.ok(G.SETTINGS.lookFlatUnderPx < G.SETTINGS.markHideUnderPx, 'outline-only < full look < full look and mark');
+});
+
+test('SOFT_FX and LETTER_FX name the text styles the editor has, with none left over (#340 part 7, for the checks stage F6)', () => {
+  assert.deepStrictEqual(G.SOFT_FX, ['shadow', 'neon', 'extrude', 'retro', 'sunset', 'gold', 'ocean']);
+  assert.deepStrictEqual(G.LETTER_FX, ['outline', 'sticker']);
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'public/js/editor.js'), 'utf8');
+  const textFx = JSON.parse(/const TEXT_FX = (\[[^\]]*\])/.exec(src)[1].replace(/'/g, '"'));
+  assert.deepStrictEqual([...G.SOFT_FX, ...G.LETTER_FX].sort(), textFx.filter((id) => id !== 'none').sort(), 'every style is in exactly one list');
+});

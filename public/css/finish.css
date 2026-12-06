@@ -1,0 +1,65 @@
+/* ==========================================================================================================================
+   #340, finishes on letterheads and folders: the tokens of the foil colours and THE ONE FINISH MARK (public/js/finish-mark.js
+   writes `<span class="finish-mark finish-mark--<kind> foil-<colour>">`; the editor, and later the proof, the cart, the order page
+   and the invoice, load this same file). Management's decision, 6 Dec 2026: "Yes and do recommended for all": the numbers are the
+   approved design's (docs/uiux/work/2026-12-05-finishes-letterheads-folders/mock/finish.css, ds-check-customer 2.1 and 2.2).
+   Prefix: finish- and foil- only (never fin-: that is the finance screens' prefix). Every value is already in the code today.
+   ========================================================================================================================== */
+
+/* ---- 1. The foil colours (ds-check 2.2). public/js/finish-mark.js FOILS holds the same numbers for canvases and SVG. ---- */
+:root {
+  --foil-gold: linear-gradient(135deg, #f7d774, #d4af37 50%, #b8860b);
+  --foil-silver: linear-gradient(135deg, #eef1f6, #bfc4ca 50%, #aeb4bb);
+  --foil-rose: linear-gradient(135deg, #fde4e1, #d8a08c 50%, #cf8f7a);
+  --foil-white: #ffffff;
+  --foil-holo: repeating-linear-gradient(60deg, #fde4e1 0px 3px, #bfc4ca 3px 6px, #fff1c2 6px 9px, #bfc4ca 9px 12px, #dcf3e4 12px 15px, #bfc4ca 15px 18px, #e7ecff 18px 21px, #bfc4ca 21px 24px, #f3e8ff 24px 27px, #bfc4ca 27px 30px);
+  --foil-glitter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect x='1' y='1' width='1' height='1' fill='%23ffffff'/%3E%3Crect x='5' y='0' width='1' height='1' fill='%23ffffff'/%3E%3Crect x='3' y='4' width='1' height='1' fill='%23ffffff'/%3E%3Crect x='7' y='5' width='1' height='1' fill='%23ffffff'/%3E%3Crect x='0' y='6' width='1' height='1' fill='%23ffffff'/%3E%3Crect x='4' y='2' width='1' height='1' fill='%235b6170'/%3E%3Crect x='6' y='7' width='1' height='1' fill='%235b6170'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%235b6170'/%3E%3Crect x='7' y='2' width='1' height='1' fill='%235b6170'/%3E%3C/svg%3E") 0 0 / 8px 8px, #bfc4ca;
+  --finish-gloss: #6b2fb3; /* a clear gloss's violet: today's #306 look */
+}
+/* which token a colour takes (the colour part of a pass id: hotfoil-gold, raisedfoil-holo...) */
+.foil-gold { --foil-fill: var(--foil-gold); }
+.foil-silver { --foil-fill: var(--foil-silver); }
+.foil-rosegold { --foil-fill: var(--foil-rose); }
+.foil-holo { --foil-fill: var(--foil-holo); }
+.foil-glitter { --foil-fill: var(--foil-glitter); }
+.foil-white { --foil-fill: var(--foil-white); }
+
+/* ---- 2. The finish mark (ds-check 2.1): 16 px, one element, the same everywhere. The glyph says the material (a sparkle = a clear
+   gloss, a dot in the foil's own fill = a foil); the disc says the height (a plain ring = flat, a dark crescent at the lower right =
+   raised). It never mirrors (it is a picture of the product). No text is ever set on it. The doubled class keeps the site's own
+   rules for spans inside lists (`.layers li span`...) from stretching it. ---- */
+.finish-mark.finish-mark {
+  --finish-ring: var(--finish-gloss);
+  --finish-lift: rgba(23, 26, 33, .6);
+  display: inline-block; position: relative; flex: none; box-sizing: border-box; width: 16px; height: 16px; min-width: 16px; padding: 0;
+  border: 1.5px solid var(--finish-ring); border-radius: 50%; background: #fff; vertical-align: middle; direction: ltr;
+  font-style: normal; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.finish-mark::before { content: ""; position: absolute; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+/* pictures of the product: they keep their fills in forced-colours mode */
+.finish-mark, .finish-mark::before { forced-color-adjust: none; }
+/* a clear gloss: the four-point sparkle, violet */
+.finish-mark--spotuv::before, .finish-mark--raisedgloss::before {
+  inset: -1.5px; background: var(--finish-gloss);
+  clip-path: polygon(8px 3.4px, 9.06px 6.94px, 12.6px 8px, 9.06px 9.06px, 8px 12.6px, 6.94px 9.06px, 3.4px 8px, 6.94px 6.94px);
+}
+/* a foil: an 8 px dot in the foil's fill with a 1 px line; the ring is the same dark grey (two classes, as the base rule above, so the
+   grey wins over its violet: with one class the doubled base rule outranked it and a foil's ring came out violet) */
+.finish-mark.finish-mark--raisedfoil, .finish-mark.finish-mark--hotfoil { --finish-ring: var(--ink-2, #4a5160); }
+.finish-mark--raisedfoil::before, .finish-mark--hotfoil::before {
+  inset: 2.5px; box-sizing: border-box; border: 1px solid var(--ink-2, #4a5160); border-radius: 50%;
+  background: var(--foil-fill, var(--foil-gold)); background-clip: padding-box;
+}
+/* raised (3D raised gloss, raised foil): the lift edge, 2 px right and 2 px down */
+.finish-mark--raisedgloss, .finish-mark--raisedfoil { box-shadow: 2px 2px 0 0 var(--finish-lift); }
+/* on the black card: the disc stays white, the lift turns light */
+.finish-mark.on-black { --finish-lift: rgba(255, 255, 255, .35); }
+/* the same mark drawn as SVG (finish-mark.js svg()) */
+.finish-mark-svg { flex: none; vertical-align: middle; }
+
+/* ---- 3. The text-style row under a foil (#340 part 7, Management 6 Dec 2026): the styles do not show under a foil, so the row is greyed
+   (a dashed line and plain grey letters, never 50% opacity), and finish.fxOff says why. The chips stay in place so the row does not jump. ---- */
+.finish-fx-off .fx-chip, .finish-fx-off .fx-chip.active { background: #f3f4f6; border: 1px dashed var(--ink-3, #6b7280); box-shadow: none; cursor: not-allowed; color: var(--ink-2, #4a5160); }
+.finish-fx-off .fx-chip .fx-sample { color: var(--ink-2, #4a5160); -webkit-text-fill-color: var(--ink-2, #4a5160); background: none; text-shadow: none; -webkit-text-stroke: 0; }
+.finish-fx-off .fx-chip small { color: var(--ink-2, #4a5160); }
+.finish-fx-note { margin: 6px 0 0; }

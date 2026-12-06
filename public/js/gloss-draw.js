@@ -21,7 +21,16 @@
 
   // The editor's look (public/js/editor.js GLOSS_LOOK; build file point 6): the same numbers, so every view agrees. These are
   // SCREEN pixels at the size the thing is shown; callers scale with `k` (pixels of the canvas per screen pixel).
-  const LOOK = { violet: '#6b2fb3', tint: 'rgba(107,47,179,.16)', hatchStep: 5.5, hatchLine: 1.5, outline: 1.5, halo: 2.5, haloAlpha: 0.95 };
+  const LOOK = {
+    violet: '#6b2fb3', tint: 'rgba(107,47,179,.16)', hatchStep: 5.5, hatchLine: 1.5, outline: 1.5, halo: 2.5, haloAlpha: 0.95,
+    // #340 (Management, 6 Dec 2026, "Yes and do recommended for all"): the numbers below are the approved design's
+    // (docs/uiux/work/2026-12-05-finishes-letterheads-folders/mock/finish-draw.js LOOK; ds-check-customer 2.1 and 2.3). The clear look
+    // above is unchanged; these add the other kinds and the black card.
+    lilac: '#b07cf0', tintDark: 'rgba(176,124,240,.35)', // a clear gloss on the black card
+    foilLine: '#4a5160', foilOutline: 1.5, // one outline for every foil on light papers, none on the black card
+    lift: 'rgba(23,26,33,.6)', liftDark: 'rgba(255,255,255,.35)', liftBy: 2, liftBySmall: 1, // raised = the outline once more, 2 px right and down
+    press: 'rgba(23,26,33,.35)', rim: 'rgba(255,255,255,.9)', // hot foil's 1 px pressed-in line inside the top and left; raised foil's light rim
+  };
   // The shine (ds-check addendum section 3, copied): rim and shadow are 1 screen px; the band leans 30 degrees from vertical,
   // is 8% of the card's width across and soft (transparent, 70% white at its core, transparent).
   const SHINE = { rim: 'rgba(255,255,255,.9)', shadow: 'rgba(0,0,0,.15)', edge: 1, blur: 0.5, bandDeg: 30, bandWidth: 0.08, bandAlpha: 0.7, bandAt: 0.58 };
@@ -260,5 +269,124 @@
     return out;
   }
 
-  window.POD_GLOSS_DRAW = { LOOK, SHINE, ZERO, scratch, trimmed, filled, grown, shape, tint, boxOf, part, copy, inked, overView, onlyView, shine };
+  // ---------- the editor's finish looks (#340, stage F3) ----------
+
+  /** `src` moved by dx, dy css pixels. Takes the canvas, size, k and the move. Returns a canvas. Why: the lift edge is the outline once more, 2 px right and down. */
+  function shifted(src, w, h, k, dx, dy) {
+    const { cv, cx } = scratch(w, h, k);
+    cx.drawImage(src, dx, dy, w, h);
+    return cv;
+  }
+  /** `a` with `b` punched out. Takes two canvases of one size. Returns a canvas. Why: the lift edge shows only OUTSIDE the shape; the pressed-in line is the shape minus itself moved. */
+  function minus(a, b, w, h, k) {
+    const { cv, cx } = scratch(w, h, k);
+    cx.drawImage(a, 0, 0, w, h);
+    cx.globalCompositeOperation = 'destination-out';
+    cx.drawImage(b, 0, 0, w, h);
+    return cv;
+  }
+  /** The box (css px) of what an all-or-nothing shape holds, or null for an empty one. Why: the size floor goes by the part's shorter side, and a foil's colours run across the part. */
+  function inkBox(ink, w, h, k) {
+    const d = ink.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, ink.width, ink.height).data;
+    let x0 = ink.width;
+    let y0 = ink.height;
+    let x1 = -1;
+    let y1 = -1;
+    for (let y = 0, i = 3; y < ink.height; y++) {
+      for (let x = 0; x < ink.width; x++, i += 4) {
+        if (d[i] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+    }
+    return x1 < 0 ? null : { x: x0 / k, y: y0 / k, w: (x1 - x0 + 1) / k, h: (y1 - y0 + 1) / k };
+  }
+
+  /**
+   * THE ONE ENTRY POINT for drawing a part's finish on the editor's canvas (#340; later the proof and the preview move to it).
+   * Takes the context to draw on (scaled by k, as `scratch` makes it: the look is added on top of what it holds), the part's SILHOUETTE (an all-or-nothing alpha shape,
+   * css size o.w x o.h at o.k), the pass id ('spotuv', 'raisedgloss', 'raisedfoil-gold', 'hotfoil-white'...) and the options:
+   * { w, h, k (required), paper: 'white' | 'cream' | 'kraft' | 'black' (default white), dark (default: paper is black),
+   *   px (the part's shorter side on screen; by default read from the shape), floorFlat, floorMark (default: POD_GLOSS.SETTINGS) }.
+   * Draws the look and returns { tier: 'flat' | 'full' | 'mark', short, box } (tier 'mark' = the caller may add the finish mark;
+   * box in css px) or null for an empty shape or an unknown pass. Needs window.POD_FINISH_MARK (the foil fills).
+   *
+   * The approved design (ds-check-customer 2.1, "two cues"): the FILL says the material (a clear gloss = the violet hatch of #306,
+   * unchanged; a foil = solid metal in its colour), the EDGE says the height (flat = nothing more; raised = the lift edge).
+   *  - flat spot UV: today's #306 look, unchanged (white halo, violet outline, tint and 45 degree hatch);
+   *  - raised gloss: the same plus the lift edge (the outline once more, 2 px right and down, rgba(23,26,33,.6));
+   *  - raised foil: solid metal, the one #4a5160 outline, a light rim just inside the top and left, plus the lift edge;
+   *  - hot foil: solid metal, the outline, no lift; on light papers a 1 px pressed-in line inside the top and left;
+   *  - holographic: hard rainbow bands; glitter: speckles; white hot foil: white with the thin outline.
+   * On the black card the foils carry themselves (no outline), the lift edge turns light (.35 white) and a clear gloss uses the lilac.
+   * The size floor (SETTINGS lookFlatUnderPx / markHideUnderPx): under the first only the outline and a flat fill (no hatch, the lift
+   * at 1 px, holographic and glitter flat silver); from the second the caller adds the mark.
+   */
+  function paintFinish(ctx, ink, pass, o) {
+    const FM = window.POD_FINISH_MARK;
+    const p = FM && FM.parse(pass);
+    if (!p || !ink) return null;
+    const { w, h, k } = o;
+    const paper = o.paper || 'white';
+    const dark = o.dark != null ? Boolean(o.dark) : paper === 'black';
+    const box = inkBox(ink, w, h, k);
+    if (!box) return null;
+    const S = (window.POD_GLOSS && window.POD_GLOSS.SETTINGS) || {};
+    const floorFlat = o.floorFlat != null ? o.floorFlat : S.lookFlatUnderPx;
+    const floorMark = o.floorMark != null ? o.floorMark : S.markHideUnderPx;
+    const short = o.px != null ? o.px : Math.min(box.w, box.h);
+    const tier = short < floorFlat ? 'flat' : short < floorMark ? 'full' : 'mark';
+    const liftBy = tier === 'flat' ? LOOK.liftBySmall : LOOK.liftBy;
+    const liftOf = (base) => filled(minus(shifted(base, w, h, k, liftBy, liftBy), base, w, h, k), w, h, k, dark ? LOOK.liftDark : LOOK.lift);
+    const out = scratch(w, h, k); // (built on its own canvas: the punching out below must never erase what the caller already drew)
+    const x = out.cx;
+
+    if (p.clear) {
+      const line = dark ? LOOK.lilac : LOOK.violet;
+      const halo = grown(filled(ink, w, h, k, '#ffffff'), w, h, k, LOOK.halo);
+      const edge = grown(filled(ink, w, h, k, line), w, h, k, LOOK.outline);
+      // (On the black card the white halo is the outermost edge, so the lift is the halo once more, under it: a light crescent.)
+      if (p.raised && dark) x.drawImage(liftOf(halo), 0, 0, w, h);
+      x.globalAlpha = LOOK.haloAlpha;
+      x.drawImage(halo, 0, 0, w, h);
+      x.globalAlpha = 1;
+      if (p.raised && !dark) x.drawImage(liftOf(edge), 0, 0, w, h);
+      x.drawImage(edge, 0, 0, w, h);
+      // the shape itself is punched out of the halo and the outline, then the wash and the hatch go in
+      x.globalCompositeOperation = 'destination-out';
+      x.drawImage(ink, 0, 0, w, h);
+      x.globalCompositeOperation = 'source-over';
+      const fill = scratch(w, h, k);
+      fill.cx.fillStyle = dark ? LOOK.tintDark : LOOK.tint;
+      fill.cx.fillRect(0, 0, w, h);
+      if (tier !== 'flat') {
+        fill.cx.strokeStyle = line;
+        fill.cx.lineWidth = LOOK.hatchLine;
+        fill.cx.beginPath();
+        for (let c = -h; c < w; c += LOOK.hatchStep * Math.SQRT2) { fill.cx.moveTo(c, 0); fill.cx.lineTo(c + h, h); } // 45 degrees, top-left to bottom-right
+        fill.cx.stroke();
+      }
+      fill.cx.globalCompositeOperation = 'destination-in';
+      fill.cx.drawImage(ink, 0, 0, w, h);
+      x.drawImage(fill.cv, 0, 0, w, h);
+    } else {
+      const edge = dark ? ink : grown(filled(ink, w, h, k, LOOK.foilLine), w, h, k, LOOK.foilOutline);
+      if (p.raised) x.drawImage(liftOf(edge), 0, 0, w, h);
+      if (!dark) x.drawImage(edge, 0, 0, w, h);
+      const fill = scratch(w, h, k);
+      FM.foilFill(fill.cx, p.colour || FM.DEFAULT_COLOUR, box, { flat: tier === 'flat' });
+      fill.cx.globalCompositeOperation = 'destination-in';
+      fill.cx.drawImage(ink, 0, 0, w, h);
+      x.drawImage(fill.cv, 0, 0, w, h);
+      if (tier !== 'flat') {
+        // the band just inside the top and left edges (the shape minus itself moved 1 px right and down): lit on a raised foil,
+        // shaded on a hot foil; a hot foil on the black card is the fill alone
+        const inner = () => minus(ink, shifted(ink, w, h, k, 1, 1), w, h, k);
+        if (p.raised) x.drawImage(filled(inner(), w, h, k, LOOK.rim), 0, 0, w, h);
+        else if (!dark) x.drawImage(filled(inner(), w, h, k, LOOK.press), 0, 0, w, h);
+      }
+    }
+    ctx.drawImage(out.cv, 0, 0, w, h);
+    return { tier, short, box };
+  }
+
+  window.POD_GLOSS_DRAW = { LOOK, SHINE, ZERO, scratch, trimmed, filled, grown, shape, tint, boxOf, part, copy, inked, overView, onlyView, shine, paintFinish, inkBox };
 })();
