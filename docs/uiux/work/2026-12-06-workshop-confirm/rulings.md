@@ -23,3 +23,14 @@ g. The six new parts `ds.md` proposes are accepted (no new tokens): the lean sty
    the send panel.
 h. Two drawing lots: `wa-` the workshop's page (w01 to w06, with English twins) and `wb-` the dashboard (w07 to
    w14). Arabic at 360 first; a computer twin only for w08, w09, w13.
+
+## 2. After the workshop's page was drawn (6 Dec 2026, 03:38 Cairo time)
+
+I looked at w01 and w03 myself: clean, one primary button, nothing personal, no prices.
+a. The words table stands where the prose of the spec differs (`wk.sample.sent`).
+b. The ready-day picker shows after «استلمت», as frame w02 draws it; the spec's 4.1 follows the frame.
+c. The date field is drawn as a box; in the build it is the phone's own date field, limited to the agreed day,
+   and shows the phone's own format (a fact for the build file).
+d. The «مش هنلحق» sheet gets a cancel button with today's own word («إلغاء» / "Cancel", today's key), beside the ×.
+e. w01 shows a job that is truly at first open in the sample data (the sample data and the frame must agree).
+f. These two fixes (d, e) go to the UI designer together with the final review's, in one round.
