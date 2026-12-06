@@ -42,7 +42,7 @@ function live({ code, k, lineHtml = '', size = 72, dock = false, color = '#000',
 }
 function field({ id, label, input, help, error }) {
   const d = [help ? id + '-h' : '', error ? id + '-e' : ''].filter(Boolean).join(' ');
-  return `<div class="field"><label for="${id}">${esc(label)}</label>${input.replace('<input', `<input id="${id}"${d ? ` aria-describedby="${d}"` : ''}`)}${help ? `<p class="help" id="${id}-h">${esc(help)}</p>` : ''}${error ? `<p class="ask-form-msg" id="${id}-e" role="alert" style="color:var(--bad)"><span aria-hidden="true">⚠</span><span>${esc(error)}</span></p>` : ''}</div>`;
+  return `<div class="field"><label for="${id}">${esc(label)}</label>${input.replace('<input', `<input id="${id}"${d ? ` aria-describedby="${d}"` : ''}`)}${help ? `<p class="help" id="${id}-h">${esc(help)}</p>` : ''}${error ? `<p class="ask-form-msg" id="${id}-e" role="alert" style="color:var(--bad)"><span aria-hidden="true">⚠</span><span>${esc(error).replace(/\+\d+/g, (m) => `<bdi dir="ltr">${m}</bdi>`)}</span></p>` : ''}</div>`;
 }
 const input = (o) => `<input type="${o.type || 'text'}"${o.dir ? ` dir="${o.dir}"` : ''}${o.mode ? ` inputmode="${o.mode}"` : ''} value="${esc(o.value || '')}" maxlength="${o.max || 200}" autocomplete="off"${o.focus ? ' class="is-focus"' : ''}${o.bad ? ' aria-invalid="true"' : ''}${o.extra || ''}>`;
 const mainBtn = (key, off) => `<button class="btn btn-primary btn-block qr-main" type="button"${off ? ' disabled' : ''}>${esc(w(key))}</button>`;
@@ -111,7 +111,9 @@ async function propsSheet(page, title, html) {
     document.getElementById('props').innerHTML = html;
     window.dispatchEvent(new Event('resize'));
   }, { title, html });
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(600);
+  await page.evaluate(() => document.getElementById('zoom-fit').click()); // the editor's own fit, as setSheet does
+  await page.waitForTimeout(700);
 }
 async function flyoutMore(page, title, rowsHtml, replace) {
   await page.click('.tool-more'); await page.waitForTimeout(500);

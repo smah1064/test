@@ -19,8 +19,8 @@ Editor pictures (S8, S9, S11, S12, S13) are today's REAL editor (local copy, rea
 ## Pictures (`img/`, 360 wide, scale 2)
 | File | Shows |
 |---|---|
-| `qb-s8-ar-360` | S8 business card, WhatsApp code selected: strip «تم · غيّر الكود · لون الكود · المزيد», handles, dotted clear-zone outline (N3), copy / delete bar, plain-words line on the canvas, a second code (Link) unselected; chip «جاهز للطباعة» |
-| `qb-s9-ar-360-colour` | S9 colour: palette dots (blue active) + the warning row `qr.check.faintWarn` |
+| `qb-s8-ar-360` | S8 business card (the other lot's card: «سارة أحمد», «مصممة جرافيك», «0100 123 4567», «sara@example.com»), ONE WhatsApp code selected at the left, 2.6 cm of dark squares (rule 11: 2 cm x 1.3, to scale on 9 x 5.5 cm), covering no text: strip «تم · غيّر الكود · لون الكود · المزيد», handles, dotted clear-zone outline (N3), copy / delete bar, plain-words line on the canvas; chip «جاهز للطباعة» |
+| `qb-s9-ar-360-colour` | S9 colour on the same card, one WhatsApp code in blue: palette dots (blue active) + the warning row `qr.check.faintWarn`; chip «⚠ ١ للمراجعة» |
 | `qb-s9-ar-360-checks` | S9 check sheet on a greeting card: stop (crosses the fold), stop (faint gold), warning (near the edge), red outlines, legend row for the clear zone |
 | `qb-s11-ar-360` | S11 live preview (menu stand): picture + one card per code: Link with the line, «جرّبه قبل ما تطلب: امسحه بموبايل تاني…», «افتحه هنا»; Wi-Fi card without the button. Code 222 px = 6 px a square. Tall page (1560 css px) |
 | `qb-s12-ar-360`, `-ticked` | S12 the tick dialog on the rights dialog's markup: button off / on |
@@ -35,7 +35,7 @@ Fail, and are today's parts, not new: the strip's labels «غيّر الكود �
 ## Deviations from the spec / ds.md, and what I did
 1. Editor pictures are shot from the live local editor, not static html (needs the real canvas). S14 is static; S15 uses the real page.
 2. Greeting card has no fold line in today's editor (it is the cover only). In `qb-s9-ar-360-checks` I drew a dash-dot fold (folder style) down the middle; the build must take the position from the product's fold data. Also three codes on one card is a picture of the three states, not a real design.
-3. Sample words: «سارة أحمد», her phone and e-mail are the editor's own sample words (flagged «لسه مكتوب»), so S8's card carries her name, title and a site address, and no phone/e-mail lines; the WhatsApp code and its line still say 01001234567.
+3. Sample words: the live editor flags Sara's texts (they are its own sample words), but the other lot shows the same card as ready. So S8 / S9 use the same card and texts, with the chip set to today's «جاهز للطباعة» state and the red outlines cleared by the script (S9-colour then sets its own «⚠ ١ للمراجعة» chip). S13's background card follows the same `card()` but was not re-shot.
 4. The rights dialog's link «لأصحاب الحقوق: طلب إزالة» is hidden in S12 (it is about imported pictures).
 5. S8 float bar: today's group bar («اختار الكل») is replaced by copy + delete as the spec says.
 6. S14 omits the page behind the panel and the panel's footer buttons; the review card with the pre-filled note is not drawn (spec: words only).

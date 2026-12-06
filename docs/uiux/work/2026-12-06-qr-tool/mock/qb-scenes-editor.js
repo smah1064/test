@@ -10,16 +10,17 @@ const card = async (p, selected, ink) => {
     const { fonts, text, code, select, strip, floatBar, hint, W } = QBE; await fonts();
     const D = QBDATA, a = QBE.area(), U = a.w / 9, right = a.x + a.w - 24;
     const cy = a.y + a.h / 2;
-    text(D.sara.name, { right, top: a.y + 28, fontSize: 21, fontWeight: 700 });
-    text(D.sara.title, { right, top: a.y + 60, fontSize: 12.5, fill: '#4a5160' });
-    const tileL = 1.32 * U * 1.29; // (the Link code's tile: 29 modules + 8 border, at 2 cm)
-    text('sara-ahmed.example', { right: right - 2 * 1.275 * U - 8, top: a.y + 164, fontSize: 12, fill: '#4a5160' });
-    window.__gW = code(D.wa.text, { cm: 2, cmW: 9, x: a.x + 24 + 1.32 * U, y: cy, ink });
-    window.__gL = code(D.portfolio.text, { cm: 2, cmW: 9, x: right - 1.275 * U, y: a.y + a.h - 14 - 1.275 * U });
+    // the other lot's card (qa-s10): name, title, phone and e-mail at the right, the WhatsApp code at the left, 2.6 cm of dark squares (rule 11: minimum 2 cm x 1.3)
+    text(D.sara.name, { right, top: a.y + 30, fontSize: 32, fontWeight: 700 });
+    text(D.sara.title, { right, top: a.y + 82, fontSize: 18, fill: '#4a5160' });
+    text('0100 123 4567', { right, top: a.y + 140, fontSize: 15 });
+    text(D.sara.email, { right, top: a.y + 166, fontSize: 15 });
+    window.__gW = code(D.wa.text, { cm: 2.6, cmW: 9, x: a.x + 24 + 1.32 * U * 1.3, y: cy, ink });
     if (selected) { select(window.__gW); strip(ink || '#000'); floatBar(window.__gW); hint(W('qr.opens.wa', { phone: D.wa.phone })); }
   }, [selected, ink]);
 };
-const noNote = (p) => p.evaluate(() => { const n = document.getElementById('sample-note'); if (n) n.hidden = true; });
+// (Sara's words are the editor's own sample words, so the live editor flags them; the other lot's picture shows the card as ready: so the picture shows today's «ready» chip, no sample note, no red outlines)
+const noNote = (p) => p.evaluate(() => { const n = document.getElementById('sample-note'); if (n) n.hidden = true; const E = QBE.E(); E.st.issueObjs = new Set(); const c = document.getElementById('check-chip'); c.className = 'check-chip ok'; c.innerHTML = `✓ <span>${QBE.W('check.ok')}</span>`; QBE.C().requestRenderAll(); });
 
 const css = (p) => p.addStyleTag({ path: require('path').join(L.M, 'qb.css') });
 const PALETTE = ['#16181d', '#ffffff', '#ff5a36', '#e03131', '#f783ac', '#fcc419', '#e0a526', '#2f9e44', '#1c7ed6', '#22304f', '#7048e8', '#8d6e63'];
