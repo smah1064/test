@@ -830,6 +830,19 @@
   // 72 + 56 + a gap of 16 = 144 px free below it, so the meter is never over the canvas; the room is kept above too, as fit() keeps it equal.)
   const GLOSS_METER_ROOM = 144;
   const pillRoom = () => (st.product.paged ? 0 : MOBILE.matches ? (st.sheet ? 0 : Math.max(glossMeterOnStage() ? GLOSS_METER_ROOM : 0, st.product.embroidery || glossPillOn() ? 108 + (glossNoteOn() ? Math.max(64, ($('gloss-note') ? $('gloss-note').offsetHeight : 0) + 8) : 0) : 56)) : DESK.matches ? 64 : 0);
+  /**
+   * The room above and below the page on a phone with the finishes pill (#340, review of F4), or null. Why: the pill sits under the check
+   * chip (top 60, 44 px high) and its note under it (top 112), so the same room above and below (pillRoom) left the page's top and its
+   * print-area label under the pill row, and on the Finishes layer under the note (found in the F4 review at 360 px; the pictures s1,
+   * f03 and f16 show them clear). Above: down to the pill row's or the note's foot, plus FIN_LABEL_ROOM for the label over the page
+   * and a gap. Below: the meter's room when it shows, else the floating buttons' row (52 px and a gap).
+   */
+  const FIN_LABEL_ROOM = 30;
+  const finRoom = () => {
+    if (!MOBILE.matches || st.sheet || st.product.paged || st.product.embroidery || !glossPillOn()) return null;
+    const note = glossNoteOn() ? Math.max(56, $('gloss-note') ? $('gloss-note').offsetHeight : 0) : 0;
+    return { top: (note ? 112 + note : 104) + FIN_LABEL_ROOM, bottom: glossMeterOnStage() ? GLOSS_METER_ROOM : 64 };
+  };
   function fit() {
     const stage = $('stage');
     // With the phone panel open there is little room: zoom in on the print area instead of the whole product.
@@ -844,17 +857,21 @@
     // (Drawn k times its size round the middle of the picture: the product box is measured where it is drawn.)
     const raw = !focus ? productBox() : null;
     const prod = raw && { x: W / 2 + (raw.x - W / 2) * k, y: H / 2 + (raw.y - H / 2) * k, w: raw.w * k, h: raw.h * k };
-    const room = pillRoom();
+    const fr = !focus ? finRoom() : null; // (#340: the finishes pill on a phone keeps its own room above and below, see finRoom)
+    const room = fr ? fr.top : pillRoom();
+    // (#340 fact 1: with the finish row open on a phone the foot of the design area has nothing floating over it (the buttons and the meter
+    // step aside), so only the top keeps its room: the page box is as tall as the strip leaves it, never the 36 × 51 px of row 18.)
+    const roomB = st.finRowOpen && MOBILE.matches && !focus ? 0 : fr ? fr.bottom : room;
     // (The room beside a docked panel only: the stage's padding makes way for it, stage 7.)
     const scs = getComputedStyle(stage);
     const padL = parseFloat(scs.paddingLeft) || 0;
     const padR = parseFloat(scs.paddingRight) || 0;
     const sw = stage.clientWidth - Math.max(0, padL + padR - 32);
     const base = focus
-      ? Math.min((sw - 16) / (a.w + 48), (stage.clientHeight - 16 - 2 * room) / (a.h + 48 + (zoneOf() ? 40 : 0))) / k
+      ? Math.min((sw - 16) / (a.w + 48), (stage.clientHeight - 16 - room - roomB) / (a.h + 48 + (zoneOf() ? 40 : 0))) / k
       : prod
-        ? Math.min((sw - 24) / prod.w, (stage.clientHeight - 24 - 2 * room) / prod.h, 2.6)
-        : Math.min((sw - 32) / W, (stage.clientHeight - 32 - 2 * room) / H, 1.6);
+        ? Math.min((sw - 24) / prod.w, (stage.clientHeight - 24 - room - roomB) / prod.h, 2.6)
+        : Math.min((sw - 32) / W, (stage.clientHeight - 32 - room - roomB) / H, 1.6);
     const z = Math.max(0.15, base) * st.zoom;
     canvas.setDimensions({ width: Math.round(W * z), height: Math.round(H * z) });
     canvas.setViewportTransform([z * k, 0, 0, z * k, (W * z * (1 - k)) / 2, (H * z * (1 - k)) / 2]);
@@ -863,7 +880,21 @@
       // The product in the middle of the room left between the buttons above and below it.
       const pad = parseFloat(scs.paddingTop) || 0;
       stage.scrollLeft = (prod.x + prod.w / 2) * z - (stage.clientWidth - padL - padR) / 2;
-      stage.scrollTop = (prod.y + prod.h / 2) * z + pad - stage.clientHeight / 2;
+      stage.scrollTop = (prod.y + prod.h / 2) * z + pad - (stage.clientHeight + room - roomB) / 2;
+      if (fr) {
+        // (#340, review of F4: the scroll alone cannot always put the page there: a canvas shorter than the stage is centred whole (not
+        // its page), and a scroll cannot go under 0 to bring the page down. So where the page really is now is measured and the page
+        // is moved inside the canvas by the rest, to the middle of the room between the pill row (and its note) and the meter or the
+        // buttons, never off the canvas.)
+        const ch = Math.round(H * z);
+        const at = canvas.lowerCanvasEl.getBoundingClientRect().top - stage.getBoundingClientRect().top + (prod.y + prod.h / 2) * z;
+        const dy = Math.max(-prod.y * z, Math.min(ch - (prod.y + prod.h) * z, (stage.clientHeight + room - roomB) / 2 - at));
+        if (Math.abs(dy) >= 0.5) {
+          const vt0 = canvas.viewportTransform.slice();
+          vt0[5] += dy;
+          canvas.setViewportTransform(vt0);
+        }
+      }
     }
     requestAnimationFrame(() => {
       if (typeof positionFloatBar === 'function') positionFloatBar();
@@ -3229,6 +3260,9 @@
     if (st.sheet) $('sheet-title').textContent = st.sheet === 'product' ? t('sheet.product') : st.sheet === 'check' ? t('check.title') : $('props-title').textContent;
   }
   function setSheet(mode) {
+    // (#340 F4, part 1: right after the product sheet closes, with finishes on and none used yet, the line «دوس تشطيبات…» is shown once; it goes
+    // when she opens the layer or picks something.)
+    if (st.sheet === 'product' && !mode && typeof glossCfg === 'function') { const G = glossCfg(); st.glossPrintNote = Boolean(G && G.on && glossPillShown() && !st.glossLayer && !glossAny()); }
     st.sheet = mode;
     document.body.classList.toggle('sheet-props', mode === 'props');
     document.body.classList.toggle('sheet-product', mode === 'product');
@@ -3640,6 +3674,7 @@
       bar.hidden = false;
       strip.hidden = true;
       strip.innerHTML = '';
+      syncFinishRowOpen();
       bar.innerHTML = `<button type="button" class="el-done" data-el="crop-cancel">${esc(t('props.cropCancel'))}</button>`
         + ['free', 'square'].map((k) => `<button type="button" class="el-btn${(k === 'square') === Boolean(crop.square) ? ' active' : ''}" data-el="crop-${k}" aria-pressed="${(k === 'square') === Boolean(crop.square)}"><span>${esc(t(k === 'free' ? 'props.cropFree' : 'props.cropSquare'))}</span></button>`).join('')
         + `<button type="button" class="el-done el-apply" data-el="crop-apply">${esc(t('props.cropApply'))}</button>`;
@@ -3648,7 +3683,7 @@
     const on = Boolean(MOBILE.matches && o && !crop && !st.preview && !st.exporting && st.sheet !== 'product' && st.sheet !== 'check');
     document.body.classList.toggle('el-on', on);
     bar.hidden = !on;
-    if (!on) { strip.hidden = true; strip.innerHTML = ''; EL.tool = null; return; }
+    if (!on) { strip.hidden = true; strip.innerHTML = ''; EL.tool = null; syncFinishRowOpen(); return; }
     const items = elItems(o);
     if (!items.includes(EL.tool)) EL.tool = null;
     bar.innerHTML = items.map((k) => (k === 'done'
@@ -3665,6 +3700,7 @@
     if (!EL.tool || st.sheet === 'props') {
       strip.hidden = !gl;
       strip.innerHTML = gl;
+      syncFinishRowOpen();
       return;
     }
     let html = '';
@@ -3693,6 +3729,7 @@
     }
     strip.innerHTML = gl + html;
     strip.hidden = !html && !gl;
+    syncFinishRowOpen();
     fillSwapLists(strip, o);
     const cur = strip.querySelector('.active');
     if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -4948,7 +4985,8 @@
             ? `<i class="l-fixed" role="img" title="${esc(tEd('ed.vecFixed'))}" aria-label="${esc(tEd('ed.vecFixed'))}">${LOCK_ICON}</i>`
             : `<button data-lock class="${locked ? 'on' : ''}" title="${esc(t(locked ? 'layers.unlock' : 'layers.lock'))}" aria-label="${esc(t(locked ? 'layers.unlock' : 'layers.lock'))}">${locked ? LOCK_ICON : UNLOCK_ICON}</button>
             <button data-del title="${esc(t('layers.delete'))}" aria-label="${esc(t('layers.delete'))}">✕</button>`;
-          return `<li data-i="${objs.length - 1 - i}" class="${sel.includes(o) ? 'active' : ''} ${locked ? 'locked' : ''}">
+          // (#340 F4: a finish-only part kept aside under 1,000 is hidden on the page, so its row is not offered either; its place is kept.)
+          return `<li data-i="${objs.length - 1 - i}" class="${sel.includes(o) ? 'active' : ''} ${locked ? 'locked' : ''}"${o.finishOnly && o.finishKept ? ' hidden' : ''}>
             <span class="grip" data-grip title="${esc(t('layers.drag'))}" aria-label="${esc(t('layers.drag'))}">⋮⋮</span>
             ${glossLayerTag(o) ? `<span class="l-name"><span dir="auto" class="lname">${esc(layerName(o))}</span>${glossLayerTag(o)}</span>` : `<span dir="auto" class="lname">${esc(layerName(o))}</span>`}
             ${ctl}
@@ -5067,7 +5105,10 @@
   /** Does the side shown (or the given side id) take a finish now? */
   const glossHere = (id = st.side) => glossSidesNow().includes(id);
   /** Is the pill with Print | Gloss on screen (phones: a side that takes a finish)? Used by pillRoom(). */
-  const glossPillOn = () => Boolean(glossCfg() && !st.product.embroidery && glossHere());
+  // (#340 F4, Management's decision 6 Dec 2026, question 23: under 1,000 copies the pill still shows, with its «تشطيبات» half greyed and
+  // tagged «من ١٬٠٠٠»; it has no layer, no looks and no price then. A paid order being revised keeps only the finishes it has: no pill.)
+  const glossPillShown = () => { const G = glossCfg(); return Boolean(G && !st.product.embroidery && !st.revise && G.sides.includes(st.side)); };
+  const glossPillOn = () => glossPillShown();
   /** The words for a side inside a sentence ("the front", «الوش الأمامي»). */
   const glossSideWord = (id = st.side) => t('gloss.side.' + id);
 
@@ -5108,9 +5149,9 @@
    */
   function glossNoteText() {
     const G = glossCfg();
-    if (!G || !glossHere()) return ['', ''];
-    if (st.glossLayer) return glossAny() ? ['', ''] : [t('gloss.empty'), t('gloss.follows')];
-    return st.glossPrintNote ? [t('gloss.printNote', { side: glossSideWord() }), ''] : ['', ''];
+    if (!G || !glossPillShown() || !G.on || st.finRowOpen) return ['', '']; // (#340 fact 1: with the finish row open the room goes to the design)
+    if (st.glossLayer) return glossAny() ? ['', ''] : [t('finish.empty'), ''];
+    return st.glossPrintNote && !glossAny() ? [t('finish.printNote'), ''] : ['', ''];
   }
   /** Is the line under the pill shown? (phone, no sheet open.) Used by pillRoom(). */
   const glossNoteOn = () => Boolean(MOBILE.matches && !st.sheet && glossNoteText().some(Boolean));
@@ -5149,25 +5190,395 @@
     // and the layer come or go, so the options are drawn again once.)
     const onNow = Boolean(G && G.on);
     if (onNow !== glossOnWas) { glossOnWas = onNow; renderOptions(); renderLayers(); renderProps(); }
-    if (!G) { if ($('gloss-note') && !$('gloss-note').hidden) renderGlossNote(); return; }
+    if (!G) { if ($('gloss-note') && !$('gloss-note').hidden) renderGlossNote(); renderFinishChip(); renderFinishRow(); return; }
     renderGlossNote();
-    if (st.glossLayer && glossHere() && !$('method-field').hidden) $('method-note').textContent = `${glossAny() ? t('gloss.layerNote') : t('gloss.empty')} ${t('gloss.follows')}`;
+    if (st.glossLayer && glossHere() && !$('method-field').hidden) $('method-note').textContent = finLayerNote();
+    renderFinishChip();
+    renderFinishRow();
   }
+  /** The computer's text under the switch on the Finishes layer: what to do (nothing used yet / something used) and that a finish follows its part. */
+  const finLayerNote = () => `${glossAny() ? t('finish.layerNote') : t('finish.empty')} ${t('finish.follows')}`;
+  /** The tag on the greyed half: «من ١٬٠٠٠» (finish.from). */
+  const finFromText = () => t('finish.from', { n: POD.num((glossCfg() || { fin: { min: 1000 } }).fin.min) });
   /**
-   * The Print | Finishes halves: chips in #method-field (computer) and the pill (phone), no price on a half. On a computer the panel
-   * heading is "Front gloss" and, under the switch, the layer's note (g07): empty -> "Nothing shines yet…" + "follows";
-   * something finished -> "Tap any word…" + "follows". Called from renderOptions() when the side takes a finish.
+   * The Print | Finishes halves (#340 F4, part 1): chips in #method-field (computer) and the pill (phone). Under the minimum the
+   * «تشطيبات» half is greyed (aria-disabled, still focusable) with the tag «من ١٬٠٠٠»; a tap on it asks (askFinishMin). No price on a half.
+   * Called from renderOptions() when the side takes a finish.
    */
   function renderGlossSwitch() {
-    const now = st.glossLayer ? 'gloss' : 'print';
-    const half = (m) => `${esc(t(m === 'gloss' ? 'gloss.layer' : 'emb.print'))}`;
+    const G = glossCfg();
+    const now = st.glossLayer && G.on ? 'gloss' : 'print';
     const names = ['print', 'gloss'];
-    $('method-field').querySelector('label').textContent = t('gloss.layerName', { side: POD.lang === 'ar' ? glossSideWord() : tr(sideDef().name) });
-    $('method-chips').innerHTML = names.map((m) => `<button class="chip ${m === now ? 'active' : ''}" data-method="${m}" aria-pressed="${m === now}">${half(m)}</button>`).join('');
-    $('method-pill').innerHTML = names.map((m) => `<button type="button" class="side-tab ${m === now ? 'active' : ''}" data-method="${m}" aria-pressed="${m === now}">${half(m)}</button>`).join('');
-    $('method-note').textContent = st.glossLayer ? `${glossAny() ? t('gloss.layerNote') : t('gloss.empty')} ${t('gloss.follows')}` : '';
-    $('method-note').hidden = !st.glossLayer;
+    const grey = (m) => m === 'gloss' && !G.on;
+    const half = (m) => `${esc(t(m === 'gloss' ? 'finish.layer' : 'emb.print'))}${grey(m) ? ` <span class="finish-from">${esc(finFromText())}</span>` : ''}`;
+    const aria = (m) => (grey(m) ? ' aria-disabled="true"' : '');
+    const lab = t('finish.layerName', { side: finSideWord() });
+    $('method-field').querySelector('label').textContent = lab.charAt(0).toUpperCase() + lab.slice(1); // (English: «Sheet finishes»; Arabic has no capitals)
+    $('method-chips').innerHTML = names.map((m) => `<button type="button" class="chip ${m === now ? 'active' : ''}${grey(m) ? ' finish-grey' : ''}" data-method="${m}" aria-pressed="${m === now}"${aria(m)}>${half(m)}</button>`).join('');
+    $('method-pill').innerHTML = names.map((m) => `<button type="button" class="side-tab ${m === now ? 'active' : ''}${grey(m) ? ' finish-grey' : ''}" data-method="${m}" aria-pressed="${m === now}"${aria(m)}>${half(m)}</button>`).join('');
+    $('method-note').textContent = st.glossLayer && G.on ? finLayerNote() : '';
+    $('method-note').hidden = !(st.glossLayer && G.on);
+    renderFinishChip();
   }
+  /** «تشطيبات الورقة» / «تشطيبات وش الفولدر»: the layer's name for the panel's heading (the letterhead is a sheet, the folder has its front). */
+  function finSideWord() {
+    const id = st.product.id === 'letterhead' ? 'sheet' : st.side;
+    const k = 'finish.side.' + id;
+    const v = t(k);
+    return v !== k ? v : tr(sideDef().name);
+  }
+
+  // ==========================================================================================================================
+  // F4 (#340): the chip, the product sheet's «التشطيبات» row, the minimum (under 1,000), the lowering gate and the kept parts.
+  // Management's approval (6 Dec 2026, "Yes and do recommended for all"; questions 23 and 24): under 1,000 the finishes show greyed with
+  // their reason and a way to 1,000; lowering under 1,000 with finishes placed asks first; the parts are kept (never lost) while
+  // the order has none, and come back only when she says so.
+  // ==========================================================================================================================
+
+  /** The finishes' minimum copies of the product on screen (1,000). */
+  const finMin = () => ((glossCfg() || {}).fin || {}).min || 1000;
+  /** The unit word's family for the product's texts: «ورقة» (letterheads) or «فولدر» (folders). */
+  const finUnitKey = () => (st.product.id === 'folders' ? 'folders' : 'sheets');
+  /** "500 sheets" / «٥٠٠ ورقة»: the product's own pack label with the number written in the page's digits (the packs' labels use Latin ones). */
+  function finHave(n) {
+    const z = (st.product.sizes || []).find((x) => counted(x) && x.copies === n);
+    if (!z) return POD.plural(packWordHere(), n);
+    return tr(z.label).replace(/[\d,٬.]+/, POD.num(n));
+  }
+  /** The pack that is exactly the minimum, in the chosen colour (the pack she is sent to when she goes to 1,000), or null. */
+  const finMinPack = () => (st.product.sizes || []).find((z) => counted(z) && z.copies === finMin() && sizeOk(st.product, st.colorId, z)) || null;
+  /** The passes with a part on any side, whether the copies reach the minimum or not: Map pass -> parts. */
+  function finPassesRaw() {
+    const G = glossCfg();
+    const out = new Map();
+    if (!G) return out;
+    G.sides.forEach((sid) => finPassesOn(sid).forEach((n, pass) => out.set(pass, (out.get(pass) || 0) + n)));
+    return out;
+  }
+  /** Every top-level part of the item's sides (the canvas for the side shown, the kept designs of the others). */
+  function finEach(fn) {
+    canvas.getObjects().forEach((o) => { if (o.name !== '__cropper') fn(o); });
+    for (const [sid, list] of Object.entries(st.designs)) if (sid !== st.side && Array.isArray(list)) list.forEach((o) => { if (o) fn(o); });
+  }
+  /** How many parts have a finish now (finish-only shapes included). */
+  function finPlaced() {
+    let n = 0;
+    finEach((o) => { if ((o.finish || o.finishOnly) && o.visible !== false && !o.finishKept) n++; });
+    return n;
+  }
+  /** The finishes kept from an earlier, bigger order: Map pass -> parts. */
+  function finKeptMap() {
+    const out = new Map();
+    finEach((o) => { if (o.finishKept) out.set(o.finishKept, (out.get(o.finishKept) || 0) + 1); });
+    return out;
+  }
+  /** What a set of passes adds at the given copies (the same rule as finishTotal; null when a price is missing). */
+  function finPassesPrice(passes, copies) {
+    const G = glossCfg();
+    if (!G) return 0;
+    const lines = [...passes].map((pass) => POD_GLOSS.passPrice(G.fin.prices, st.product.sizes, pass, copies, G.fin.min));
+    return lines.some((v) => v == null) ? null : Math.round(lines.reduce((a, v) => a + v, 0) * 100) / 100;
+  }
+  /**
+   * Every part's `finish` moves to `finishKept` (saved: EXTRA_PROPS lists it), finish-only parts are hidden (places kept, never in the
+   * print file: withArtworkOnly hides them anyway and glossStrip drops them where there are no finishes). Takes an optional list of
+   * parts (the undo of «رجّعها» keeps aside exactly the parts it brought back); returns the parts moved.
+   */
+  function finKeepAll(only) {
+    const moved = [];
+    finEach((o) => {
+      if (!o.finish || (only && !only.includes(o))) return;
+      o.finishKept = o.finish;
+      delete o.finish;
+      if (o.finishOnly) o.visible = false;
+      o.dirty = true;
+      moved.push(o);
+    });
+    return moved;
+  }
+  /**
+   * The reverse: the kept finishes are placed again, finish-only parts shown again. Takes an optional list of parts (the undo of
+   * "go on without finishes" brings back exactly the parts it kept aside, not ones kept from an earlier order); returns the parts moved.
+   * (Review of F4: with no list, every kept part came back, so an undo could also bring back parts she had left aside before.)
+   */
+  function finBringBack(only) {
+    const moved = [];
+    finEach((o) => {
+      if (!o.finishKept || (only && !only.includes(o))) return;
+      o.finish = o.finishKept;
+      delete o.finishKept;
+      if (o.finishOnly) o.visible = true;
+      o.dirty = true;
+      moved.push(o);
+    });
+    return moved;
+  }
+  /**
+   * The kept finishes are thrown away: the finish-only parts are deleted, the printed ones just lose the memory. Returns
+   * { n, undo } where undo() puts back exactly what was thrown away (the deleted parts at their places in the stack, the memory on
+   * the others). (Review of F4: the toast's undo was the history's step back, which undoes whatever was done last, and the history
+   * starts again after a pack change; this undo does not depend on it.)
+   */
+  function finDropKept() {
+    let n = 0;
+    const gone = [];
+    const cleared = [];
+    st.silent = true;
+    try {
+      canvas.getObjects().slice().forEach((o, i) => {
+        if (!o.finishKept) return;
+        n++;
+        if (o.finishOnly) { if (canvas.getActiveObjects().includes(o)) canvas.discardActiveObject(); gone.push({ o, i }); canvas.remove(o); } else { cleared.push({ o, pass: o.finishKept }); delete o.finishKept; o.dirty = true; }
+      });
+    } finally { st.silent = false; }
+    const others = {};
+    for (const sid of Object.keys(st.designs)) {
+      if (sid === st.side || !Array.isArray(st.designs[sid])) continue;
+      if (!st.designs[sid].some((o) => o && o.finishKept)) continue;
+      others[sid] = st.designs[sid];
+      st.designs[sid] = st.designs[sid].filter((o) => { if (o && o.finishKept) { n++; return !o.finishOnly; } return true; }).map((o) => { if (o && o.finishKept) { const { finishKept, ...rest } = o; return rest; } return o; });
+    }
+    const undo = () => {
+      st.silent = true;
+      try {
+        gone.forEach(({ o, i }) => canvas.insertAt(o, Math.min(i, canvas.getObjects().length), false)); // (in the order they were in, so each lands at its old place)
+      } finally { st.silent = false; }
+      cleared.forEach(({ o, pass }) => { if (canvas.getObjects().includes(o)) { o.finishKept = pass; o.dirty = true; } });
+      Object.assign(st.designs, others);
+    };
+    return { n, undo };
+  }
+
+  // ---- The quantity, saved and given back (the undo of the toasts below puts ALL her lines back as they were) ----
+  const finQtySnap = () => ({ qty: JSON.parse(JSON.stringify(qtyGrid())), sizeId: st.sizeId, sizePicked: st.sizePicked });
+  async function finRestoreQty(snap) {
+    if (!snap) return;
+    if (st.sizeId !== snap.sizeId) await changeSize(snap.sizeId);
+    st.qty = JSON.parse(JSON.stringify(snap.qty));
+    st.sizePicked = snap.sizePicked;
+    renderOptions();
+    refreshChrome();
+    renderQty({ force: true });
+  }
+  /**
+   * Undo for the toasts that moved the finishes: the inverse of the move (`inverse` runs it), the design saved as one more step, then (when
+   * given) the quantity as it was. Not the history's step back: a size change in between can restart the history, and the undo must
+   * always work.
+   */
+  const finUndoStep = (inverse, restoreQty) => serial(async () => {
+    if (restoreQty) await finRestoreQty(restoreQty);
+    inverse();
+    commit();
+    renderOptions();
+    renderLayers();
+    renderProps();
+    refreshChrome();
+    renderQty({ force: true });
+  });
+
+  /**
+   * The gate for every change of the item's copies (#340 part 3, point 3; Management's question 24): resolves true when the change may go
+   * on. Going from the minimum or more to under it with finishes placed asks first (finish.less.*): «Keep {n}» (no) changes nothing,
+   * «Go on without finishes» (yes) keeps every part's finish aside (finishKept), hides the finish-only parts, and says so with an
+   * undo that puts everything back, copies included. `from` is the copies before the change (a typed
+   * box is already changed live, so the caller says what it was). Called from the size chips, the steppers and the line edits; the
+   * pack switch (packSwitch / cheapestPacks) keeps the item's copies exactly, so it never lowers them and needs no ask.
+   */
+  /** Would going to `next` copies (from `from`) ask? A plain check so a change that needs no question stays as immediate as it always was. */
+  const finNeedsAsk = (next, from = finCopies()) => Boolean(glossCfg()) && !st.revise && from >= finMin() && next < finMin() && finPlaced() > 0;
+  async function beforeCopiesChange(next, { from = finCopies(), snap = null } = {}) {
+    const min = finMin();
+    if (!finNeedsAsk(next, from)) return true;
+    const only = [];
+    finEach((o) => { if (o.finishOnly && o.finish && o.visible !== false) only.push(o); });
+    const unit = finUnitKey();
+    const n = POD.num(min);
+    const body = [t('finish.less.body.' + unit, { n, have: finHave(next) }), only.length ? plural('finish.less.only', only.length) : ''].filter(Boolean).join(' ');
+    const yes = await POD.ask({ title: t('finish.less.title', { n }), text: body, yes: t('finish.less.yes'), no: t('finish.less.no.' + unit, { n }) });
+    if (!yes) return false;
+    const kept = finKeepAll();
+    if (st.glossLayer) setGlossLayer(false);
+    commit();
+    renderLayers();
+    renderProps();
+    toast(t('finish.less.done', { n }), undefined, { label: t('cp.undo'), run: finUndoStep(() => finBringBack(kept), snap) });
+    return true;
+  }
+
+  /** The gate for a change made by a tap (the steppers, a size chip): `next` is the copies after it; its undo is the quantity as it is now. */
+  function finGate(next) {
+    return beforeCopiesChange(next, { from: finCopies(), snap: finQtySnap() });
+  }
+  /** What a tap on a size chip makes the copies: a single line follows the chip (qtyFollow), several lines stay as they are. */
+  function finCopiesAfterPick(sizeId) {
+    const z = sizeById(sizeId);
+    const lines = qtyLines();
+    if (z && counted(z) && lines.length === 1 && lines[0].color === st.colorId && lines[0].size === st.sizeId) return lines[0].qty * z.copies;
+    return finCopies();
+  }
+
+  // ---- Going to the minimum (the row's full-width button and the pill's dialog) ----
+  /** The item's total once it is ONE pack of the minimum: the pack's price and what the placed finishes add at that count. */
+  function finMinTotal() {
+    const pack = finMinPack();
+    if (!pack) return 0;
+    const base = cappedTotal([{ color: st.colorId, size: pack.id, qty: 1 }]);
+    const add = finPassesPrice(finPassesRaw().keys(), pack.copies);
+    return base + (add || 0);
+  }
+  /**
+   * Makes the quantity ONE pack of the minimum (her other quantity lines are replaced) and says so, with an Undo that puts every
+   * line back as it was. Acts at once (Management: the full-width button "acts at once").
+   */
+  async function finGoMin() {
+    const pack = finMinPack();
+    const G = glossCfg();
+    if (!pack || !G || G.on) return false;
+    const snap = finQtySnap();
+    if (pack.id !== st.sizeId) await changeSize(pack.id);
+    st.sizePicked = true;
+    st.qty = { [st.colorId]: { [pack.id]: 1 } };
+    renderOptions();
+    refreshChrome();
+    renderQty({ force: true });
+    toast(t('finish.minDone.' + finUnitKey(), { n: POD.num(finMin()) }), undefined, { label: t('cp.undo'), run: serial(() => finRestoreQty(snap)) });
+    return true;
+  }
+  /** The pill's greyed half: asks (POD.ask) and, on yes, goes to the minimum. Nothing changes by itself (Escape, Back, tap outside = «مش دلوقتي»). */
+  async function askFinishMin() {
+    const G = glossCfg();
+    if (!G || G.on || !finMinPack()) return false;
+    const unit = finUnitKey();
+    const n = POD.num(finMin());
+    const yes = await POD.ask({ title: t('finish.minAsk.title.' + unit, { n }), text: t('finish.minWhy.' + unit, { n }), yes: t('finish.minGo.' + unit, { n, price: money(finMinTotal()) }), no: t('finish.minAsk.no') });
+    return yes ? finGoMin() : false;
+  }
+
+  // ---- The chip at the far end of the pill's row: «٤ تشطيبات، +٣٬٤٠٠ ج.م.» ----
+  /** The chip shows on a phone while finishes are used (either layer): the count and what they add; the count only when the whole text does not fit one line. */
+  function renderFinishChip() {
+    const el = $('finish-chip');
+    if (!el) return;
+    const G = glossCfg();
+    const fin = G && G.on ? finishTotal() : null;
+    const n = fin ? fin.lines.length : 0;
+    const show = Boolean(fin && n > 0 && fin.total != null && MOBILE.matches && glossPillShown() && !$('method-pill').hidden);
+    el.hidden = !show;
+    if (!show) { el.textContent = ''; return; }
+    const count = plural('finish.count', n);
+    el.textContent = t('finish.chip', { count, price: money(fin.total) });
+    el.dataset.full = '1';
+    // The room beside the pill: the whole text when it fits on one line, else the count alone (Part 1's biggest case).
+    const bar = el.parentElement.getBoundingClientRect();
+    const pill = $('method-pill').getBoundingClientRect();
+    const rtl = document.documentElement.dir === 'rtl';
+    const room = (rtl ? pill.left - bar.left : bar.right - pill.right) - 24;
+    if (el.offsetWidth > room) { el.textContent = count; el.dataset.full = '0'; }
+  }
+
+  // ---- The product sheet's row ----
+  const FIN_KINDS = ['spotuv', 'raisedgloss', 'raisedfoil', 'hotfoil'];
+  const finIsFoil = (kind) => kind === 'raisedfoil' || kind === 'hotfoil';
+  /** What each of the four kinds shows in the row: its price (one per kind; a foil's is per colour), and what is in the design. */
+  function finRowKinds() {
+    const G = glossCfg();
+    const copies = finCopies();
+    const used = finPassesRaw();
+    const priceNow = (pass) => (G.on ? POD_GLOSS.passPrice(G.fin.prices, st.product.sizes, pass, copies, G.fin.min) : null);
+    const out = [];
+    for (const kind of FIN_KINDS) {
+      const passes = G.fin.passes.filter((p) => POD_GLOSS.passKind(p) === kind);
+      if (!passes.length) continue;
+      const mine = passes.filter((p) => used.has(p));
+      const parts = mine.reduce((a, p) => a + used.get(p), 0);
+      const adds = G.on && mine.length ? finPassesPrice(mine, copies) : null;
+      out.push({ kind, pass: mine[0] || passes[0], passes: mine, price: priceNow(passes[0]), parts, adds, foil: finIsFoil(kind) });
+    }
+    return out;
+  }
+  /** «في تصميمك: جزئين» (a foil: its colours too). */
+  function finInDesign(k) {
+    const colours = k.foil ? k.passes.map((p) => t('foil.' + POD_GLOSS.passColour(p))).join(POD.lang === 'ar' ? '، ' : ', ') : '';
+    const what = `${plural('finish.parts', k.parts)}${colours ? ` (${colours})` : ''}`;
+    return t('finish.inDesign', { what });
+  }
+  /** The row's HTML, or '' (no row: switch off, another product, a book, a name list). */
+  function finRowHtml() {
+    const G = glossCfg();
+    if (!G || st.product.embroidery || !window.POD_FINISH_MARK || (st.product.merge && st.mergeList)) return '';
+    const kinds = finRowKinds();
+    const used = kinds.filter((k) => k.passes.length);
+    const lang = POD.lang;
+    const unit = finUnitKey();
+    const n = POD.num(G.fin.min);
+    // A paid order being revised: only the finishes the order has, no prices, and why they can't be added or removed.
+    if (st.revise) {
+      if (!used.length) return '';
+      return `<div class="finish-row" data-finish-row="paid"><h3 class="finish-row-h">${esc(t('finish.words'))}</h3><ul class="finish-info">${used.map((k) => `<li class="finish-line used">${POD_FINISH_MARK.html(k.pass, lang)}<span class="finish-name"><b>${esc(t('finish.' + k.kind))}</b><small>${esc(finInDesign(k))}</small></span></li>`).join('')}</ul><p class="muted small finish-help">${esc(t('finish.paid'))}</p></div>`;
+    }
+    const kept = finKeptMap();
+    const keptCount = kept.size;
+    let keep = '';
+    if (keptCount) {
+      keep = `<p class="finish-kept" data-finish-kept>${esc(t('finish.kept', { count: plural('finish.count', keptCount) }))}</p>`;
+      if (G.on) {
+        const back = finPassesPrice(kept.keys(), finCopies());
+        keep += `<div class="finish-kept-btns"><button type="button" class="btn btn-primary" data-finish-back>${esc(t('finish.kept.back', { price: money(back == null ? 0 : back) }))}</button><button type="button" class="btn" data-finish-drop>${esc(t('finish.kept.drop'))}</button></div>`;
+      }
+    }
+    const rows = kinds.map((k) => {
+      const mark = POD_FINISH_MARK.html(k.pass, lang);
+      const sub = k.passes.length ? finInDesign(k) : t(`finish.${k.kind}.sub`);
+      let end = '';
+      if (!G.on) end = `<span class="finish-tag">${esc(finFromText())}</span>`; // (never struck through)
+      else if (k.passes.length && k.adds != null) end = `<b class="finish-price">+${esc(money(k.adds))}</b>`;
+      else if (k.price == null) end = `<span class="finish-noprice">${esc(t('finish.noPrice'))}</span>`;
+      else end = `<b class="finish-price">${esc(k.foil ? t('finish.perColour', { price: money(k.price) }) : `+${money(k.price)}`)}</b>`;
+      return `<li class="finish-line${k.passes.length ? ' used' : ''}" data-finish-kind="${k.kind}">${mark}<span class="finish-name"><b>${esc(t('finish.' + k.kind))}</b><small>${esc(sub)}</small></span>${end}</li>`;
+    }).join('');
+    const total = finishTotal();
+    const sum = G.on && total.lines.length && total.total != null ? `<p class="finish-sum" data-finish-sum><b>${esc(t('finish.sum', { count: plural('finish.count', total.lines.length), price: money(total.total) }))}</b></p>` : '';
+    const min = !G.on && finMinPack()
+      ? `<p class="finish-why">${esc(t('finish.minWhy.' + unit, { n }))}</p><button type="button" class="btn btn-block finish-min" data-finish-min>${esc(t('finish.minGo.' + unit, { n, price: money(finMinTotal()) }))}</button>`
+      : '';
+    const go = G.on ? `<button type="button" class="btn finish-go" data-finish-go>${esc(t('finish.go'))}</button>` : '';
+    return `<div class="finish-row" data-finish-row="${G.on ? 'on' : 'min'}"><h3 class="finish-row-h">${esc(t('finish.words'))}</h3>${keep}${min}${go}<ul class="finish-info">${rows}</ul>${sum}<p class="muted small finish-help">${esc(t('finish.rowHelp'))}</p><p class="muted small finish-help">${esc(t('gloss.days'))}</p></div>`;
+  }
+  /** Draws the row (a container of its own after the quantity box, so typing in a quantity box never loses it). */
+  function renderFinishRow() {
+    const box = $('finish-row-box');
+    if (!box) return;
+    const html = finRowHtml();
+    box.hidden = !html;
+    if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }
+  }
+  if ($('finish-row-box')) {
+    $('finish-row-box').addEventListener('click', serial(async (e) => {
+      if (e.target.closest('[data-finish-go]')) {
+        // Closes the sheet (a phone) and opens the Finishes layer.
+        if (st.sheet) setSheet(null);
+        setGlossLayer(true);
+      } else if (e.target.closest('[data-finish-min]')) {
+        await finGoMin();
+      } else if (e.target.closest('[data-finish-back]')) {
+        const back = finBringBack();
+        if (!back.length) return;
+        commit();
+        renderLayers();
+        renderProps();
+        toast(t('finish.kept.backDone'), undefined, { label: t('cp.undo'), run: finUndoStep(() => finKeepAll(back), null) });
+      } else if (e.target.closest('[data-finish-drop]')) {
+        const drop = finDropKept();
+        if (!drop.n) return;
+        commit();
+        renderLayers();
+        renderProps();
+        toast(t('finish.kept.dropDone'), undefined, { label: t('cp.undo'), run: finUndoStep(drop.undo, null) });
+      }
+    }));
+  }
+  MOBILE.addEventListener('change', () => { renderFinishChip(); });
+
 
   // ---------- The Gloss layer ----------
   /**
@@ -5221,6 +5632,27 @@
     renderElBar();
     refreshChrome();
     canvas.requestRenderAll();
+    syncFinishRowOpen();
+  }
+  /** The same function under its #340 name: the Finishes layer (the old name stays on window.__editor so older tests keep running). */
+  const setFinishLayer = (on) => setGlossLayer(on);
+  canvas.on('selection:created', () => { if (st.glossPrintNote) { st.glossPrintNote = false; renderGlossNote(); } }); // (the line under the pill has been read once she picks something)
+  /**
+   * #340 fact 1 (qa-final row 18; Management's picture f04): on a phone while the finish row is open in the strip, the editor carries the class
+   * `finish-row-open` (on <body>) and `st.finRowOpen`: the undo, redo, more-products and live-preview buttons and the meter step aside
+   * (css) so the design area keeps its height (fit() gives it back the room of the bottom), and the line under the pill goes. They come
+   * back when the row closes. The row is the strip's tick row today (F5's cards take its place and keep this: any element with
+   * `data-finish-row` in the strip counts).
+   */
+  function syncFinishRowOpen() {
+    const strip = $('el-strip');
+    const open = Boolean(MOBILE.matches && st.glossLayer && strip && !strip.hidden && strip.querySelector('.gl-tick, [data-finish-row]'));
+    if (open === Boolean(st.finRowOpen)) return;
+    st.finRowOpen = open;
+    document.body.classList.toggle('finish-row-open', open);
+    renderGlossNote();
+    renderGlossMeter();
+    requestAnimationFrame(() => fit());
   }
 
   /**
@@ -5559,8 +5991,15 @@
   /** The layers panel's second line under the name of a glossed element («لمعة») or a gloss-only shape («شكل لمعة بس»), or ''. */
   function glossLayerTag(o) {
     if (!glossCfg() || !glossHere()) return '';
-    if (o.finishOnly) return `<span class="gloss-ltag">${esc(t('gloss.only'))}</span>`;
-    return o.finish && glossKindOf(o) !== 'photo' ? `<span class="gloss-ltag">${esc(t('gloss.ltag'))}</span>` : '';
+    // (#340 F4: a finish-only part is tagged «تشطيب بس»; a printed part with a finish names it, in its short word.)
+    if (o.finishOnly) return `<span class="gloss-ltag">${esc(t('finish.only.short'))}</span>`;
+    if (!o.finish || glossKindOf(o) === 'photo') return '';
+    // (#340, names.md: "never a bare «لمعة» or «فويل» for one of them where both can appear", and a short form only where a full name
+    // cannot fit, such as a tag: a printed part with a finish shows that finish's mark and short name, «بصمة فويل ذهبي». Review of F4:
+    // it still read «لمعة» on a foil.)
+    const FM = window.POD_FINISH_MARK;
+    if (!FM || !FM.parse(o.finish)) return `<span class="gloss-ltag">${esc(t('gloss.ltag'))}</span>`;
+    return `<span class="gloss-ltag finish-ltag">${FM.html(o.finish, POD.lang).replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true"')}${esc(FM.name(o.finish, POD.lang, { short: true }))}</span>`; // (the mark is a picture beside its own name here: hidden from screen readers so the name is read once)
   }
 
   // ==========================================================================================================================
@@ -5753,6 +6192,7 @@
       hits.forEach((r) => ctx.strokeRect(R.trim.x + r.x * k, R.trim.y + r.y * k, r.w * k, r.h * k));
       ctx.setLineDash([]);
     }
+    st.edgeTagBox = null;
     if (st.glossLayer) {
       if (Z.fold) glossLabel(ctx, t('gloss.zone.fold'), Z.fold.x + Z.fold.w / 2, Z.fold.y + Z.fold.h / 2, px, true, 1);
       const age = Date.now() - (st.glossLabelAt || 0);
@@ -5762,7 +6202,22 @@
         const alpha = calm ? (age < GLOSS_LABEL.showMs ? 1 : 0) : age < GLOSS_LABEL.showMs ? 1 : 1 - (age - GLOSS_LABEL.showMs) / GLOSS_LABEL.fadeMs;
         if (alpha > 0) {
           const top = Z.edge[0];
-          glossLabel(ctx, t('gloss.zone.edge'), R.trim.x + R.trim.w / 2, top.y + top.h / 2, px, false, alpha);
+          // (#340 fact 2, row 7 and question 35: the tag starts at the trim line (it was centred astride it, 10 px up into the size label above
+          // the page); on a folder it keeps to the middle of the left panel, never on the spine band; and it steps down off the DPI badge and
+          // the size label if they would meet it. Its box is kept for the tests: st.edgeTagBox.)
+          const text = t('gloss.zone.edge');
+          ctx.save();
+          ctx.font = `700 ${12 * px}px Cairo, system-ui, sans-serif`;
+          const tw = ctx.measureText(text).width + 20 * px;
+          ctx.restore();
+          const th = 20 * px;
+          let cx = R.trim.x + R.trim.w / 2;
+          if (Z.fold) cx = R.trim.x + (Z.fold.x - R.trim.x) / 2;
+          let cy = top.y + th / 2 + px; // (its top edge on the trim line: over the band, never above the page where the size label is)
+          const hit = (b) => b && cx - tw / 2 < b.x + b.w + 2 * px && cx + tw / 2 > b.x - 2 * px && cy - th / 2 < b.y + b.h + 2 * px && cy + th / 2 > b.y - 2 * px;
+          for (let k = 0; k < 4 && (hit(st.areaLabelBox) || hit(st.dpiBadgeBox)); k++) cy += th + 4 * px;
+          st.edgeTagBox = { x: cx - tw / 2, y: cy - th / 2, w: tw, h: th };
+          glossLabel(ctx, text, cx, cy, px, false, alpha);
           clearTimeout(glossLabelTimer);
           glossLabelTimer = setTimeout(() => canvas.requestRenderAll(), alpha < 1 ? 40 : GLOSS_LABEL.showMs - age + 10); // (the next frame of the fade, or the moment it starts)
         }
@@ -5872,7 +6327,7 @@
    */
   const glossMeterOn = () => Boolean(glossCfg() && glossHere() && !st.preview && (st.glossLayer || glossAny()));
   /** Does the meter sit on the stage of a phone now (so the design area keeps its room)? Used by pillRoom(). */
-  const glossMeterOnStage = () => Boolean(MOBILE.matches && !st.sheet && glossMeterOn());
+  const glossMeterOnStage = () => Boolean(MOBILE.matches && !st.sheet && !st.finRowOpen && glossMeterOn()); // (#340 fact 1: away while the finish row is open)
   /**
    * Draws the meter (#306 point 7) from st.glossPct (set by the last check): the sentence "Gloss covers 21% of the front", a tag
    * (Good / A lot of gloss / Too much gloss; none at 0), a 10 px bar filled from the start edge with ticks at 30 and 50, and on
@@ -5886,7 +6341,7 @@
     if (!m) return;
     const on = glossMeterOn();
     glossPlaceMeter();
-    m.hidden = !on;
+    m.hidden = !on || Boolean(MOBILE.matches && st.finRowOpen); // (#340 fact 1: away while the finish row is open)
     if (on) {
       const S = POD_GLOSS.SETTINGS;
       const pct = busy || st.glossPct == null ? null : st.glossPct;
@@ -6108,7 +6563,7 @@
     // Print or embroidery (garments, caps, totes, aprons).
     // (Raised gloss, #306: the same pill and chips carry Print | Gloss on a side that takes gloss. No product has both embroidery
     // and gloss, so the embroidery branch below is untouched.)
-    const glossSwitch = Boolean(G && !p.embroidery && glossHere());
+    const glossSwitch = Boolean(G && !p.embroidery && glossPillShown()); // (#340 F4: under the minimum the pill shows too, greyed)
     $('method-field').hidden = !p.embroidery && !glossSwitch;
     $('method-pill').hidden = (!p.embroidery && !glossSwitch) || !MOBILE.matches;
     if (glossSwitch) renderGlossSwitch();
@@ -6134,6 +6589,12 @@
       $('pat-tiles').innerHTML = p.pattern.tiles.map((cm) => `<button class="chip ${cm === st.pattern.tileCm ? 'active' : ''}" data-tile="${cm}">${esc(POD.num(cm))} ${esc(t('pat.cm'))}</button>`).join('');
     }
     renderGlossNote(); // (#306/#340: the line under the pill; hidden without finishes)
+    // (#340 F4, the packs' fault: a product sold in packs has no «المقاس» / "Size" to pick: the label over the packs is the quantity word.)
+    const sl = $('sizes-label');
+    // («الكمية» / "Quantity", not the quantity box's own «العدد» / "How many?" right under it: two labels in a row read the same. Review of F4.)
+    if (sl) { const key = packs() ? 'panel.packs' : 'panel.size'; sl.dataset.i18n = key; sl.textContent = t(key); }
+    renderFinishChip();
+    renderFinishRow();
   }
   $('prod-options').addEventListener('click', (e) => {
     const b = e.target.closest('[data-opt]');
@@ -6149,12 +6610,16 @@
     const same = b && $('method-chips').querySelector(`[data-method="${b.dataset.method}"]`);
     if (same) same.click();
   });
-  MOBILE.addEventListener('change', () => { if ($('method-pill')) $('method-pill').hidden = !(st.product.embroidery || (glossCfg() && glossHere())) || !MOBILE.matches; });
+  MOBILE.addEventListener('change', () => { if ($('method-pill')) $('method-pill').hidden = !(st.product.embroidery || glossPillShown()) || !MOBILE.matches; });
   $('method-chips').addEventListener('click', serial(async (e) => {
     const b = e.target.closest('[data-method]');
     // Raised gloss (#306 point 3): Print | Gloss is a view of the same side, nothing moves or is deleted; each half only changes
     // which layer the taps work on.
-    if (b && !st.product.embroidery && glossCfg() && (b.dataset.method === 'print' || b.dataset.method === 'gloss')) return setGlossLayer(b.dataset.method === 'gloss');
+    if (b && !st.product.embroidery && glossCfg() && (b.dataset.method === 'print' || b.dataset.method === 'gloss')) {
+      // (#340 F4, question 23: under the minimum the Finishes half is greyed but still answers: it asks, and changes nothing by itself.)
+      if (b.dataset.method === 'gloss' && !glossCfg().on) return askFinishMin();
+      return setGlossLayer(b.dataset.method === 'gloss');
+    }
     if (!b || !st.product.embroidery) return;
     // Print / Embroidery: edit the front's print or its embroidery. Nothing is moved or deleted:
     // each layer keeps its own design, and the other one stays on the shirt.
@@ -6495,13 +6960,15 @@
     if (record) commit();
     else st.designs[st.side] = JSON.parse(snapshot()).o;
   }
-  $('sizes').addEventListener('click', (e) => {
+  $('sizes').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-size]');
     if (!b) return;
     if (b.classList.contains('sold-out')) return toast(tEd('ed.soldOutPick'));
     // Booklets: fewer pages than are designed: say which won't print (their designs are kept).
     const lost = b.dataset.size !== st.sizeId ? designedBeyond(b.dataset.size) : [];
     if (lost.length && !window.confirm(tPg('ed.pagesHidden', { pages: lost.map((sd) => tr(sd.name)).join(POD.lang === 'ar' ? '، ' : ', ') }))) return;
+    // (#340 F4: a pack that lowers the copies under the minimum, with finishes placed, asks first.)
+    if (b.dataset.size !== st.sizeId && finNeedsAsk(finCopiesAfterPick(b.dataset.size)) && !(await finGate(finCopiesAfterPick(b.dataset.size)))) return;
     pickSize(b.dataset.size);
   });
   /**
@@ -8009,7 +8476,7 @@
           ${cell(p.colors.find((c) => c.id === st.colorId), p.sizes.find((z) => z.id === st.sizeId))}
           <button type="button" class="btn btn-sm" data-qstep="1" aria-label="+">+</button>
         </div>` : `
-        <div class="qty-grid-wrap"><table class="qty-grid">
+        <div class="qty-grid-wrap"><table class="qty-grid${packs() && sizes.length > 4 ? ' qty-many' : ''}">
           <thead><tr><th></th>${sizes.map((z) => `<th>${esc(tr(z.label))}</th>`).join('')}${colors.length > 1 ? '<th></th>' : ''}</tr></thead>
           <tbody>${colors.map((c) => `<tr>
             <th${colors.length === 1 ? ` title="${esc(tr(c.name))}"` : ''}><span class="qty-sw" style="background:${esc(c.hex)}"></span>${colors.length === 1 ? `<span class="visually-hidden">${esc(tr(c.name))}</span>` : esc(tr(c.name))}</th>
@@ -8094,7 +8561,13 @@
         renderOptions();
       }
     };
-    $('qty-field').addEventListener('change', (e) => {
+    // (#340 F4: a box is changed live while it is typed in, so the quantity as it was when the box was entered is kept for the gate that
+    // asks, once, when the number is finished (lowering under the finishes' minimum with finishes placed).)
+    let qtyEdit = null;
+    // (Taken again at every box entered: a box left without a change fires no 'change', and a kept older value would let a later
+    // lowering through without the question if the copies had changed by a tap in between. Review of F4.)
+    $('qty-field').addEventListener('focusin', (e) => { if (glossCfg() && e.target.closest && e.target.closest('.qty-in')) qtyEdit = { copies: finCopies(), snap: finQtySnap() }; });
+    $('qty-field').addEventListener('change', async (e) => {
       const i = e.target.closest('.qty-in');
       if (i) {
         setCell(i.dataset.qc, i.dataset.qz, i.value);
@@ -8102,6 +8575,12 @@
         // stayed showing while the order was 1 piece. Tester 2, 26 Nov).
         const kept = Number((st.qty[i.dataset.qc] || {})[i.dataset.qz]) || 0;
         if (kept > 0 && !(Math.floor(Number(latinNumber(i.value || '').replace(/-/g, '')) || 0) > 0)) i.value = String(kept);
+        const edit = qtyEdit;
+        qtyEdit = null;
+        if (edit && finNeedsAsk(finCopies(), edit.copies) && !(await beforeCopiesChange(finCopies(), { from: edit.copies, snap: edit.snap }))) {
+          await finRestoreQty(edit.snap); // («Keep {n}»: nothing changes)
+          return;
+        }
         // (After the tap that moved the focus has landed: a box being typed in is then never drawn
         // again under the finger; the boxes are drawn once the focus leaves them.)
         setTimeout(() => {
@@ -8139,7 +8618,7 @@
       if (sum) sum.textContent = qtySumText();
       paintSame();
     });
-    $('qty-field').addEventListener('click', (e) => {
+    $('qty-field').addEventListener('click', async (e) => {
       const same = e.target.closest('[data-qsame]');
       if (same) { takeSame(Number(same.dataset.qsame)); return; }
       if (e.target.closest('[data-qgrid]')) {
@@ -8153,6 +8632,12 @@
       if (step) {
         const g = qtyGrid();
         const now = (g[st.colorId] && g[st.colorId][st.sizeId]) || 0;
+        {
+          const zz = sizeById(st.sizeId);
+          const nextQ = Math.max(1, Math.min(1000, now + Number(step.dataset.qstep)));
+          const nextCopies = counted(zz) ? nextQ * zz.copies : finCopies();
+          if (finNeedsAsk(nextCopies) && !(await finGate(nextCopies))) return; // (#340 F4)
+        }
         st.qty = { [st.colorId]: { [st.sizeId]: Math.max(1, Math.min(1000, now + Number(step.dataset.qstep))) } };
         capCopies(st.qty, st.colorId, st.sizeId);
         if (!st.qty[st.colorId][st.sizeId]) st.qty[st.colorId][st.sizeId] = 1;
@@ -8162,6 +8647,10 @@
       }
       const del = e.target.closest('[data-qdel]');
       if (del) {
+        {
+          const lost = copiesIn(qtyLines().filter((l) => l.color === del.dataset.qdel));
+          if (finNeedsAsk(finCopies() - lost) && !(await finGate(finCopies() - lost))) return; // (#340 F4)
+        }
         const g = qtyGrid();
         delete g[del.dataset.qdel];
         st.qty = g;
@@ -10403,5 +10892,5 @@
     renderOptions();
     return o.finish || null;
   }
-  window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy, useTemplateEntry, glossCfg, glossSidesNow, glossKindOf, glossObjects, setGlossLayer, toggleGloss, glossCoverage, glossZones, glossIssues, exportFinishMask, renderGlossMeter, glossMarkPoint, sideDef, area, finState, setFinish }; // (finishes, #306/#340: the hooks for the tests; exportFinishMask(side, pass) is the printer's mask of one finish; area: #361's) // handy for debugging in the console
+  window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy, useTemplateEntry, glossCfg, glossSidesNow, glossKindOf, glossObjects, setGlossLayer, setFinishLayer, beforeCopiesChange, renderQty, finRowKinds, finKeptMap, finPlaced, toggleGloss, glossCoverage, glossZones, glossIssues, exportFinishMask, renderGlossMeter, glossMarkPoint, sideDef, area, finState, setFinish }; // (finishes, #306/#340: the hooks for the tests; exportFinishMask(side, pass) is the printer's mask of one finish; area: #361's) // handy for debugging in the console
 })();

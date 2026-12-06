@@ -133,7 +133,7 @@ test('#340 switch off: no finishes on the product, no 1,000 pack, no «لمعة�
   }
 });
 
-test('#340 under 1,000 copies there is no pill; two lines of 500 reach 1,000 together and offer it (English computer)', { timeout: 240000 }, async () => {
+test('#340 under 1,000 copies the Finishes half is greyed and opens no layer (F4; it was hidden before); two lines of 500 reach 1,000 together and offer it (English computer)', { timeout: 240000 }, async () => {
   const srv = await startServer({ finishes: true });
   const browser = await loadPlaywright().chromium.launch();
   try {
@@ -142,7 +142,9 @@ test('#340 under 1,000 copies there is no pill; two lines of 500 reach 1,000 tog
     assert.strictEqual(await page.evaluate(() => window.__editor.finState().copies), 500);
     assert.strictEqual(await page.evaluate(() => window.__editor.glossCfg().on), false, 'finishes are not on at 500');
     assert.deepStrictEqual(await page.evaluate(() => window.__editor.glossSidesNow()), []);
-    assert.strictEqual(await page.isVisible('#method-chips [data-method="gloss"]'), false, 'no Finishes half under 1,000');
+    // (#340 F4, Management's question 23: under 1,000 the Finishes half SHOWS, greyed (aria-disabled) and tagged; there is still no layer and no look.)
+    assert.strictEqual(await page.getAttribute('#method-chips [data-method="gloss"]', 'aria-disabled'), 'true', 'the Finishes half is greyed under 1,000');
+    assert.strictEqual(await page.evaluate(() => { window.__editor.setGlossLayer(true); return window.__editor.st.glossLayer; }), false, 'and no layer opens');
     // Two quantity lines (two papers) of 500 each: the item's total is 1,000.
     await page.evaluate(() => {
       const E = window.__editor;
@@ -218,7 +220,7 @@ async function glossLayerStory(browser, srv, { phone, lang }) {
   await page.click(phone ? '#method-pill [data-method="gloss"]' : '#method-chips [data-method="gloss"]');
   assert.strictEqual(await E(() => window.__editor.st.glossLayer), true);
   // Nothing glossed yet: the words say so.
-  assert.ok((await (phone ? page.textContent('#gloss-note') : page.textContent('#method-note'))).includes(lang === 'ar' ? 'لسه مفيش حاجة بتلمع' : 'Nothing shines yet'));
+  assert.ok((await (phone ? page.textContent('#gloss-note') : page.textContent('#method-note'))).includes(lang === 'ar' ? 'لسه مفيش تشطيبات' : 'No finishes yet'));
   // The print is drawn at half strength on this canvas, yet no object's own opacity changed.
   assert.strictEqual(await real(), beforeVisit, 'visiting the Gloss layer changes nothing that would be saved');
   assert.strictEqual(await E(() => window.__editor.canvas.getObjects().every((o) => (o.opacity === undefined || o.opacity === 1))), true);
@@ -288,8 +290,15 @@ async function glossLayerStory(browser, srv, { phone, lang }) {
   if (!phone) {
     await page.click('.tool-layers');
     await page.waitForFunction(() => document.querySelectorAll('.gloss-ltag').length >= 2, null, { timeout: 8000 }).catch(async (e) => { console.log(await page.evaluate(() => document.getElementById('layers').innerText + '|' + JSON.stringify(window.__editor.canvas.getObjects().map((o) => [o.name, o.gloss])))); throw e; }); // (the list is redrawn once the press ends)
+    // (#340, names.md: a printed part's tag names ITS finish in the short form, with its mark; never a bare "Gloss" that could be a foil.)
     const tags = await page.locator('#layers-dock .gloss-ltag, #layers .gloss-ltag').allTextContents();
-    assert.ok(tags.length >= 2 && tags.every((x) => x.trim() === 'Gloss'), JSON.stringify(tags));
+    assert.ok(tags.length >= 2 && tags.every((x) => x.trim() === 'Flat gloss'), JSON.stringify(tags));
+    assert.strictEqual(await page.locator('#layers-dock .gloss-ltag .finish-mark--spotuv, #layers .gloss-ltag .finish-mark--spotuv').count(), tags.length, 'each tag has its finish mark');
+    await E(() => { const E2 = window.__editor; E2.setFinish(E2.canvas.getObjects().find((o) => o.name === 'Logo'), 'hotfoil-gold'); });
+    await page.waitForFunction(() => [...document.querySelectorAll('.gloss-ltag')].some((e) => e.textContent.trim() === 'Hot foil, gold'), null, { timeout: 8000 });
+    assert.strictEqual(await page.locator('.gloss-ltag .finish-mark--hotfoil.foil-gold[aria-hidden="true"]').count() >= 1, true, 'a foil part: its gold dot, hidden from screen readers (the name is beside it)');
+    assert.ok(!(await page.locator('#layers-dock .gloss-ltag, #layers .gloss-ltag').allTextContents()).some((x) => x.trim() === 'Gloss'), 'no bare "Gloss" tag left');
+    await E(() => { const E2 = window.__editor; E2.setFinish(E2.canvas.getObjects().find((o) => o.name === 'Logo'), 'spotuv'); });
   }
 
   // A shape drawn on the Gloss layer is gloss-only and prints no ink.
@@ -371,10 +380,10 @@ test('#340 the Finishes layer (English computer): the same story, the panel and 
   try {
     const { ctx, page } = await glossLayerStory(browser, srv, { phone: false, lang: 'en' });
     // The panel on a computer: heading «Front gloss», the halves, and the note once something shines.
-    assert.match(await page.textContent('#method-field label'), /^Front gloss$/);
-    assert.deepStrictEqual((await page.locator('#method-chips [data-method]').allTextContents()).map((x) => x.trim()), ['Print', 'Gloss']);
-    assert.ok((await page.textContent('#method-note')).includes('Tap any word, shape or logo to make it shine.'));
-    assert.ok((await page.textContent('#method-note')).includes('The gloss follows a word if you change or move it.'));
+    assert.match(await page.textContent('#method-field label'), /^Sheet finishes$/);
+    assert.deepStrictEqual((await page.locator('#method-chips [data-method]').allTextContents()).map((x) => x.trim()), ['Print', 'Finishes']);
+    assert.ok((await page.textContent('#method-note')).includes('Tap any word, shape or logo to give it a finish.'));
+    assert.ok((await page.textContent('#method-note')).includes('A finish follows its part if you change or move it.'));
     await ctx.close();
   } finally {
     await browser.close();

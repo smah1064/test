@@ -154,6 +154,7 @@
           <button class="btn btn-sm page-nav" id="page-next" type="button" hidden data-i18n-title="ed.pageNext" data-i18n-aria="ed.pageNext"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
           <button class="check-chip ok" id="check-chip"></button>
           <div class="side-tabs method-pill" id="method-pill" role="group" hidden></div>
+          <div class="finish-chip" id="finish-chip" role="status" hidden></div> <!-- ed: #340 F4: what the finishes add, at the far end of the pill's row (phone) -->
           <!-- Raised gloss (#306): the line under the pill (what is on, what to do) and, on the folded Inside, why it has no gloss. -->
           <p class="gloss-note" id="gloss-note" role="status" hidden></p>
           <p class="gloss-inside-note" id="gloss-inside-note" role="status" hidden></p>
@@ -332,11 +333,12 @@
               <p class="gloss-why" id="gloss-paper-why" role="status" hidden></p>
             </div>
             <div class="field" style="margin-bottom:0">
-              <div class="label-line"><label data-i18n="panel.size"></label><span class="size-note" id="size-note"></span><span id="size-guide-link"></span></div>
+              <div class="label-line"><label id="sizes-label" data-i18n="panel.size"></label><span class="size-note" id="size-note"></span><span id="size-guide-link"></span></div>
               <div class="chips" id="sizes"></div>
             </div>
             <div id="prod-options"></div>
             <div class="field qty-field" id="qty-field"></div>
+            <div class="field finish-field" id="finish-row-box" hidden></div> <!-- ed: #340 F4: the «التشطيبات» row (finishes), under the quantity box -->
             <div class="field method-field" id="method-field" hidden>
               <label data-i18n="emb.title"></label>
               <div class="chips" id="method-chips"></div>

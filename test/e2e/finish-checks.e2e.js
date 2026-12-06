@@ -673,7 +673,8 @@ test('#340 (#306 B2) an old design without finishes reopens with the switch on e
     assert.deepStrictEqual(await page.evaluate(() => window.__editor.glossObjects('front').length), 0);
     assert.deepStrictEqual(await page.evaluate(() => window.__editor.glossIssues()), { issues: [], stops: 0 });
     assert.strictEqual(await page.evaluate(() => window.__editor.canvas.getObjects().filter((o) => o.finish || o.finishOnly).length), 0, 'no finish flag on anything');
-    assert.strictEqual(await page.locator('#method-chips [data-method="gloss"]:visible, #method-pill [data-method="gloss"]:visible').count(), 0, 'no Finishes layer button');
+    // (#340 F4: under 1,000 the Finishes half shows greyed, so there is no LIVE Finishes layer button.)
+    assert.strictEqual(await page.locator('#method-chips [data-method="gloss"]:visible:not([aria-disabled="true"]), #method-pill [data-method="gloss"]:visible:not([aria-disabled="true"])').count(), 0, 'no live Finishes layer button');
     // Add to cart again: what goes is what went before, with no finish in it.
     let body = null;
     page.on('request', (rq) => { if (rq.method() === 'POST' && /\/api\/designs$/.test(rq.url())) body = JSON.parse(rq.postData()); });

@@ -7,7 +7,8 @@
  * What this guards (letterhead, 1,000 pack; Arabic 360 x 780 phone and English 1366 x 768 computer):
  *  - one part per kind (flat spot UV, raised gloss, raised foil, hot foil, holographic, glitter, white hot foil) is drawn in its own
  *    look, read back from the canvas's pixels: the raised gloss has the lift edge (dark, 3 px outside its right edge, where flat spot UV
- *    has only paper); a hot foil has the 1 px pressed-in line inside its top; raised foil has the light rim;
+ *    has only paper); a hot foil has the 1 px pressed-in line inside its top and left, raised foil the light rim there (both read
+ *    on a grid-aligned shape drawn by `POD_GLOSS_DRAW.paintFinish`, the editor's one entry point: see that test for why);
  *  - the size floor by the part's shorter side on screen: under 12 px a holographic part is flat silver; from 12 to 27 px it has no
  *    mark; from 28 px it has the mark (a foil's dot in its colour at the part's top-left corner);
  *  - on the Print layer a finished part keeps its look and mark;
@@ -126,15 +127,12 @@ async function looksStory(browser, srv, { lang, phone }) {
     const [flatRun, liftRun, hotRun, raisedFoilRun] = [await run(B[1]), await run(B[3]), await run(B[7]), await run(B[5])];
     assert.ok(liftRun >= flatRun + 1, `${tag}: raised gloss has the lift edge (${liftRun} dark px past its edge, flat spot UV ${flatRun})`);
     assert.ok(raisedFoilRun >= hotRun + 1, `${tag}: raised foil has the lift edge, hot foil has none (${raisedFoilRun} vs ${hotRun})`);
-    // Hot foil: the 1 px pressed-in line just inside the top is darker than the fill a few px lower; raised foil: the rim is lighter.
-    // (Read over the first three rows, where the 1 px line falls whatever the pixel grid.)
-    const top = (b) => page.evaluate(({ x, y }) => { const cx = window.__editor.canvas.lowerCanvasEl.getContext('2d'); return Array.from({ length: 3 }, (_, i) => Array.from(cx.getImageData(Math.round(x), Math.round(y) + i, 1, 1).data)); }, { x: b.x + b.w / 2, y: b.y });
+    // (Hot foil's pressed-in line and raised foil's rim are 1 px bands: they are checked on a grid-aligned shape in the test
+    // "paintFinish draws the pressed-in line and the rim" below, not here. Found in the F4 review: on the editor's canvas the look is
+    // drawn from the part's own pixels, which Fabric may soften by up to one pixel (a clipped part renders through its own cache),
+    // so the look can sit a pixel off the box Fabric reports; reading fixed rows from that box was fragile, and reading wider
+    // windows let the outline pass for the line. The 1.5 px outline covers the pixel on screen.)
     const hotIn = await pixel(page, B[7].x + B[7].w / 2, B[7].y + 5);
-    const hotRows = (await top(B[7])).map(lum);
-    assert.ok(Math.min(...hotRows) < lum(hotIn) - 25, `${tag}: hot foil's pressed-in line (rows ${hotRows.map(Math.round)} vs ${Math.round(lum(hotIn))})`);
-    const rimIn = await pixel(page, B[5].x + B[5].w / 2, B[5].y + 5);
-    const rimRows = (await top(B[5])).map(lum);
-    assert.ok(Math.max(...rimRows) > lum(rimIn) + 25, `${tag}: raised foil's light rim (rows ${rimRows.map(Math.round)} vs ${Math.round(lum(rimIn))})`);
     // Foils are solid metal in their colour (the print under them is hidden); white hot foil is white with an outline.
     assert.ok(isGold(hotIn), `${tag}: gold`);
     assert.ok(near(await pixel(page, B[8].x + B[8].w / 2, midY(B[8])), [255, 255, 255], 2), `${tag}: white foil is white`);
@@ -146,11 +144,18 @@ async function looksStory(browser, srv, { lang, phone }) {
     // The size floor. Under 12 px: holographic is flat silver. 12 to 27 px: no mark. 28 px and more: the mark (a gold dot at the top-left corner).
     const small = await pixel(page, B[0].x + B[0].w / 2, midY(B[0]));
     assert.ok(near(small, [191, 196, 202], 4), `${tag}: holographic under 12 px is flat silver (${small})`);
-    const mid = await pixel(page, B[2].x - 2, B[2].y - 2); // (2 px out from the corner, along the diagonal: inside the mark's dot, outside any outline)
+    const mid = await pixel(page, B[2].x - 2, B[2].y - 2); // (2 px out from the corner, along the diagonal: inside the mark's dot)
     const big = await pixel(page, B[7].x - 2, B[7].y - 2);
     assert.ok(!isGold(mid), `${tag}: a 20 px part has no mark (${mid})`);
     assert.ok(isGold(big), `${tag}: a 30 px part has its mark, a gold dot at its corner (${big})`);
-    assert.ok(lum(mid) > 200, `${tag}: only paper at the corner of the 20 px part (${mid})`);
+    // The mark's ring (its disc is 16 px across, centred on the corner): the darkest pixel in the small square 4 to 8 px ABOVE the
+    // corner and 1 to 5 px to its right is the ring when there is a mark, and paper when there is none. (Above the part, not beside
+    // it: the part's outline reaches only 2 px out, the lift edge goes down and right, and on the computer the hatched no-finish
+    // margin by the trim comes within 6 px of the left column's parts.)
+    const ring = (b) => page.evaluate(({ x, y }) => { const d = window.__editor.canvas.lowerCanvasEl.getContext('2d').getImageData(Math.round(x) + 1, Math.round(y) - 8, 5, 5).data; let m = 255; for (let i = 0; i < 25; i++) m = Math.min(m, 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2]); return m; }, { x: b.x, y: b.y });
+    const [ringMid, ringBig] = [await ring(B[2]), await ring(B[7])];
+    assert.ok(ringMid > 200, `${tag}: no mark's ring above the 20 px part's corner, only paper (${Math.round(ringMid)})`);
+    assert.ok(ringBig < 170, `${tag}: the 30 px part's mark has its ring (${Math.round(ringBig)})`);
   }
   assert.ok(await noSideways(page));
   assert.deepStrictEqual(page.errors, []);
@@ -163,6 +168,56 @@ test('#340 F3 the looks, the size floor and the mark, on both layers (Arabic pho
   try {
     await looksStory(browser, srv, { lang: 'ar', phone: true });
     await looksStory(browser, srv, { lang: 'en', phone: false });
+  } finally { await browser.close(); await srv.close(); }
+});
+
+// Why a shape of our own and not the editor's canvas: the 1 px band sits on the part's own pixels, which Fabric may soften by up to
+// one pixel (a clipped part renders through its own cache), so on the canvas it can sit a pixel off the box Fabric reports (F4
+// review). Here the shape is a whole number of pixels, so the band is exactly rows 20-21 and columns 20-21 at k = 2. The editor
+// draws every finish through this same function (the looks test above shows each pass reaching it: gold, white, bands, the lift).
+test('#340 F3 paintFinish draws the pressed-in line (hot foil) and the rim (raised foil), on light papers and above the size floor only', { timeout: 120000 }, async () => {
+  const srv = await startServer({ finishes: true });
+  const browser = await loadPlaywright().chromium.launch();
+  try {
+    const { ctx, page } = await open(browser, srv, { lang: 'en' });
+    const paint = (pass, paper, px) => page.evaluate(({ pass, paper, px }) => {
+      const G = window.POD_GLOSS_DRAW;
+      const [w, h, k] = [60, 40, 2];
+      const ink = G.scratch(w, h, k);
+      ink.cx.fillStyle = '#000';
+      ink.cx.fillRect(10, 10, 40, 20); // (css px: device rows 20-59, columns 20-99)
+      const out = G.scratch(w, h, k);
+      out.cx.fillStyle = paper === 'black' ? '#111111' : '#ffffff';
+      out.cx.fillRect(0, 0, w, h);
+      const r = G.paintFinish(out.cx, ink.cv, pass, { w, h, k, paper, px });
+      const d = out.cx.getImageData(0, 0, w * k, h * k).data;
+      const lumAt = (x, y) => { const i = (y * w * k + x) * 4; return Math.round(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]); };
+      // the band (rows 20-21 at the middle; columns 20-21 at mid-height) against the fill 3 css px further in
+      return { tier: r && r.tier, top: lumAt(60, 20), top2: lumAt(60, 21), below: lumAt(60, 26), left: lumAt(20, 40), right: lumAt(26, 40) };
+    }, { pass, paper, px });
+    const shaded = (r) => r.top < r.below - 25 && r.top2 < r.below - 25 && r.left < r.right - 25;
+    const lit = (r) => r.top > r.below + 25 && r.top2 > r.below + 25 && r.left > r.right + 25;
+    const none = (r) => Math.abs(r.top - r.below) < 12 && Math.abs(r.left - r.right) < 12;
+    for (const pass of ['hotfoil-gold', 'hotfoil-silver', 'hotfoil-white']) {
+      const r = await paint(pass, 'white');
+      assert.strictEqual(r.tier, 'full', `${pass}: a 20 px part is drawn in full`);
+      assert.ok(shaded(r), `${pass} on white: the pressed-in line inside the top and left (${JSON.stringify(r)})`);
+      assert.ok(shaded(await paint(pass, 'kraft')), `${pass} on kraft: the pressed-in line too (a light paper)`);
+    }
+    for (const pass of ['raisedfoil-gold', 'raisedfoil-silver', 'raisedfoil-rosegold']) {
+      const r = await paint(pass, 'white');
+      assert.ok(lit(r), `${pass} on white: the light rim inside the top and left (${JSON.stringify(r)})`);
+    }
+    // On the black card a hot foil is the fill alone (the build file, Part 1); under the size floor neither band is drawn.
+    const black = await paint('hotfoil-gold', 'black');
+    assert.ok(none(black), `hot foil on the black card: no pressed-in line (${JSON.stringify(black)})`);
+    for (const pass of ['hotfoil-white', 'raisedfoil-gold']) {
+      const r = await paint(pass, 'white', 8);
+      assert.strictEqual(r.tier, 'flat', `${pass}: a part 8 px on screen is under the floor`);
+      assert.ok(none(r), `${pass} under 12 px: no band, only the outline and a flat fill (${JSON.stringify(r)})`);
+    }
+    assert.deepStrictEqual(page.errors, []);
+    await ctx.close();
   } finally { await browser.close(); await srv.close(); }
 });
 
