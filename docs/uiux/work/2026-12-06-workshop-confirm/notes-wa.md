@@ -28,3 +28,8 @@ Loading, plan «Step n of m», not-fine sample (needs our note text), moved/canc
 ## Questions
 1. Add a word for the sheet's cancel (e.g. «رجوع / Back»)? Recommend yes.
 2. Date field hint: real input shows the phone's own format; accept? Recommend yes.
+
+## Round 2 (ruling 2 d, e)
+- d: w05 sheet now has a plain «إلغاء» / "Cancel" button under the send button (today's key `bk.cancel`), × kept. Question 1 above is answered.
+- e: w01 (and the w05 backdrop, w06's no-connection page) now show J10 (POD-1047, mugs, 6; sent Tue 8 Dec 9:30, no news, agreed Thu 10 Dec). Difference 6 above no longer applies to w01.
+- Re-shot: w01 ar/en, w05 -1/-2 ar/en, w06 ar/en (the script re-shoots all 22; the others are unchanged). 22 pictures, 0 problems.

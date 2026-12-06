@@ -24,7 +24,7 @@ time.** (Customer delivery days keep their own rule; not touched.)
 - The **deadline to confirm** = 6 pm of the first working day that has not ended when the job is sent (sent on a
   working day before 6 pm: that day; sent after 6 pm or on a Friday: the next working day).
 - **Grey** («مستني تأكيدهم», today's `hj.st.sent` words) from the send until the deadline: the job is inside its time to confirm, nothing is wrong. Today's board shows a just-sent job amber; this changes it.
-- **Amber** (مستنيين تأكيد) only once the deadline has passed, from the start of the next working day after the deadline, if no tap yet.
+- **Amber** («فات معاد التأكيد», "Past time to confirm": it says the time has passed, and differs clearly from grey «مستني تأكيدهم») only once the deadline has passed, from the start of the next working day after the deadline, if no tap yet.
 - **Red** at 10 am of the working day after the amber day, if still no tap (Management's answer 45).
 - Any tap, or the team tapping for them, clears amber and red at once (red stays if «مش هنلحق» or the customer's
   day is at risk).
@@ -78,7 +78,7 @@ only information). «بلّغوا إبداع». Result on the page: «وصّلن
 at once (alert, e-mail) and shows the reason and day on the card.
 
 ### 3.5 Operations' day
-1. Opens «اليوم»: today it has count tiles only; the amber jobs ("waiting for confirmation") and the no-news list are two new short lists under the tiles. A red job shows as a red line "Management has been told".
+1. Opens «اليوم»: today it has count tiles only; the jobs past their time to confirm (amber, late ones only) and the no-news list are two new short lists under the tiles. A red job shows as a row under «محتاجين الإدارة» with "Management has been told".
 2. On an amber job: «ابعت تذكير على واتساب» (a readable-words button, not today's white on green) opens WhatsApp with the reminder text and the link ready (wa.me); for an
    e-mail-only printer or workshop the same text goes as an e-mail from the site. Operations presses Send in WhatsApp
    themselves, as with a job.
@@ -90,7 +90,7 @@ at once (alert, e-mail) and shows the reason and day on the card.
 ### 3.6 Management's alert
 1. Red appears when: amber had no answer at 10 am of the next working day; «مش هنلحق» was tapped; or the agreed
    day is after the customer's day (today's #123 rule). One e-mail per job, per cause, ever.
-2. «اليوم» (Management only) shows a red card at the top: what happened, the customer's day, the job.
+2. «اليوم» (Management only) shows a red card at the top, under the heading «محتاج منك دلوقتي»: what happened, the customer's day, the job. «مفيش حاجة مستنية قرارك» does not show while an alert is on the page.
 3. The card suggests up to three other printers or workshops that make this product's kind of work (#143), each
    with price, jobs out now, on-time %. «ابعتها هناك» opens today's send panel with that maker chosen; the agreed day
    is typed, never filled in. «سيبها عند {house}» keeps it and records that Management chose to wait.
@@ -139,11 +139,12 @@ at once (alert, e-mail) and shows the reason and day on the card.
 | State | Shows |
 |---|---|
 | Grey (inside the time to confirm) | Grey pill «مستني تأكيدهم» (today's words), the maker and the sent time; no reminder button yet. Today's board shows it amber; this changes that. |
-| Amber (only Operations and Management; only once the time to confirm has passed) | Amber pill «مستنيين تأكيد» (clock mark and word), the maker, the sent time, the reminder button. Groups jobs of the same message: one line, "{n} jobs", one reminder. |
+| Late to confirm, amber (only Operations and Management; only once the time to confirm has passed) | Amber pill «فات معاد التأكيد» (clock mark and word), the maker, the sent time, the reminder button. Jobs of the same message are one row, "{n} jobs", with the reminder button (one reminder for the message) and «افتح»: «افتح» opens «عند المطابع والورش» filtered to that message, each job its own row (today's side panel holds one job, so the grouped row cannot open one card). |
 | Red | Red pill and the reason: «مردّوش لحد دلوقتي» / «قالوا مش هيلحقوا» / «معاد العميل في خطر». Operations see «الإدارة اتبلّغت»; Management see the alert card (4.5). |
-| «اليوم» lists | «اليوم» has count tiles only today. Under the tiles come two new short lists, «مستنيين تأكيد» and «من غير أخبار», each heading with its count and a link to its list in «الإنتاج». |
+| «اليوم» lists, Operations | «اليوم» has count tiles only today. Under the tiles come two new short lists: late-to-confirm jobs (heading `hj.today.amber.*`) and «من غير أخبار». **The late list holds late (amber) jobs only; a grey job is not in it and not in its count.** The heading counts **jobs**, not rows: J2 and the J8/J9 message are 3 jobs (shown as 2 rows). A grey job shows only on «عند المطابع والورش» and «الإنتاج». Red jobs sit as rows under their own heading «محتاجين الإدارة» (`hj.needsMgmt`). |
+| «اليوم», Management | Not the full list. The alerts «محتاجاك» sit under «محتاج منك دلوقتي» (nothing under «مفيش حاجة مستنية قرارك» while one is there). Late-to-confirm and no-news are two counted rows in «شغل الفريق» (today's pattern there), each opening its list: `hj.mgr.late`, `hj.mgr.nonews`. |
 | Empty amber | The line is not shown (no "0" noise). |
-| «الإنتاج» tab | Same pills on the rows (grey inside the time, amber after, red as decided); filter chips «مستنيين تأكيد» and «محتاجين الإدارة». |
+| «الإنتاج» tab | Same pills on the rows (grey inside the time, amber after, red as decided); filter chips «فات معاد التأكيد ({n})» (`hj.chip.late`) and «محتاجين الإدارة» (`hj.needsMgmt`); the grey state keeps today's chip «مستني تأكيد». |
 | Loading / error | «بنجيب الشغلانات…» / «الشغلانات ماجتش. جرّب تاني.» |
 | Nothing allowed | A role without production sees none of it (as today). |
 | Biggest case | 60 jobs out at once, 15 amber: the card shows the 5 oldest, then «شوف الباقي ({n})»; amber of one message is one row. |
@@ -277,7 +278,13 @@ Counted words come in four forms (`.one`, `.two`, `.few`, `.many`). Arabic numbe
 
 | Key | English | Arabic |
 |---|---|---|
-| hj.amber | Waiting for confirmation | مستنيين تأكيد |
+| hj.amber | Past time to confirm | فات معاد التأكيد |
+| hj.chip.late | Past time to confirm ({n}) | فات معاد التأكيد ({n}) |
+| hj.remind.title | The time to confirm has passed: send a reminder | معاد التأكيد فات: ابعت تذكير |
+| hj.needsMgmt | Needs Management | محتاجين الإدارة |
+| hj.mgr.late | Past time to confirm | فات معاد التأكيد |
+| hj.mgr.nonews | No news | من غير أخبار |
+| hj.grouped.open | Open | افتح |
 | hj.red.noAnswer | No answer from them yet | مردّوش لحد دلوقتي |
 | hj.red.cant | They can't make it in time | قالوا مش هيلحقوا |
 | hj.red.customer | The customer's day is at risk | معاد العميل في خطر |
@@ -289,10 +296,10 @@ Counted words come in four forms (`.one`, `.two`, `.few`, `.many`). Arabic numbe
 | hj.followup | Ask about the job | اسأل عن الشغلانة |
 | hj.tapFor | Mark it for them after a call | علّمها بدالهم بعد مكالمة |
 | hj.tapFor.ask | Mark “{step}” for {house}? | تعلّم «{step}» لـ{house}؟ |
-| hj.today.amber.one | 1 job waiting for confirmation | شغلانة واحدة مستنيين تأكيدها |
-| hj.today.amber.two | 2 jobs waiting for confirmation | شغلانتين مستنيين تأكيدهم |
-| hj.today.amber.few | {n} jobs waiting for confirmation | {n} شغلانات مستنيين تأكيدهم |
-| hj.today.amber.many | {n} jobs waiting for confirmation | {n} شغلانة مستنيين تأكيدهم |
+| hj.today.amber.one | 1 job past its time to confirm | شغلانة واحدة فات معاد تأكيدها |
+| hj.today.amber.two | 2 jobs past their time to confirm | شغلانتين فات معاد تأكيدهم |
+| hj.today.amber.few | {n} jobs past their time to confirm | {n} شغلانات فات معاد تأكيدهم |
+| hj.today.amber.many | {n} jobs past their time to confirm | {n} شغلانة فات معاد تأكيدهم |
 | hj.nn.title | No news | من غير أخبار |
 | hj.nn.sub | Jobs with no update for a day or more | شغلانات ملهاش أخبار من يوم أو أكتر |
 | hj.nn.last.one | Last news 1 day ago | آخر خبر من يوم |
@@ -363,14 +370,14 @@ WhatsApp), «ورشة الندى» (laser workshop, WhatsApp), «مطبعة ال
 |---|---|---|---|---|---|---|
 | J1 | الشروق السريع (e-mail) | POD-1042, mugs, 24 | Sun 6 Dec, 2 pm | none | Wed 9 Dec, Fri 11 Dec | **Red, no answer** (red since 10 am) |
 | J10 | الأمل | POD-1047, mugs, 6 | Tue 8 Dec, 9:30 am | none | Thu 10 Dec | **Grey** (inside its time until 6 pm) |
-| J2 | الندى | POD-1044, wooden coasters, 12 | Mon 7 Dec, 4 pm | none | Thu 10 Dec, Sun 13 Dec | **Amber** (red Wed 10 am) |
-| J8, J9 | الأمل, one message with J4 | POD-1045 stickers 200; POD-1046 keyrings 50 | Mon 7 Dec, 11 am | none | Mon 14 Dec | **Amber, one row «٢ شغلانة»** |
+| J2 | الندى | POD-1044, wooden coasters, 12 | Mon 7 Dec, 4 pm | none | Thu 10 Dec, Sun 13 Dec | **Late to confirm (amber)** (red Wed 10 am) |
+| J8, J9 | الأمل, one message with J4 | POD-1045 stickers 200; POD-1046 keyrings 50 | Mon 7 Dec, 11 am | none | Mon 14 Dec | **Late to confirm (amber), one row «٢ شغلانة»** |
 | J4 | الأمل (same message) | POD-1043, notebooks, 30 | Mon 7 Dec, 11 am | «شغالين» Mon 3 pm | Mon 14 Dec | Fine; **no news 1 day** (lower in the list) |
 | J3 | الندى | POD-1040, business cards, 500 | Wed 2 Dec | «شغالين» Thu 3 Dec | Thu 10 Dec, Sun 13 Dec | **No news 3 days** (Friday not counted) |
 | J5 | البدر | POD-1039, posters, 10 | Sun 6 Dec | «مش هنلحق» Tue 8 Dec 8:40 am; reason: machine problem; their day Sat 12 Dec | Thu 10 Dec, Fri 11 Dec | **Red, can't make it** and customer's day at risk |
 | J6 | الأمل | POD-1038, mugs with a sample, 40 | Mon 7 Dec | photo sent Mon 5 pm, not judged | Wed 9 Dec | Sample waiting our check (for the sample frames) |
 
-Suggestions for J1 (mugs): الأمل (EGP 18 per piece, 3 jobs out, on time 92%, 2.1 days) and البدر (EGP 21, 1 job out,
+Suggestions for J1 (mugs): الأمل (EGP 18 per piece, 5 jobs out: J4, J6, J8, J9, J10, on time 92%, 2.1 days) and البدر (EGP 21, 1 job out,
 on time 85%, 2.8 days). For J5 (posters): الأمل and الشروق السريع. The timeline frame uses J5 with a team tap
 "after a call" on an earlier step.
 
@@ -385,8 +392,8 @@ on time 85%, 2.8 days). For J5 (posters): الأمل and الشروق السري
 | w06 | Closed pages in one frame: back with us, moved, cancelled, wrong link, no connection (the tap not saved). | English twin |
 | w07 | The send panel's WhatsApp message preview with the new link lines (and the e-mail version's top). | none |
 | w08 | The job card's side panel (J5, and J10 for the grey state): timeline, each step marked from the workshop / the team / the team after a call, their date, the red line, «علّمها بدالهم». | computer twin (side panel beside the list) |
-| w09 | «اليوم», Operations' view: today's count tiles, then two new short lists under them: amber (J2 and the J8/J9 row) with the reminder, and no-news (J3, J4) with «اسأل عن الشغلانة»; J10 shows grey; red as a row. | computer twin |
-| w10 | «اليوم», Management's view: the red alert card at top (J5) and J1 below; the empty no-news card as a small inset. | none |
+| w09 | «اليوم», Operations' view: today's count tiles, then two new short lists under them: late to confirm, 3 jobs in 2 rows (J2 and the J8/J9 row, heading counts jobs) with the reminder and «افتح», and no-news (J3, J4) with «اسأل عن الشغلانة»; J10 is grey and not here (only on «عند المطابع والورش»); red rows under «محتاجين الإدارة». | computer twin |
+| w10 | «اليوم», Management's view: the red alert cards (J5, J1) under «محتاج منك دلوقتي» (no «مفيش حاجة مستنية قرارك»), and in «شغل الفريق» the two counted rows «فات معاد التأكيد» (3) and «من غير أخبار» (2). | none |
 | w11 | The reminder sheet: the ready text and its two ways (WhatsApp, drawn with readable words; e-mail), the "opened the link at …" line. | none |
 | w12 | The alert's "another printer or workshop" suggestions (J1: two makers with price, jobs out, on-time %, «ابعتها هناك», «سيبها عند…»). | none |
 | w13 | «الإنتاج» («عند المطابع والورش») rows with grey (J10, inside its time), amber and red pills and the two new chips. | computer twin |
