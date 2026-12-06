@@ -33,7 +33,9 @@ test('#380: a size of one copy is counted in copies, on the board and in the mes
 test('#369: the card\'s «＋ ضيف مرحلة» uses the item\'s own methods; a method that doesn\'t fit is said plainly', () => {
   const js = read('public/js/admin.js');
   assert.doesNotMatch(js, /process: st\.steps\.some\(\(x\) => x\.process === 'embroidery'\) \? 'dtf' : 'embroidery'/);
-  assert.match(js, /if \(mode === 'step'\) st\.steps\.push\(\{ process: nextStepProcess\(item, st\.steps\)/);
+  // (#340 F3 b2: through newStep(), which keeps this for an item without finishes.)
+  assert.match(js, /if \(mode === 'step'\) st\.steps\.push\(newStep\(\)\)/);
+  assert.match(js, /const newStep = \(\) => \(item\.finishJob \? \{ process: 'finish', sides: \[\] \} : \{ process: nextStepProcess\(item, st\.steps\)/);
   assert.match(i18n.format('planStepMethod', {}, 'ar'), /مينفعش مع المنتج ده/);
 });
 
