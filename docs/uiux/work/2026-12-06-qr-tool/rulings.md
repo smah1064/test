@@ -61,3 +61,29 @@ business card; a selected shape swaps the row for «تم · اللون · الم
    e. **«افتحه هنا»** lives in the form's sheet and in the preview only; the line on the canvas is words only.
    f. For the builders, from the same pass: every new small button in the editor needs its own 44 px minimum height
       (the editor page is outside the site's general rule).
+
+## 6 Dec 2026, 14:32 Cairo time: on the final review (`qa-final.md`: pass with fixes, no must-fix, 9 should-fix, 9 notes)
+
+8. What is done before Management sees the sheet, by the reviewer's numbers:
+   - **1, 14 (the tick's words):** the UX designer rewords `qr.rights.text` with "may" and what happens (the order is
+     stopped and comes back to the customer), and makes `qr.rights.check` read right for a woman as for a man,
+     matching what today's rights tick does. Lot qb re-shoots S12.
+   - **2:** the Wi-Fi warning moves directly under the password box. Lot qa re-shoots S6.
+   - **3:** one new picture of the code refused below its smallest size (the issue asks for this state). Lot qb.
+   - **4:** changed ruling 7e: **«جرّبه» and «افتحه هنا» live in the preview only** (and «افتح اللينك» on the team's
+     card). The form's sheet is short on room and keeps the plain-words line only. The UX designer changes rule 20.
+   - **7, 15, 13:** a short legend label for the clear zone; the team's card keeps its title and drops the repeated
+     head on each row; «ومحفوظ». The UX designer writes them; lot qb re-shoots S9-checks, S14 and S13.
+   - **8, 10, 12, 17:** words only, by the UX designer: the stop for a faint colour shows at once in the strip's
+     result row, as the warning does; one line after adding a dense code says its smallest size; the hidden password
+     shows a fixed number of dots and is not in the page until a person with the right taps; the guarantee sentence
+     says "the preview" and "remade free" as answer 65.
+   - **5, 6, 18 (the sheet):** the sheet tells Management that the greeting card with three codes is one picture of
+     three faults, not a real design; which states are in words only (4 codes, a names list, the mirrored sticker,
+     the stop at the cart after a move); and that «جاهز للطباعة» on the sample card is the picture's, since the
+     real editor flags sample words.
+   - **5, 9, 16 (the build file, as musts):** the fold line must be drawn from the product's fold data or the stop
+     cannot be understood; the strip's labels at least 12 px and the colour dots a 44 px target; the forms tried on
+     a real Android phone and an iPhone with the keyboard open.
+   - **11 is not a fault:** in today's real editor (`img/today-bizcards-shape-added.png`) the dark arrow after adding
+     an item is the same one as in the pictures. No change.
