@@ -166,9 +166,13 @@ const frames = {
   },
   async b5(b) {
     let p = await open(b, { role: 'ops' }); await p.evaluate(() => { window.MG.top({}); window.MG.oneToOne(); });
-    await fitPanel(p); await save(p, 'msg-b5-ar-360', { need: ['.na-note.read', '.na-msg-seen', '.na-ref', '.na-file.gone', '.na-msg.is-hid', '.na-div.new', '.mg-comp .send'] }); await p.context().close();
+    await fitPanel(p); await save(p, 'msg-b5-ar-360', { need: ['.na-note.read', '.na-msg-seen', '.na-ref', '.na-msg.is-hid', '.na-div.new', '.mg-comp .send'] }); await p.context().close();
     p = await open(b, { role: 'ops' }); await p.evaluate(() => { window.MG.top({}); window.MG.oneToOne(); window.MG.menuOpen(); const bd = document.getElementById('mg-body'); bd.scrollTop = 1e5; });
     await p.waitForTimeout(200); await save(p, 'msg-b5-ar-360-plus', { need: ['.mg-menu'] }); await p.context().close();
+  },
+  async b5old(b) {
+    const p = await open(b, { role: 'ops' }); await p.evaluate(() => { window.MG.top({}); window.MG.oldChat(); });
+    await save(p, 'msg-b5-ar-360-old', { need: ['.na-file.gone', '#mg-details', '.na-div'] }); await p.context().close();
   },
   async b6(b) {
     const p = await open(b, { role: 'ops' }); await p.evaluate(() => { window.MG.top({}); window.MG.ownerChat(); });

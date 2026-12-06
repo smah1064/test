@@ -9,7 +9,7 @@
 .na-bottom [data-more] .na-badge { position: absolute; top: 4px; inset-inline-start: calc(50% + 6px); min-width: 18px; padding: 0 5px; font-size: 12px; }
 .na-link .na-badge { margin-inline-start: auto; }
 
-/* N8 shared modifiers. NOTE for the build: ds-b.md names the 44 px avatar `.na-avatar.lg`, but styles.css:531 already has a global `.lg` (a dashed legend line) that draws a dashed ring on the avatar; use another word (`.big` here). */
+/* N8 shared modifiers. NOTE for the build: the 44 px avatar was first named `.na-avatar.lg` (now renamed `.big` in ds-a.md and ds-b.md), but styles.css:531 already has a global `.lg` (a dashed legend line) that draws a dashed ring on the avatar; use another word (`.big` here). */
 .na-avatar.big { width: 44px; height: 44px; font-size: 17px; }
 .na-avatar.team { background: var(--tone-info-bg); color: var(--tone-info-ink); }
 .na-avatar.team svg { width: 22px; height: 22px; }

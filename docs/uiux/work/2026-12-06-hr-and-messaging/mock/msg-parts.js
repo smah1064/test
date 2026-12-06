@@ -247,8 +247,7 @@
   function oneToOne(o) {
     o = o || {};
     var other = 'أمينة';
-    var body = '<button type="button" class="btn mg-older">' + T('msg.older') + '</button>' + div(num(22) + ' أغسطس ٢٠٢٦') +
-      msgs([bub({ who: '', html: '', extra: goneFile(false), time: hm(10, 5) })]) +
+    var body = '<button type="button" class="btn mg-older">' + T('msg.older') + '</button>' +
       div(T('msg.day.yesterday')) +
       msgs([
         bub({ own: true, html: 'الأكواب البيضاء وصلت؟', time: hm(16, 20) }),
@@ -263,6 +262,23 @@
         bub({ own: true, html: 'تمام. ' + 'خلّي ' + num(24) + ' كوب على جنب للطلب ده.', extra: orderCard('POD-1007'), time: hm(14, 10), seen: hm(14, 15) })
       ]);
     return panel({ label: other, head: { init: 'أ', name: other, sub: tagH(role('wh')) }, line: line('read', T('msg.line.mgmt')), body: body, foot: composer({}) });
+  }
+  // B5 old: a chat whose last message was 2 Sep 2026, opened today; the files of it are gone, the words stay, the details sheet shows msg.keep
+  function oldChat() {
+    var body = div(num(1) + ' سبتمبر ٢٠٢٦') + msgs([
+      bub({ own: true, html: 'ده شكل الرف بعد الجرد.', time: hm(11, 2) }),
+      bub({ extra: goneFile(true), time: hm(11, 10) }),
+      bub({ html: 'وده ملف جدول الجرد.', extra: goneFile(false), time: hm(11, 12) })
+    ]) + div(num(2) + ' سبتمبر ٢٠٢٦') + msgs([
+      bub({ own: true, html: 'تمام، شكرًا يا كريم.', time: hm(9, 40) })
+    ]);
+    var el = panel({ label: 'كريم', head: { init: 'ك', name: 'كريم', sub: tagH(role('wh')) }, line: line('read', T('msg.line.mgmt')), body: body, foot: composer({}) });
+    var sh = document.createElement('div'); sh.className = 'na-sheet'; sh.id = 'mg-details'; sh.setAttribute('data-mg', ''); sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-label', T('msg.details'));
+    sh.innerHTML = '<div class="grab"></div><button type="button" class="btn btn-sm na-sheet-x" style="position:absolute;inset-inline-end:12px;top:10px;min-width:44px;min-height:44px" aria-label="' + esc(window.POD.t('sh.close')) + '">' + I.x + '</button>' +
+      '<h3 style="margin:8px 0 10px;font-size:18px">' + T('msg.details') + '</h3><dl class="spec" style="display:grid;grid-template-columns:116px minmax(0,1fr);gap:8px 12px;margin:0 0 12px;font-size:14.5px"><dt style="color:var(--ink-2)">كريم</dt><dd style="margin:0;font-weight:600">' + role('wh') + '</dd></dl>' +
+      '<p style="margin:0;color:var(--ink-2);font-size:14.5px;line-height:1.6">' + T('msg.keep') + '</p>';
+    document.body.appendChild(sh);
+    return el;
   }
   function ownerChat() {
     var body = div(T('msg.day.yesterday')) + msgs([
@@ -301,7 +317,7 @@
     } else {
       spec = '<div class="na-card"><dl class="spec"><dt>المنتج</dt><dd>كوب أبيض مطبوع</dd><dt>الكمية</dt><dd>' + num(24) + '</dd><dt>المطبعة / الورشة</dt><dd>مطبعة الأمل</dd><dt>اتبعتت</dt><dd>' + num(3) + ' ديسمبر</dd></dl></div>';
     }
-    var logCard = kind === 'job' ? '<div class="na-card"><h3>' + window.POD.t('hj.log') + '</h3><ul class="mg-log"><li><b>اتبعتت الشغلانة</b><small>' + num(3) + ' ديسمبر، ' + hm(11, 0) + '</small></li><li><b>المطبعة أكدت الاستلام</b><small>' + num(4) + ' ديسمبر، ' + hm(9, 15) + '</small></li></ul></div>' : '';
+    var logCard = kind === 'job' ? '<div class="na-card"><h3>' + 'اللي حصل' + '</h3><ul class="mg-log"><li><b>اتبعتت الشغلانة</b><small>' + num(3) + ' ديسمبر، ' + hm(11, 0) + '</small></li><li><b>المطبعة أكدت الاستلام</b><small>' + num(4) + ' ديسمبر، ' + hm(9, 15) + '</small></li></ul></div>' : '';
     el.innerHTML = '<header class="na-panel-head"><div class="na-job-h"><h2><bdi dir="ltr">POD-1007</bdi></h2>' + tagH(kind === 'order' ? 'بيتجهز' : 'عند المطبعة', 'amber') + '</div><button type="button" class="btn btn-sm na-x" aria-label="' + esc(window.POD.t('sh.close')) + '">' + I.x + '</button></header>' +
       '<div class="na-panel-body">' + (kind === 'order' ? short + spec : spec + short + logCard) + '</div>' +
       '<div class="na-actions"><button type="button" class="btn btn-primary">' + (kind === 'order' ? 'ابعت للمطبعة' : 'سجّل الاستلام') + '</button></div>';
@@ -421,7 +437,7 @@
     return stage(T('sh.messages'), h);
   }
 
-  window.MG = { T: T, num: num, top: top, sheet: sheet, side: side, todayCard: todayCard, list: list, empty: empty, newChat: newChat, oneToOne: oneToOne, ownerChat: ownerChat, teamChat: teamChat,
+  window.MG = { T: T, num: num, top: top, sheet: sheet, side: side, todayCard: todayCard, list: list, empty: empty, newChat: newChat, oneToOne: oneToOne, oldChat: oldChat, ownerChat: ownerChat, teamChat: teamChat,
     orderShort: orderShort, jobShort: jobShort, orderThread: orderThread, jobThread: jobThread, leavePage: leavePage, leaveThread: leaveThread, hiding: hiding, notices: notices, allChats: allChats, chatsDesk: chatsDesk,
     menuOpen: function () { var f = $('#mg-panel .mg-foot'); var c = f.querySelector('.mg-comp'); f.insertAdjacentHTML('afterbegin', '<div class="mg-menu" role="menu"><button type="button" class="na-res" role="menuitem">' + I.clip + '<span>' + T('msg.attach') + '</span></button><button type="button" class="na-res" role="menuitem">' + I.order + '<span>' + T('msg.attach.order') + '</span></button></div>'); } };
 })();
