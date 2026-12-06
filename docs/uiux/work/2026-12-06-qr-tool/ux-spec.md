@@ -9,13 +9,13 @@ number the builder confirms (printer minimums, scan tests). Role names only. «�
 
 **Who gets the tool (A64, R4)**
 1. **The tool exists only on products named in a list, product by product** (a new flag `qr: true` in `src/products.js`, set by the main
-   chat, Management's decision as data; not "by process", because `uv` holds both flat signs and curved glasses). **In** [real, 39
+   chat, Management's decision as data; not "by process", because `uv` holds both flat signs and curved glasses). **In** [real, 38
    products]: invitations, greetingcard, foldedcards, postcards, giftvouchers, bookmarks, bizcards, flyers, brochures, menus, tablenumbers,
    placecards, certificates, letterhead, folders, dlenvelopes, eidenvelopes, notepads, notebook, invoicebook, labels, logostickers,
    stickersheet, namelabels, magnets, poster (paper); windowstickers, uvdtf (stickers); plaque, sign, acrylicnameplate, shield, qrstand,
-   favourtags, keychain, idcards (flat acrylic and plastic); rollup, banners, paperbags (signs and bags). **Out, never in v1** (R4):
+   favourtags, keychain, idcards (flat acrylic and plastic); rollup, banners (signs). **Out, never in v1** (R4):
    every embroidery side, all `engrave`, `lasercut`, `cnc` products and vector laser designs. **Out until Management says** (A64):
-   `dtg`, `dtf`, `sublimation`, `textile` (T-shirts, bags, mugs, cushions), bottle, tumbler, phonecase, the four `uvwrap*`, four `glass*`.
+   `dtg`, `dtf`, `sublimation`, `textile` (T-shirts, bags, mugs, cushions), bottle, tumbler, phonecase, paperbags (a paper bag is a bag, ruling 6a), the four `uvwrap*`, four `glass*`.
    **Out, my call** (see 7.1): canvas, wrappingpaper, calendar, deskcalendar, booklets, quranbox, glassaward. No editor at all: books,
    photo prints (`/book`, `/photos`). Licensed designs never open in the editor (C `editor.js:370`): nothing to do.
 2. **Also hidden when the print area is too small** to hold the smallest code with its border (shorter side under 3 cm). Applies to a
@@ -102,8 +102,8 @@ number the builder confirms (printer minimums, scan tests). Role names only. «�
 
 **Responsibility, the team's stop, and the three legal sentences (A65, A66, A67)**
 21. **The tick (A66)**: reuse the **rights dialog pattern** (`confirmRights`, C `editor.js:2690` and `9722`; the server keeps
-    `imports` + `rightsConfirmedAt`, C `app.js:2730`). Recommended: **once per design, at «أضف إلى السلة»**, only when the design has
-    a **Link or Location** code (the two that point to a web address; WhatsApp, Contact and Wi-Fi hold only what the customer owns).
+    `imports` + `rightsConfirmedAt`, C `app.js:2730`). Decided (ruling 6b): **once per design, at «أضف إلى السلة»**, whenever the design has
+    a code, **whatever the type** (one rule; it also carries A65: a wrong number or link typed by the customer is not covered).
     One tick, one dialog, even with 4 codes. Why there: the customer already meets this exact dialog for imported pictures; the form stays
     short; the date is stored on the item (`qrRightsAt`, shown on the dashboard card like `admin.imported.rights`). The existing proof
     tick stays as it is (it says spelling and layout) with the code line added above it (rule 25).
@@ -168,7 +168,7 @@ Link `https://cafenile.example/menu` and Wi-Fi `CafeNile` / `nile2026` (sample, 
   differs.
 - **S11 (E) Live preview with «جرّبه»**: the preview window shows the code, its line, «امسحه بموبايل تاني», «افتحه هنا». States: Contact
   (no open button), names-list design («نفس الكود على كل نسخة»), mirrored window sticker line, qrstand with Wi-Fi.
-- **S12 (E) The responsibility tick** at «أضف إلى السلة» (menu stand with the Link code): same dialog look as the rights dialog, one tick,
+- **S12 (E) The responsibility tick** at «أضف إلى السلة» (menu stand with a Link and a Wi-Fi code): same dialog look as the rights dialog, one tick for any type,
   «متابعة» off until ticked. States: unticked, ticked, 4 codes (still one dialog).
 - **S13 (E) Moving a design with a code to an "out" product** (a mug): the ask-and-keep dialog; and the Add to cart stop when it arrives
   another way. States: both.
@@ -242,8 +242,8 @@ left-to-right span, with Latin digits (7.4).
 | `qr.check.product` | This product can’t carry a QR code. Delete the code to continue. | المنتج ده مينفعش عليه كود QR. امسح الكود عشان تكمّل. |
 | `qr.switch` | This product can’t have a QR code. The code will be taken off and kept, and it comes back if you go back to the earlier product. | المنتج ده مينفعش عليه كود QR. الكود هيتشال ومتحفوظ، وهيرجع لو رجعت للمنتج اللي قبله. |
 | `qr.rights.title` | The code is your responsibility | الكود مسؤوليتك |
-| `qr.rights.text` | Your design has a code that opens a web address you wrote. Our team looks at it before the order goes to the printer or workshop. If it opens something harmful, fake or illegal, the order comes back to you. | تصميمك فيه كود بيفتح عنوان انت كتبته. فريقنا بيبص عليه قبل ما الطلب يتبعت للمطبعة أو الورشة. ولو بيفتح حاجة مؤذية أو مزيّفة أو ممنوعة، الطلب بيرجعلك. |
-| `qr.rights.check` | I confirm I am responsible for what the code opens, and that it is not harmful, fake or illegal. | أؤكد إني مسؤول عن اللي الكود بيفتحه، وإنه مش مؤذي ولا مزيّف ولا ممنوع قانونًا. |
+| `qr.rights.text` | Your design has a QR code. Our team looks at what it opens before the order goes to the printer or workshop. If it opens something harmful, fake or illegal, the order comes back to you. A wrong number or link typed by mistake is not covered by our guarantee. | تصميمك فيه كود QR. فريقنا بيبص على اللي الكود بيفتحه قبل ما الطلب يتبعت للمطبعة أو الورشة. ولو بيفتح حاجة مؤذية أو مزيّفة أو ممنوعة، الطلب بيرجعلك. ولو رقم أو لينك اتكتب غلط، ده مش داخل في الضمان. |
+| `qr.rights.check` | I checked what the code opens, and I am responsible for it: it is not harmful, fake or illegal. | راجعت اللي الكود بيفتحه وأنا مسؤول عنه: مش مؤذي ولا مزيّف ولا ممنوع قانونًا. |
 | `qr.aria` | QR code. {line} | كود QR. {line} |
 | `admin.qr` | QR code | كود QR |
 | `admin.qr.title` | This code opens | الكود ده بيفتح |
@@ -323,18 +323,17 @@ left-to-right span, with Latin digits (7.4).
 ## 7. Open points for the chief of staff (recommendation first)
 
 1. **Judgement calls on the list** (rule 1): canvas, wrappingpaper (a repeated pattern), calendars (grid made by the server), booklets
-   (32 pages), quranbox, glassaward (crystal glass, not acrylic). Recommend **out in v1**; paperbags, banners, rollup, keychain **in**.
+   (32 pages), quranbox, glassaward (crystal glass, not acrylic). Recommend **out in v1**; banners, rollup, keychain **in**. **Settled by ruling 6a**: paperbags are out until Management says.
    Management said "paper, stickers, flat acrylic and signs": if he reads glass or canvas as flat, it is a one-line flag change.
-2. **No finish on a code** (spot UV, foil) in v1 and no tool on black folders: recommend yes, simplest and safe (study f).
-3. **No ground colour choice** (white or paper only): recommend yes in v1; a coloured tile later if asked.
+2. **No finish on a code** (spot UV, foil) in v1 and no tool on black folders: recommend yes, simplest and safe (study f). **Settled by ruling 6c.**
+3. **No ground colour choice** (white or paper only): recommend yes in v1; a coloured tile later if asked. **Settled by ruling 6c.**
 4. **Digits**: phone numbers, links and network names shown with Latin digits in a left-to-right span so the customer can compare them
    with what they typed; sizes in cm with Arabic digits through `POD.num`. Recommend yes (the writing guide's digits rule is about numbers
-   that are quantities).
-5. **Tick scope** (rule 21): Link and Location only. Management said "the customer ticks" without a type; recommend the narrower rule
-   (less friction), widen to all types if you prefer a simpler sentence.
+   that are quantities). **Settled by ruling 6c.**
+5. **Tick scope** (rule 21): **settled by ruling 6b**: every design with a code, whatever the type.
 6. **Numbers to confirm with a printer**: the 0.5 mm square minimum, contrast 3:1 / 5:1, 120 and 200 byte limits, level M or Q, the 2 cm
    floor meaning the code without its border. All are proposals marked in the rules; recommend one test print on the paper and acrylic we
-   use before the build file is final (needs Operations to ask a printer; no credits).
+   use before the build file is final (needs Operations to ask a printer; no credits). **Settled by ruling 6d** (proposals; one test print).
 7. **Hint on the empty design** (`qr.hint`): recommend only on invitations, cards, menus, table numbers, place cards and the stand; nowhere else.
 8. No question for Management: every rule above traces to A64 to A67, R1 to R5 or the issue.
 
