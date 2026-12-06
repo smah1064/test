@@ -138,7 +138,7 @@ async function growPage(page) {
 
 const frames = {
   async a1(b) {
-    const p = await open(b, { role: 'mgmt' }); await p.evaluate(() => { window.HR.top(); window.HR.listPage(); });
+    const p = await open(b, { role: 'mgmt' }); await p.evaluate(() => { window.HR.top(); window.HR.listPage(); document.querySelector('.hr-lefts').open = true; });
     await growPage(p); await save(p, 'hr-a1-ar-360', { full: true, need: ['.hr-row', '.na-chips.strip', '.hr-lefts'] }); await p.context().close();
   },
   async a2(b) {

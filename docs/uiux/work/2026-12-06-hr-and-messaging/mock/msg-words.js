@@ -121,8 +121,8 @@ window.MW = {
   "ar": "خاصة"
  },
  "msg.left": {
-  "en": "(left)",
-  "ar": "(سيب الشغل)"
+  "en": "(Left the team)",
+  "ar": "(مش في الفريق)"
  },
  "msg.team.all": {
   "en": "Everyone",
@@ -194,7 +194,7 @@ window.MW = {
  },
  "msg.line.left": {
   "en": "{who} left the team. This chat is read only.",
-  "ar": "{who} سيب الشغل. المحادثة للقراية بس."
+  "ar": "{who} مش في الفريق. المحادثة للقراية بس."
  },
  "msg.details": {
   "en": "Details",
@@ -435,6 +435,18 @@ window.MW = {
  "msg.push.ios": {
   "en": "On an iPhone: add the site to the home screen first (iOS 16.4 or later).",
   "ar": "على الأيفون: ضيف الموقع للشاشة الرئيسية الأول (iOS 16.4 أو أحدث)."
+ },
+ "msg.push.ios.1": {
+  "en": "On an iPhone: 1. Open the dashboard in Safari.",
+  "ar": "على الأيفون: ١. افتح لوحة التحكم من Safari."
+ },
+ "msg.push.ios.2": {
+  "en": "2. Tap the Share button.",
+  "ar": "٢. دوس على زرار المشاركة."
+ },
+ "msg.push.ios.3": {
+  "en": "3. Choose \"Add to Home Screen\", then open the dashboard from the new icon.",
+  "ar": "٣. اختار \"إضافة إلى الشاشة الرئيسية\"، وبعدين افتح لوحة التحكم من الأيقونة الجديدة."
  },
  "msg.push.none": {
   "en": "This browser can't show notices.",

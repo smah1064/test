@@ -62,7 +62,7 @@ All sample people are invented. Nothing is coded; pictures first.
 
 **Leaving (source: plan "Leaving"; ruling 1.7; `CLAUDE.md` protected accounts)**
 29. «سيب الشغل» on a person's page asks for the last day, then lists what is still held: advances left, money owed, cash box in their name, warehouse places they work in. It says in words that jobs and stock are not recorded under a person, so they are not listed. On the last day the login is turned off (never removed: the staff record stays); the person's file, leave, documents and payslips stay for Management for good. A future last day keeps the login on until that day. A leaving can be undone while the day has not come («رجّع»).
-30. A left person shows in the list with the tag «سابنا» and the day, under a «اللي سابوا» fold; their payslips stay readable by Management and sendable by the WhatsApp link. Their own «مرتبي» card goes with the login.
+30. A left person shows in the list with the tag «مش في الفريق» and the day, under a «اللي سابوا» fold; their payslips stay readable by Management and sendable by the WhatsApp link. Their own «مرتبي» card goes with the login.
 31. **The two protected Management accounts** may have a file but their page shows the tag «حساب محمي» and no leaving action, no login switch and no change to the login link; the server refuses any change to them. The sample shows the role «الإدارة», never a person's name.
 32. The shared emergency login is not a person and has no file.
 
@@ -138,7 +138,7 @@ Keys are `hr.*`; the count words come in four forms (`.one`, `.two`, `.few`, `.m
 | `hr.row.noLogin` | No login | من غير حساب |
 | `hr.row.login` | Has a login | الحساب شغال |
 | `hr.row.protected` | Protected account | حساب محمي |
-| `hr.row.left` | Left on {d} | سابنا يوم {d} |
+| `hr.row.left` | Left the team on {d} | مش في الفريق من {d} |
 | `hr.row.offUntil` | On leave until {d} | في إجازة لحد {d} |
 | `hr.row.docSoon.one` | A paper ends in 1 day | ورقة بتنتهي بعد يوم |
 | `hr.row.docSoon.two` | A paper ends in 2 days | ورقة بتنتهي بعد يومين |

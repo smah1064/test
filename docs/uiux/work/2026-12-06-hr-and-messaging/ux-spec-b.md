@@ -45,12 +45,12 @@ Arabic at 360 wide first; two screens on a computer at 1366. Role names only; th
 
 **Notes on the work** (#383, 9; ruling 3, point 5)
 19. The thread's own fixed line, as the chat's but different: order or job: «اللي يقدر يفتح الطلب ده يشوف الملاحظات دي. العميل مبيشوفهاش.» (job: «…الشغلانة دي…»). It has a different tint from the customer's thread in «مشاكل العملاء» (which says «هيظهر للعميل», `prb.replyHint`).
-20. **Order and job:** anyone who may open it may read and write. **@mention:** typing «@» opens only the people who may open that order or job (Catalogue, Marketing and Warehouse are not offered on an order; on a job, only Operations and Management); picking one inserts a chip; a mention notifies that person (a count and a phone notice). A mention in a chat adds nothing.
+20. **Order and job:** anyone who may open it may read and write. **@mention:** typing «@» opens only the people who may open that order or job (Catalogue, Marketing and Warehouse are not offered on an order; on a job, only Operations and Management); picking one inserts a chip; a mention notifies that person (a count and a phone notice). **Management** is offered as one row «الإدارة» (by role, never an owner's name); mentioning it notifies every Management member (ruling 10, point 3). A mention in a chat adds nothing.
 21. **Leave request:** visible to the person who asked and to Management only (#383, 2; ruling 2, point 6); no @mention; no files (the medical paper is not stored at all, answer 83 B). The thread line says so: «ملاحظات الإجازة دي بين صاحبها والإدارة بس.» A request by a person without a login has no thread (Management records it).
 22. **What exists today becomes the first messages:** the order's team notes (`app.js:7749`, `admin.js:3778`) and a job's notes (`admin-house-jobs.js:921`) show as the thread's first messages with the name they were saved under (text only; the old data has no person id), no «اتشافت» and no hiding on them. The old 500-character, 50-note and 80-line caps go (a thread must keep its start).
 
 **People and Management**
-23. **A person who left** (plan: the login goes off on the leaving day): their name stays with «(سيب الشغل)», their messages stay, one-to-one chats with them are read-only with the line «{name} سيب الشغل. المحادثة للقراية بس.»; they are not offered in «محادثة جديدة» or in @mention; their team chats continue without them.
+23. **A person who left** (plan: the login goes off on the leaving day): their name stays with «(مش في الفريق)», their messages stay, one-to-one chats with them are read-only with the line «{name} مش في الفريق دلوقتي. المحادثة للقراية بس.»; they are not offered in «محادثة جديدة» or in @mention; their team chats continue without them.
 24. **«كل المحادثات»** (Management only, any Management member): every chat except a one-to-one with an owner; filter by person and by kind (one to one, team); the chat opens read-only (no box, no send); hidden text is shown dimmed; opening leaves no mark and writes nothing the people in the chat can see; a fixed line on the screen says so («القراية من هنا مبتسيبش علامة.»). Its search is by person only (no search inside all messages).
 25. **Notices on a phone** (plan: "a phone notice when the dashboard is on the home screen"; answer 88 B: no quiet hours, so no hours box): a notice goes for a new message in my chats, a mention, and a note on a thread I wrote in. Its text is "{person}: {first words}"; for a message in a chat that Management may read this is the same as the screen. The step «شغّل الإشعارات على التليفون ده» offers: turn on, turn off (each person turns their own phone's notices off there), and the state: not asked yet, on, off by me, blocked by the phone, iPhone not on the home screen, not supported (rule 26). Never promise a notice the phone did not agree to.
 26. **The state words are exact:** «الإشعارات شغّالة على التليفون ده.», «الإشعارات مقفولة.», «التليفون مانع الإشعارات. افتحها من إعدادات المتصفح.», «على الأيفون: ضيف الموقع للشاشة الرئيسية الأول (iOS 16.4 أو أحدث).», «المتصفح ده مبيدعمش الإشعارات.»
@@ -72,10 +72,10 @@ Phone first (360). Key screens drawn; every other state is in words in the last 
 | # | Screen | State shown | Width | What is on it, top to bottom |
 |---|---|---|---|---|
 | B1 | «المزيد» and «اليوم» | with news (Operations member) | 360 | Left picture: the sheet's first entry «الرسايل» with the number «٣» (before «الموافقات»/«طلباتي للموافقة» and the groups), the bottom bar behind it with «٣» on «المزيد». Right picture: «اليوم» with the quiet card «رسايل مستنياك ٣» and the line «اتذكرت في مكان واحد». Variant in words: Management adds «كل المحادثات» under «التقارير والإعداد»; at zero no number and no card. |
-| B2 | Chats list | full, with news | 360 | Title «الرسايل», one help line, the find box, chips «الكل ٧ · واحد لواحد ٥ · فرق ٢» (counts as the other lists), the button «محادثة جديدة» (44 px), the card «شغّل الإشعارات على التليفون ده» (until chosen), then rows: avatar circle with initials (`.na-avatar`), name and role tag, last line («إنت: تمام» / «صورة»), time, a number badge for news, the name bold when new. Rows: «فريق التشغيل» (3 new), «كل الفريق», one-to-one «أمينة المخزن» with «اتشافت» not shown here, a row «الإدارة» (private tag «خاصة»), a row «(سيب الشغل) عضو التسويق» greyed. Loading, error, no match: in words. |
+| B2 | Chats list | full, with news | 360 | Title «الرسايل», one help line, the find box, chips «الكل ٧ · واحد لواحد ٥ · فرق ٢» (counts as the other lists), the button «محادثة جديدة» (44 px), the card «شغّل الإشعارات على التليفون ده» (until chosen), then rows: avatar circle with initials (`.na-avatar`), name and role tag, last line («إنت: تمام» / «صورة»), time, a number badge for news, the name bold when new. Rows: «فريق التشغيل» (3 new), «كل الفريق», one-to-one «أمينة المخزن» with «اتشافت» not shown here, a row «الإدارة» (private tag «خاصة»), a row «(مش في الفريق) عضو التسويق» greyed. Loading, error, no match: in words. |
 | B3 | Chats list | empty | 360 | Title, help line, no chips, an empty block «لسه مفيش محادثات. ابدأ مع حد من الفريق أو مع فريقك.» and «محادثة جديدة». For a person alone with nobody else on the team: same block with «لسه مفيش حد تاني على الفريق.» Loading «بنجيب المحادثات…», error «المحادثات ماتحملتش. جرّب تاني.» with «جرّب تاني» are described. |
 | B4 | New chat | normal, with a search | 360 | A sheet (the dashboard's `.na-sheet`/`fin-sheet` look) with grab line and ✕: title «محادثة جديدة», two segments «واحد لواحد» / «فرق», the find box, people grouped by role heading (`sh.role.*`), each row name, role, a «المحادثة موجودة» tag if a chat already exists (tapping opens it). The «فرق» segment lists the member's teams and «كل الفريق» with the member count. The person who left and the emergency login are not listed. No match, error: in words. |
-| B5 | One-to-one chat | with the reading line | 360 | Head: ✕ or back, avatar, name, role tag, the «تفاصيل» button. Fixed line «الإدارة تقدر تقرا المحادثة دي.». Day divider «إمبارح»; two bubbles from the other person; the «جديد» divider; my bubble with an order card «طلب POD-1007»; a photo bubble; a bubble «تم إخفاء رسالة»; under my last message «اتشافت ٢:١٥ م». The box: «ضيف صورة أو ملف», «طلب», text box, «ابعت» (44 px), the hint «متكتبش أرقام بطاقة أو كلمات سر أو بيانات بنك». States in words: sending (grey), failed (red, «جرّب تاني»), offline, file too big, the person left. |
+| B5 | One-to-one chat | with the reading line | 360 | Head: ✕ or back, avatar, name, role tag, the «تفاصيل» button. Fixed line «الإدارة تقدر تقرا المحادثة دي.». Day divider «إمبارح»; two bubbles from the other person; the «جديد» divider; my bubble with an order card «طلب POD-1007»; a photo bubble; a bubble «تم إخفاء رسالة»; under my last message «اتشافت ٢:١٥ م». The box: «ضيف صورة أو ملف», «طلب», text box, «ابعت» (44 px), the hint «من غير أرقام بطاقة ولا كلمات سر ولا بيانات بنك.». States in words: sending (grey), failed (red, «جرّب تاني»), offline, file too big, the person left. |
 | B6 | One-to-one with an owner | private line | 360 | As B5 but the fixed line is «المحادثة دي خاصة بينك وبين الإدارة. محدش تاني بيقراها.» in the private tint with a lock icon; the other person is «الإدارة» (role tag). No «اتشافت» ever appears under my messages from the owner's reading (rule 15). |
 | B7 | Team chat | with a mention and a file | 360 | Head: «فريق التشغيل», «٥ أعضاء», «تفاصيل». Line «الإدارة تقدر تقرا المحادثة دي.». Bubbles carry the sender's name and role (as `prb-msg-who`), a mention chip «@الحسابات» highlighted when it is me, a PDF tile with name and size, no «اتشافت». The «تفاصيل» sheet (in words): the members with role tags, the line «الإدارة تقدر تقرا المحادثة دي.», `msg.keep`, no leave button (team chats are fixed). |
 | B8 | Notes on an order | panel line and thread | 360 | Left: the top of the order panel POD-1007 with the short line «٣ ملاحظات للفريق، واحدة جديدة» (built from `msg.notes.line.*` and `msg.notes.newOne`) (a 44 px row with a chevron) under the status tags. Right: the thread layer: head «ملاحظات الفريق» with ✕, the fixed line «اللي يقدر يفتح الطلب ده يشوف الملاحظات دي. العميل مبيشوفهاش.» in the team tint, the first messages (an old note with a name only), the «جديد» divider, a message with a mention chip and a photo, the box with «@» opening a list of Finance and Operations only, «ضيف صورة»، «ضيف ملاحظة» (`ord.noteAdd`). |
@@ -86,7 +86,7 @@ Phone first (360). Key screens drawn; every other state is in words in the last 
 | B13 | «كل المحادثات» | Management, with one chat open | 1366 | Side menu with the entry, the list at the start side (filter by person, chips «الكل · واحد لواحد · فرق», rows with both names), the reading pane: the fixed line «القراية من هنا مبتسيبش علامة.», bubbles, the dimmed hidden message with who hid it, no box; no owner chat among the rows. Empty «مفيش محادثات لسه.»; no match «مفيش محادثة للشخص ده.». |
 | B14 | The chats screen | member, a chat open | 1366 | Side menu with «الرسايل ٣»; two columns: the list (as B2) and the open chat (as B5); the order card; Enter sends. Phone Back and the layers do not apply; Escape leaves the chat. |
 
-Not drawn, in words only: the chats list loading and error (B2, B3); the person who left (B5 variant: «{name} سيب الشغل. المحادثة للقراية بس.» replaces the box); a team chat's details sheet; the old notes as first messages; a message of 1000 characters; the refusals (rule 30); the offline state; the nothing-allowed screen.
+Not drawn, in words only: the chats list loading and error (B2, B3); the person who left (B5 variant: «{name} مش في الفريق دلوقتي. المحادثة للقراية بس.» replaces the box); a team chat's details sheet; the old notes as first messages; a message of 1000 characters; the refusals (rule 30); the offline state; the nothing-allowed screen.
 
 ## 4. Words
 
@@ -130,7 +130,7 @@ Every counted text has four forms (`.one`, `.two`, `.few`, `.many`; `house.nJobs
 | `msg.row.hidden` | Hidden message | رسالة مخفية |
 | `msg.row.none` | No messages yet | لسه مفيش رسايل |
 | `msg.private.tag` | Private | خاصة |
-| `msg.left` | (left) | (سيب الشغل) |
+| `msg.left` | (Left the team) | (مش في الفريق) |
 | `msg.team.all` | Everyone | كل الفريق |
 | `msg.team.of` | {role} team | فريق {role} |
 | `msg.members.one` | 1 member | عضو واحد |
@@ -156,14 +156,14 @@ Every counted text has four forms (`.one`, `.two`, `.few`, `.many`; `house.nJobs
 |---|---|---|
 | `msg.line.mgmt` | Management can read this chat. | الإدارة تقدر تقرا المحادثة دي. |
 | `msg.line.private` | This chat is private between you and {who}. Nobody else reads it. | المحادثة دي خاصة بينك وبين {who}. محدش تاني بيقراها. |
-| `msg.line.left` | {who} left the team. This chat is read only. | {who} سيب الشغل. المحادثة للقراية بس. |
+| `msg.line.left` | {who} left the team. This chat is read only. | {who} مش في الفريق دلوقتي. المحادثة للقراية بس. |
 | `msg.details` | Details | تفاصيل |
 | `msg.keep` | Messages are kept. Photos and PDF files are removed 90 days after the chat's last message. | الرسايل بتفضل محفوظة. الصور وملفات PDF بتتشال بعد ٩٠ يوم من آخر رسالة في المحادثة. |
 | `msg.ph` | Write a message… | اكتب رسالة… |
 | `msg.send` | Send | ابعت |
 | `msg.attach` | Add a photo or a file | ضيف صورة أو ملف |
 | `msg.attach.order` | Order | طلب |
-| `msg.hint` | Don't write ID numbers, passwords or bank details. | متكتبش أرقام بطاقة ولا كلمات سر ولا بيانات بنك. |
+| `msg.hint` | No ID numbers, passwords or bank details. | من غير أرقام بطاقة ولا كلمات سر ولا بيانات بنك. |
 | `msg.sending` | Sending… | بنبعت… |
 | `msg.failed` | The message wasn't sent. | الرسالة ماتبعتتش. |
 | `msg.drop` | Leave it | سيبها |
@@ -236,6 +236,9 @@ Every counted text has four forms (`.one`, `.two`, `.few`, `.many`; `house.nJobs
 | `msg.push.off` | Notices are off. | الإشعارات مقفولة. |
 | `msg.push.blocked` | This phone blocks notices. Open them in the browser's settings. | التليفون مانع الإشعارات. افتحها من إعدادات المتصفح. |
 | `msg.push.ios` | On an iPhone: add the site to the home screen first (iOS 16.4 or later). | على الأيفون: ضيف الموقع للشاشة الرئيسية الأول (iOS 16.4 أو أحدث). |
+| `msg.push.ios.1` | On an iPhone: 1. Open the dashboard in Safari. | على الأيفون: ١. افتح لوحة التحكم من Safari. |
+| `msg.push.ios.2` | 2. Tap the Share button. | ٢. دوس على زرار المشاركة. |
+| `msg.push.ios.3` | 3. Choose "Add to Home Screen", then open the dashboard from the new icon. | ٣. اختار "إضافة إلى الشاشة الرئيسية"، وبعدين افتح لوحة التحكم من الأيقونة الجديدة. |
 | `msg.push.none` | This browser can't show notices. | المتصفح ده مبيدعمش الإشعارات. |
 | `msg.push.turnOn` | Turn on notices | شغّل الإشعارات |
 | `msg.push.turnOff` | Turn off notices | اقفل الإشعارات |
