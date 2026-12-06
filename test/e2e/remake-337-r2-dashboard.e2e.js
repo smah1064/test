@@ -138,7 +138,7 @@ test('Management (Arabic, phone): the names step opens with her names ticked; on
     const dlg = page.locator('dialog.ask-form[open]');
     await dlg.locator('[data-ap-kind="names"]').waitFor();
     assert.match(await dlg.locator('legend').first().textContent(), /أنهي أسماء تتعمل تاني؟/);
-    assert.match(await dlg.textContent(), /العميل اختار: منى علي، كريم عادل/);
+    assert.match(await dlg.textContent(), /العميل اختار: \u2068?منى علي\u2069?، \u2068?كريم عادل/);
     assert.strictEqual(await dlg.locator('.ap-tick.is-on').count(), 2, 'her two names ticked');
     assert.ok(await dlg.locator('.ap-search input').isVisible(), 'the search above 10 rows');
     assert.match(await dlg.locator('.ap-chosen-t').textContent(), /هتتعمل تاني: اسمين من ١٢/);
@@ -157,7 +157,7 @@ test('Management (Arabic, phone): the names step opens with her names ticked; on
     await page.keyboard.press('Escape');
     await page.waitForSelector('#prb-panel', { state: 'detached' });
     await goTab(page, 'queue');
-    await page.waitForFunction(() => /يتعاد: اسم واحد من ١٢ \(منى علي\)/.test(document.body.textContent));
+    await page.waitForFunction(() => /يتعاد: اسم واحد من ١٢ \(\u2068?منى علي\u2069?\)/.test(document.body.textContent));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
     assert.deepStrictEqual(page.errors, []);
   } finally {
