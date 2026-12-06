@@ -102,3 +102,13 @@ adds only the reason line («التصميم ده مبقاش معروض على ا
 «تعديل التصميم»; «احفظه لبعدين» and «حذف» stay as today. The UX designer corrects rule 25 and S13c; lot `db-`
 draws a cart of two items as the real page shows it.
 Also: S9b's result line counts designs (`da.sum.resultD` stays); the tag «هيظهر على ٢٢ تصميم» stays as drawn.
+
+## Ruling 7 (6 Dec 2026, 06:14 Cairo time): after my look at the redraw; the design is ready for Management's sheet
+
+All seven must-fix items of the final review are done and seen by me (S9 without the licensed subject; S9b; the cart
+of two items as today's page treats a blocked item; the full summary sheet with a sum that adds up, 26 + 3 − 1 = 28;
+the plurals; the tiles' tags; Arabic digits; the colours rule). No second review (the lean rule: one).
+- **The blocked item keeps today's «شارك» and «⋯»**: this feature removes nothing from the cart except «تعديل
+  التصميم» on that item, replaced by «غيّر المنتج». The picture leaves the two small buttons out; the build note says they stay.
+- The checkout picture hides the payment block of the local copy (no payment way is set up there): not part of this feature.
+- Unused, kept: `db-s10-ar-360-b.png`, `db-s9b-ar-360-3.png`.
